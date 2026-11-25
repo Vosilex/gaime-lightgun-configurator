@@ -440,3 +440,10 @@ _(filled in during Task 1 and Task 6)_
 - Decision gate: homography > 1% → residual correction built and evaluated on held-out edge points: **no gain** (2 m: 1.3–4.9% with vs 1.6–4.3% without). Reverted; the remaining error is aiming/gun noise, not systematic distortion.
 - Thresholds tuned from the data: pre-trigger spread limit 300 (was 150), wrong-shot residual 4% (was 2%).
 - Realistic accuracy with this gun at 2 m ≈ 1–3% of width inside the 10–90% area; the spec's ≤ 1% target is likely out of reach — owner to decide.
+
+### 2026-11-25 — owner calibration in the app at 2 m (Task 6 Step 2)
+
+- 9 calibration residuals 0.1–2.1% of width, no repeat needed; raw x range 683–8377.
+- Check targets: 1.9%, 2.0%, 3.5%, 2.0% — accepted by the owner ("zadowalająca"); within the 1–3% target except one point slightly above.
+- Earlier attempt at ~1–1.5 m gave 5–10% — calibrate and play from ≥ 2 m.
+- Paint: trigger → left click draws where aimed (owner check). Ctrl+Shift+Q pause works.
