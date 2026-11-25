@@ -90,24 +90,41 @@ STRINGS: dict[str, dict[str, str]] = {
                  "en": "Test: shoot the grey targets — an error up to 3% of screen width is good"},
     "cal.test_keys": {"pl": "Pistolet: A — zapisz · B — kalibruj ponownie · przytrzymaj Pauzę — anuluj      (klawiatura: Enter, R, Esc)",
                       "en": "Gun: A — save · B — calibrate again · hold Pause — cancel      (keyboard: Enter, R, Esc)"},
-    "paused_user": {"pl": "Pistolet wstrzymany — nie steruje kursorem (Ctrl+Shift+Q, aby wznowić).",
-                    "en": "Gun paused — it does not move the cursor (Ctrl+Shift+Q to resume)."},
-    "hotkey.hint": {"pl": "Ctrl+Shift+Q — wstrzymaj / wznów pistolet (działa w każdym programie)",
-                    "en": "Ctrl+Shift+Q — pause / resume the gun (works in any program)"},
+    "paused_user": {"pl": "Pistolet wstrzymany — nie steruje kursorem ({hotkey}, aby wznowić).",
+                    "en": "Gun paused — it does not move the cursor ({hotkey} to resume)."},
+    "hotkey.hint": {"pl": "{hotkey} — wstrzymaj / wznów pistolet (działa w każdym programie)",
+                    "en": "{hotkey} — pause / resume the gun (works in any program)"},
+    "hotkey.label": {"pl": "Skrót wstrzymania:", "en": "Pause shortcut:"},
+    "hotkey.change": {"pl": "Zmień…", "en": "Change…"},
+    "hotkey.title": {"pl": "Nowy skrót wstrzymania", "en": "New pause shortcut"},
+    "hotkey.prompt": {"pl": "Naciśnij nową kombinację klawiszy.\nMusi zawierać Ctrl, Alt, Shift lub Win.",
+                      "en": "Press the new key combination.\nIt must include Ctrl, Alt, Shift or Win."},
+    "hotkey.reset": {"pl": "Przywróć domyślny", "en": "Restore default"},
     # tray
     "tray.started": {"pl": "GAIME Lightgun działa w tle. Ikona celownika jest w zasobniku przy zegarze "
                            "(może być ukryta pod strzałką ^). Dwuklik otwiera ustawienia.",
                      "en": "GAIME Lightgun is running in the background. The crosshair icon is in the tray "
                            "next to the clock (it may be hidden under the ^ arrow). Double-click opens settings."},
-    "tray.pause": {"pl": "Wstrzymaj pistolet	Ctrl+Shift+Q", "en": "Pause gun	Ctrl+Shift+Q"},
-    "tray.resume": {"pl": "Wznów pistolet	Ctrl+Shift+Q", "en": "Resume gun	Ctrl+Shift+Q"},
-    "hotkey.paused": {"pl": "Pistolet wstrzymany (Ctrl+Shift+Q, aby wznowić)",
-                      "en": "Gun paused (Ctrl+Shift+Q to resume)"},
+    "tray.pause": {"pl": "Wstrzymaj pistolet	{hotkey}", "en": "Pause gun	{hotkey}"},
+    "tray.resume": {"pl": "Wznów pistolet	{hotkey}", "en": "Resume gun	{hotkey}"},
+    "hotkey.paused": {"pl": "Pistolet wstrzymany ({hotkey}, aby wznowić)", "en": "Gun paused ({hotkey} to resume)"},
     "hotkey.resumed": {"pl": "Pistolet wznowiony", "en": "Gun resumed"},
-    "hotkey.taken": {"pl": "Skrót Ctrl+Shift+Q jest zajęty przez inny program — użyj menu ikony.",
-                     "en": "Ctrl+Shift+Q is taken by another program — use the tray menu."},
+    "hotkey.taken": {"pl": "Skrót {hotkey} jest zajęty przez inny program — wybierz inny w ustawieniach.",
+                     "en": "{hotkey} is taken by another program — choose another one in settings."},
     "tray.paused": {"pl": "GAIME: wstrzymany", "en": "GAIME: paused"},
     "tray.settings": {"pl": "Ustawienia", "en": "Settings"},
+    "tray.about": {"pl": "O programie", "en": "About"},
+    "about.title": {"pl": "O programie GAIME Lightgun", "en": "About GAIME Lightgun"},
+    "about.version": {"pl": "Wersja {version}", "en": "Version {version}"},
+    "about.body": {"pl": "Program do kalibracji i mapowania przycisków lightguna GAIME v1 na Windows: działa w tle, "
+                         "steruje kursorem w emulatorach i grach, pozwala zmapować przyciski i wstrzymać pistolet skrótem.<br><br>"
+                         "Program tylko czyta dane z pistoletu i niczego w nim nie zmienia.<br>"
+                         "Projekt niezależny, niezwiązany z producentem pistoletu.",
+                   "en": "Calibration and button-mapping tool for the GAIME v1 lightgun on Windows: runs in the background, "
+                         "drives the cursor in emulators and games, lets you remap the buttons and pause the gun with a shortcut.<br><br>"
+                         "The program only reads from the gun and never changes anything on it.<br>"
+                         "Independent project, not affiliated with the gun's manufacturer."},
+    "about.close": {"pl": "Zamknij", "en": "Close"},
     "tray.quit": {"pl": "Wyjście", "en": "Quit"},
     "tray.active": {"pl": "GAIME: aktywny", "en": "GAIME: active"},
     "tray.connecting": {"pl": "GAIME: łączenie…", "en": "GAIME: connecting…"},

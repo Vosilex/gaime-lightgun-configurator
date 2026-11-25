@@ -6,6 +6,7 @@ from typing import Literal
 
 from gaime.constants import INPUTS
 from gaime.geometry import Monitor
+from gaime.hotkey import DEFAULT_HOTKEY, valid_hotkey
 from gaime.i18n import LANGUAGES
 
 
@@ -38,6 +39,7 @@ class Config:
     autostart: bool = False
     language: str = "pl"
     notifications: bool = True
+    pause_hotkey: list[int] = field(default_factory=lambda: list(DEFAULT_HOTKEY))  # [modifiers, vk]
 
 
 def default_path() -> Path:
@@ -72,6 +74,14 @@ def _valid_calibration(c) -> list[list[float]] | None:
     return rows if len(rows) == 3 and all(len(r) == 3 for r in rows) else None
 
 
+def _valid_hotkey_value(v) -> list[int]:
+    try:
+        mods, vk = int(v[0]), int(v[1])
+    except (TypeError, ValueError, IndexError):
+        return list(DEFAULT_HOTKEY)
+    return [mods, vk] if valid_hotkey(mods, vk) else list(DEFAULT_HOTKEY)
+
+
 def _profile_from(d: dict) -> Profile:
     mapping = _default_mapping()
     for k, v in (d.get("mapping") or {}).items():
@@ -102,7 +112,8 @@ def load(path: Path) -> Config:
         lang = d.get("language", "pl")
         return Config(profiles=profiles, autostart=bool(d.get("autostart", False)),
                       language=lang if lang in LANGUAGES else "pl",
-                      notifications=bool(d.get("notifications", True)))
+                      notifications=bool(d.get("notifications", True)),
+                      pause_hotkey=_valid_hotkey_value(d.get("pause_hotkey")))
     except (ValueError, KeyError, TypeError, AttributeError):
         os.replace(path, path.with_name(path.name + ".bad"))
         return Config(profiles={})
@@ -111,6 +122,7 @@ def load(path: Path) -> Config:
 def save(cfg: Config, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {"autostart": cfg.autostart, "language": cfg.language, "notifications": cfg.notifications,
+            "pause_hotkey": list(cfg.pause_hotkey),
             "profiles": [asdict(p) for p in cfg.profiles.values()]}
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")

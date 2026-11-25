@@ -2,14 +2,16 @@ from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QGridLayout, QGroupBox,
-                               QHBoxLayout, QLabel, QPushButton, QSpinBox, QTabWidget, QVBoxLayout,
+                               QHBoxLayout, QLabel, QMessageBox, QPushButton, QSpinBox, QTabWidget, QVBoxLayout,
                                QWidget)
 
 from gaime.calibration import retarget_homography
 from gaime.config import Action
 from gaime.constants import INPUTS
 from gaime.geometry import list_monitors
+from gaime.hotkey import DEFAULT_HOTKEY, hotkey_text, valid_hotkey, win_mods_from_qt
 from gaime.i18n import LANGUAGE_NAMES, LANGUAGES, current, t
+from gaime.ui.assets import app_icon
 from gaime.ui.calibration_window import CalibrationWindow
 from gaime.winusb_keys import is_winusb
 from gaime.ui.labels import CHOICES, action_label, input_label, key_choice
@@ -37,6 +39,33 @@ class KeyCaptureDialog(QDialog):
             self.accept()
 
 
+class HotkeyDialog(QDialog):
+    """Captures a key combination with at least one modifier."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(t("hotkey.title"))
+        self.result_hotkey: tuple[int, int] | None = None
+        lay = QVBoxLayout(self)
+        self.prompt = QLabel(t("hotkey.prompt"))
+        lay.addWidget(self.prompt)
+        self.preview = QLabel("")
+        self.preview.setStyleSheet("font-weight:bold;font-size:14pt;")
+        lay.addWidget(self.preview)
+        cancel = QPushButton(t("cancel"))
+        cancel.setFocusPolicy(Qt.NoFocus)
+        cancel.clicked.connect(self.reject)
+        lay.addWidget(cancel)
+
+    def keyPressEvent(self, e):
+        mods, vk = win_mods_from_qt(e.modifiers()), e.nativeVirtualKey()
+        if valid_hotkey(mods, vk):
+            self.result_hotkey = (mods, vk)
+            self.accept()
+        elif mods:
+            self.preview.setText(hotkey_text(mods, 0).rstrip("VK 0x00").rstrip("+") + "+…")
+
+
 class Lamp(QLabel):
     def __init__(self, text: str):
         super().__init__(text)
@@ -51,15 +80,18 @@ class Lamp(QLabel):
 
 class SettingsWindow(QWidget):
     def __init__(self, engine, save_config: Callable[[], None], autostart_api, autostart_cmd: str,
-                 on_language: Callable[[str], None] = lambda code: None):
+                 on_language: Callable[[str], None] = lambda code: None,
+                 on_hotkey: Callable[[int, int], bool] = lambda mods, vk: True):
         super().__init__()
         self.engine, self.save_config = engine, save_config
         self.autostart, self.autostart_cmd = autostart_api, autostart_cmd
         self.on_language = on_language
+        self.on_hotkey = on_hotkey
         self.port: str | None = None
         self.cal_window = None
         self.status_note_key = ""
         self.setWindowTitle(t("settings.title"))
+        self.setWindowIcon(app_icon())
         self.resize(560, 640)
 
         self.tabs = QTabWidget()
@@ -148,9 +180,26 @@ class SettingsWindow(QWidget):
         self.release_button.clicked.connect(self.toggle_release)
         bottom2.addWidget(self.release_button)
         lay.addLayout(bottom2)
-        hint = QLabel(t("hotkey.hint"))
-        hint.setStyleSheet("color:#888;")
-        lay.addWidget(hint)
+        hk = QHBoxLayout()
+        hk.addWidget(QLabel(t("hotkey.label")))
+        self.hotkey_label = QLabel()
+        self.hotkey_label.setStyleSheet("font-weight:bold;")
+        hk.addWidget(self.hotkey_label)
+        change = QPushButton(t("hotkey.change"))
+        change.clicked.connect(self.change_hotkey)
+        hk.addWidget(change)
+        reset = QPushButton(t("hotkey.reset"))
+        reset.clicked.connect(lambda: self.apply_hotkey(*DEFAULT_HOTKEY))
+        hk.addWidget(reset)
+        hk.addStretch(1)
+        about = QPushButton(t("tray.about"))
+        about.clicked.connect(self.show_about)
+        hk.addWidget(about)
+        lay.addLayout(hk)
+        self.hint = QLabel()
+        self.hint.setStyleSheet("color:#888;")
+        lay.addWidget(self.hint)
+        self._update_hotkey_texts()
         lay.addStretch(1)
 
         self._timer = QTimer(self, interval=33, timeout=self.refresh)
@@ -233,6 +282,34 @@ class SettingsWindow(QWidget):
             p.offscreen_hold_ms, p.offscreen_settle_ms = self.hold.value(), self.settle.value()
             self._changed()
 
+    def _update_hotkey_texts(self) -> None:
+        text = hotkey_text(*self.engine.config.pause_hotkey)
+        self.hotkey_label.setText(text)
+        self.hint.setText(t("hotkey.hint", hotkey=text))
+
+    def apply_hotkey(self, mods: int, vk: int) -> bool:
+        """Register the new pause shortcut; on failure (taken by another program) keep the old one."""
+        if not valid_hotkey(mods, vk):
+            return False
+        if not self.on_hotkey(mods, vk):
+            self._warning = QMessageBox(QMessageBox.Warning, t("hotkey.title"),
+                                        t("hotkey.taken", hotkey=hotkey_text(mods, vk)), parent=self)
+            self._warning.open()  # non-blocking
+            return False
+        self.engine.config.pause_hotkey = [mods, vk]
+        self.save_config()
+        self._update_hotkey_texts()
+        return True
+
+    def change_hotkey(self) -> None:
+        dlg = HotkeyDialog(self)
+        if dlg.exec() and dlg.result_hotkey:
+            self.apply_hotkey(*dlg.result_hotkey)
+
+    def show_about(self) -> None:
+        from gaime.ui.about import AboutDialog
+        AboutDialog(self).exec()
+
     def notifications_toggled(self, off: bool) -> None:
         self.engine.config.notifications = not off
         self.save_config()
@@ -288,7 +365,7 @@ class SettingsWindow(QWidget):
         extra = f"<br><span style='color:#c62828'>HidHide: {self.engine.hidhide_error}</span>" if self.engine.hidhide_error else ""
         note = f"<br><span style='color:#888'>{t(self.status_note_key)}</span>" if self.status_note_key else ""
         if self.engine.paused:
-            note += f"<br><span style='color:#f9a825'>{t('paused_user')}</span>"
+            note += f"<br><span style='color:#f9a825'>{t('paused_user', hotkey=self.hotkey_label.text())}</span>"
         self.status.setText(f"<b>{self.engine.config.profiles[self.port].name}</b> — port {self.port}<br>"
                             f"{t('state')} <span style='color:{color}'><b>{text}</b></span>{extra}{note}")
         raw = self.engine.last_raw(self.port)

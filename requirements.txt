@@ -4,3 +4,4 @@ numpy
 pytest
 pyinstaller
 libusb1
+pillow
