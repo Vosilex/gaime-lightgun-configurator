@@ -125,3 +125,27 @@ def select_sample(samples: list[tuple[float, int, int]], press_t: float, window:
     if max(xs) - min(xs) > max_spread or max(ys) - min(ys) > max_spread:
         return None
     return statistics.median(xs), statistics.median(ys)
+
+
+def retarget_homography(h: list[list[float]], old_rect: tuple[float, float, float, float],
+                        new_rect: tuple[float, float, float, float]) -> list[list[float]]:
+    """Move a calibration to another monitor, keeping positions as fractions of the screen."""
+    ox, oy, ow, oh = old_rect
+    nx, ny, nw, nh = new_rect
+    to_frac = np.array([[1 / ow, 0, -ox / ow], [0, 1 / oh, -oy / oh], [0, 0, 1]])
+    from_frac = np.array([[nw, 0, nx], [0, nh, ny], [0, 0, 1]])
+    out = from_frac @ to_frac @ np.asarray(h, float)
+    out = out / out[2, 2]
+    return [[float(v) for v in row] for row in out]
+
+
+_BUTTON_ACTIONS = {
+    "targets": {"B": "undo", "PAUSE": "cancel_hold"},
+    "test": {"A": "save", "B": "restart", "PAUSE": "cancel_hold"},
+}
+CANCEL_HOLD_S = 1.0
+
+
+def button_action(phase: str, button: str) -> str | None:
+    """Fixed calibration-window role of a gun button (ignores the profile's mapping)."""
+    return _BUTTON_ACTIONS.get(phase, {}).get(button)

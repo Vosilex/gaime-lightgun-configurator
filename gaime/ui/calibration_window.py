@@ -1,4 +1,5 @@
 import json
+import time
 from collections import deque
 from typing import Callable
 
@@ -6,7 +7,8 @@ from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from gaime.calibration import TARGETS_FRAC, CalibrationSession, apply_homography, error_pct
+from gaime.calibration import (CANCEL_HOLD_S, TARGETS_FRAC, CalibrationSession, apply_homography,
+                               button_action, error_pct)
 from gaime.config import default_path
 from gaime.geometry import Monitor, pick_screen
 from gaime.i18n import t
@@ -38,7 +40,10 @@ class CalibrationWindow(QWidget):
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
         self.setCursor(Qt.BlankCursor)
         self.setGeometry(_screen_for(monitor).geometry())
-        engine.set_raw_listener(lambda t, x, y, trig: self._queue.append((t, x, y, trig)))
+        self._pause_down_at: float | None = None
+        engine.set_raw_listener(lambda ts, x, y, trig: self._queue.append((ts, x, y, trig)))
+        # gun buttons drive the calibration with fixed roles, whatever the profile maps them to
+        engine.set_button_listener(lambda port, b, down: self._queue.append(("button", b, down, time.monotonic())))
         self._timer = QTimer(self, interval=10, timeout=self._drain)
         self._timer.start()
         self.showFullScreen()
@@ -65,16 +70,34 @@ class CalibrationWindow(QWidget):
             self.update()
 
     def _drain(self) -> None:
-        while self._queue:
-            t, x, y, trig = self._queue.popleft()
-            if self.h is None:
-                self._feed_calibration(t, x, y, trig)
+        while self._queue and not self._finished:
+            item = self._queue.popleft()
+            if item[0] == "button":
+                self._button(item[1], item[2], item[3])
+            elif self.h is None:
+                self._feed_calibration(*item)
             else:
-                self._feed_test(x, y, trig)
+                self._feed_test(*item[1:])
+        if self._pause_down_at is not None and time.monotonic() - self._pause_down_at >= CANCEL_HOLD_S:
+            self._finish(None)
+            return
         self.update()
 
-    def _feed_calibration(self, t, x, y, trig) -> None:
-        ev = self.session.feed(t, x, y, trig)
+    def _button(self, button: str, down: bool, at: float) -> None:
+        action = button_action("targets" if self.h is None else "test", button)
+        if action == "cancel_hold":
+            self._pause_down_at = at if down else None
+        elif not down or action is None:
+            return
+        elif action == "undo":
+            self.session.undo()
+        elif action == "save":
+            self._finish(self.h)
+        elif action == "restart":
+            self._restart()
+
+    def _feed_calibration(self, ts, x, y, trig) -> None:
+        ev = self.session.feed(ts, x, y, trig)
         if ev is None:
             return
         kind = ev[0]
@@ -114,6 +137,7 @@ class CalibrationWindow(QWidget):
         self._finished = True
         self._write_diagnostics(saved=result is not None)
         self.engine.set_raw_listener(None)
+        self.engine.set_button_listener(None)
         self._timer.stop()
         self.close()
         self.on_done(result)
@@ -123,7 +147,7 @@ class CalibrationWindow(QWidget):
         k = e.key()
         if k == Qt.Key_Escape:
             self._finish(None)
-        elif self.h is None and k == Qt.Key_B:
+        elif self.h is None and k == Qt.Key_Backspace:
             self.session.undo()
         elif self.h is not None and k in (Qt.Key_Return, Qt.Key_Enter):
             self._finish(self.h)
@@ -177,5 +201,7 @@ class CalibrationWindow(QWidget):
                 self._target(p, self._local(*self.cursor), "#00bcd4")
             self._text(p, 0.12, t("cal.test"))
             self._text(p, 0.17, t("cal.test_keys"), "#aaaaaa")
+        if self._pause_down_at is not None:
+            self._text(p, 0.38, t("cal.cancelling"), "#f44336")
         if self.msg:
             self._text(p, 0.32, self.msg, "#ff9800")

@@ -93,11 +93,11 @@ def main() -> int:
     tray = Tray(engine, holder["settings"], app)
     hotkey = GlobalHotkey(engine.toggle_user_pause)
     if not hotkey.start():
-        tray.showMessage("GAIME Lightgun", i18n.t("hotkey.taken"), tray.icon(), 6000)
+        tray.notify(i18n.t("hotkey.taken"), important=True)
     if not cfg.profiles or all(p.calibration is None for p in cfg.profiles.values()):
         tray.show_settings()
     else:
-        tray.showMessage("GAIME Lightgun", i18n.t("tray.started"), tray.icon(), 6000)
+        tray.notify(i18n.t("tray.started"))
     if sys.stdout:
         print(i18n.t("tray.started"), flush=True)
     code = app.exec()

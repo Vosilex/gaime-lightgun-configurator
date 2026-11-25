@@ -1,0 +1,106 @@
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from gaime.geometry import Monitor  # noqa: E402
+from gaime.ui import calibration_window as cw  # noqa: E402
+
+MON = Monitor("x", 0, 0, 1920, 1080, True)
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+class FakeEngine:
+    def __init__(self):
+        self.raw = self.buttons = None
+
+    def set_raw_listener(self, cb):
+        self.raw = cb
+
+    def set_button_listener(self, cb):
+        self.buttons = cb
+
+
+@pytest.fixture
+def win(app, tmp_path, monkeypatch):
+    monkeypatch.setattr(cw, "default_path", lambda: tmp_path / "config.json")
+    eng, results = FakeEngine(), []
+    w = cw.CalibrationWindow(eng, "p", MON, results.append)
+    yield w, eng, results
+    if not w._finished:
+        w._finish(None)
+
+
+def shoot(eng, t0, x, y):
+    for i in range(20):
+        eng.raw(t0 + i * 0.005, int(x), int(y), False)
+    eng.raw(t0 + 0.1, int(x), int(y), True)
+    eng.raw(t0 + 0.2, int(x), int(y), False)
+
+
+def calibrate(w, eng):
+    t0 = 0.0
+    for px, py in w.targets:
+        shoot(eng, t0, px / 0.192, py / 0.108)
+        t0 += 1.0
+    w._drain()
+
+
+def test_shaky_shot_shows_message_instead_of_crashing(win):
+    w, eng, _ = win
+    for i in range(20):
+        eng.raw(i * 0.005, 1000 + (i % 2) * 900, 1000, False)
+    eng.raw(0.1, 1000, 1000, True)
+    w._drain()
+    assert w.msg  # "hold the gun still" flash
+
+
+def test_gun_b_undoes_previous_target(win):
+    w, eng, _ = win
+    shoot(eng, 0.0, 1000, 1000)
+    w._drain()
+    assert w.session.index == 1
+    eng.buttons("p", "B", True)
+    eng.buttons("p", "B", False)
+    w._drain()
+    assert w.session.index == 0
+
+
+def test_gun_a_saves_in_test_phase(win):
+    w, eng, results = win
+    calibrate(w, eng)
+    assert w.h is not None
+    eng.buttons("p", "A", True)
+    w._drain()
+    assert results and results[0] is not None
+
+
+def test_gun_b_restarts_in_test_phase(win):
+    w, eng, _ = win
+    calibrate(w, eng)
+    eng.buttons("p", "B", True)
+    w._drain()
+    assert w.h is None and w.session.index == 0
+
+
+def test_pause_must_be_held_to_cancel(win, monkeypatch):
+    w, eng, results = win
+    now = [100.0]
+    monkeypatch.setattr(cw.time, "monotonic", lambda: now[0])
+    eng.buttons("p", "PAUSE", True)
+    w._drain()
+    now[0] += 0.5
+    eng.buttons("p", "PAUSE", False)  # short press: nothing happens
+    w._drain()
+    assert not results
+    eng.buttons("p", "PAUSE", True)
+    w._drain()
+    now[0] += 1.1
+    w._drain()
+    assert results == [None]
