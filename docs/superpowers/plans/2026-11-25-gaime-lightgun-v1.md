@@ -26,7 +26,8 @@
 - Config path: `%APPDATA%\GaimeLightgun\config.json`. Autostart: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `GaimeLightgun`.
 - Process is per-monitor DPI aware v2. All geometry is in physical pixels.
 - UI text in Polish.
-- The project is not a git repository and the owner commits only on request. **No commit steps.** Each task ends with its test run instead.
+- Local git repo exists; the owner allowed **local commits** (no push). Commit at the end of each task.
+- All games run on **one** monitor (chosen at calibration). Other monitors may be on but never hold the gun's game.
 
 ## Review Focus
 
@@ -407,18 +408,26 @@ def test_engine_survives_reader_error_and_reconnects():
 
 ---
 
-### Task 8 (optional, low priority): camera diagnostic tab and packaging
+### Task 8: camera diagnostic tab and packaging (the owner wants the camera tab)
 
 **Files:**
-- Modify: `gaime/ui/settings_window.py`, `requirements.txt` (add `opencv-python` only if the tab is built)
+- Modify: `gaime/ui/settings_window.py`, `requirements.txt` (add `opencv-python`, `pyinstaller`)
 - Create: `gaime.spec` (PyInstaller)
 
-- [ ] **Step 1: Ask the owner whether the camera tab is wanted.** It shows only the test pattern without sending commands to the gun. If not, skip to Step 3.
-- [ ] **Step 2: Camera tab.** Read-only MSMF capture of the "Dashine UVC" device at 640x360, `CONVERT_RGB=0`, shown as a 1280x360 grayscale image, as in `spike/diag.py`. Capture runs only while the tab is visible.
-- [ ] **Step 3: PyInstaller one-folder build** (`pyinstaller gaime.spec`), windowed, excluding OpenCV if Step 2 was skipped. Check that the built exe registers itself in HidHide on first run and that the gun works.
+- [ ] **Step 1: Camera tab.** Read-only MSMF capture of the "Dashine UVC" device at 640x360, `CONVERT_RGB=0`, shown as a 1280x360 grayscale image, as in `spike/diag.py`. Capture runs only while the tab is visible.
+- [ ] **Step 2: PyInstaller one-folder build** (`pyinstaller gaime.spec`), windowed, including OpenCV. Check that the built exe registers itself in HidHide on first run and that the gun works.
 
 ---
 
 ## Measurement results
 
 _(filled in during Task 1 and Task 6)_
+
+### 2026-11-25 — first field measurement (tools/measure-1m.csv, tools/measure-2m.csv)
+
+- Hidden gun does **not** click in Paint (owner check) — HidHide blocks clicks too.
+- Raw data is **not** consistent with any smooth raw→screen mapping: homography fit errors 4–147% of width.
+  - Right-half targets mostly report raw x ≈ 5000–6900 (never near 9000); the bottom-right corner reported x=100.
+  - Off-screen shots return ordinary on-screen values (e.g. RIGHT → x=629), clamped 99/9900 at top/bottom.
+  - Pre-trigger spread often 200–5400 units (limit 150); some targets had only 3–7 samples in 100 ms (tracking dropouts).
+- Decision gate: **failed, cause unknown.** Suspects: second monitor switched on beside the game monitor (gun may see both screens as one), missing screen marker/border the gun's own system provides, aiming technique. Needs owner input before calibration work continues.
