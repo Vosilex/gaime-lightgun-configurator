@@ -78,6 +78,10 @@ STRINGS: dict[str, dict[str, str]] = {
     "paused_user": {"pl": "Pistolet wstrzymany ręcznie (menu ikony → Wznów pistolet).",
                     "en": "Gun paused manually (tray menu → Resume gun)."},
     # tray
+    "tray.started": {"pl": "GAIME Lightgun działa w tle. Ikona celownika jest w zasobniku przy zegarze "
+                           "(może być ukryta pod strzałką ^). Dwuklik otwiera ustawienia.",
+                     "en": "GAIME Lightgun is running in the background. The crosshair icon is in the tray "
+                           "next to the clock (it may be hidden under the ^ arrow). Double-click opens settings."},
     "tray.pause": {"pl": "Wstrzymaj pistolet", "en": "Pause gun"},
     "tray.resume": {"pl": "Wznów pistolet", "en": "Resume gun"},
     "tray.paused": {"pl": "GAIME: wstrzymany", "en": "GAIME: paused"},

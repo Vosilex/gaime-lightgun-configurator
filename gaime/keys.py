@@ -56,7 +56,21 @@ class GunKeyListener:
         u.CreateWindowExW.restype = wt.HWND
         u.CreateWindowExW.argtypes = [wt.DWORD, wt.LPCWSTR, wt.LPCWSTR, wt.DWORD, ctypes.c_int, ctypes.c_int,
                                       ctypes.c_int, ctypes.c_int, wt.HWND, wt.HMENU, wt.HINSTANCE, wt.LPVOID]
-        self._u = u
+        # Full prototypes: without them ctypes truncates 64-bit handles/pointers to int (access violations).
+        u.RegisterClassW.argtypes = [ctypes.POINTER(WNDCLASSW)]
+        u.RegisterClassW.restype = wt.ATOM
+        u.RegisterRawInputDevices.argtypes = [ctypes.POINTER(RAWINPUTDEVICE), wt.UINT, wt.UINT]
+        u.RegisterRawInputDevices.restype = wt.BOOL
+        u.GetMessageW.argtypes = [ctypes.POINTER(wt.MSG), wt.HWND, wt.UINT, wt.UINT]
+        u.GetMessageW.restype = wt.BOOL
+        u.TranslateMessage.argtypes = [ctypes.POINTER(wt.MSG)]
+        u.DispatchMessageW.argtypes = [ctypes.POINTER(wt.MSG)]
+        u.DispatchMessageW.restype = LRESULT
+        u.PostThreadMessageW.argtypes = [wt.DWORD, wt.UINT, wt.WPARAM, wt.LPARAM]
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.GetModuleHandleW.argtypes = [wt.LPCWSTR]
+        k.GetModuleHandleW.restype = wt.HMODULE
+        self._u, self._k = u, k
 
     def start(self) -> None:
         self._thread.start()
@@ -101,8 +115,8 @@ class GunKeyListener:
             self._on_key(port, button, not (kb.Flags & RI_KEY_BREAK))
 
     def _run(self) -> None:
-        self._thread_id = ctypes.windll.kernel32.GetCurrentThreadId()
-        hinst = ctypes.windll.kernel32.GetModuleHandleW(None)
+        self._thread_id = self._k.GetCurrentThreadId()
+        hinst = self._k.GetModuleHandleW(None)
         wc = WNDCLASSW(lpfnWndProc=self._wndproc, hInstance=hinst, lpszClassName="GaimeKeyListener")
         self._u.RegisterClassW(ctypes.byref(wc))
         hwnd = self._u.CreateWindowExW(0, "GaimeKeyListener", "GaimeKeyListener", 0, 0, 0, 0, 0,

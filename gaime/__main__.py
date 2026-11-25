@@ -93,6 +93,10 @@ def main() -> int:
     tray = Tray(engine, holder["settings"], app)
     if not cfg.profiles or all(p.calibration is None for p in cfg.profiles.values()):
         tray.show_settings()
+    else:
+        tray.showMessage("GAIME Lightgun", i18n.t("tray.started"), tray.icon(), 6000)
+    if sys.stdout:
+        print(i18n.t("tray.started"), flush=True)
     code = app.exec()
     engine.stop()
     keys.stop()
