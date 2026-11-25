@@ -361,3 +361,29 @@ def test_trigger_mapped_to_pause_works_while_paused():
     assert eng.paused is True
     r.on_sample(TouchSample(True, True, 5000, 5000))
     assert eng.paused is False
+
+
+# --- calibration controlled by gun buttons (fixes #1) ------------------------------------
+def test_button_listener_gets_gun_buttons_regardless_of_mapping():
+    p = Profile(PORT)
+    p.mapping["A"] = Action("key", "0x1B")
+    eng, out, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng.start()
+    got = []
+    eng.set_button_listener(lambda port, b, down: got.append((b, down)))
+    eng.on_key(PORT, "A", True)
+    eng.on_key(PORT, "A", False)
+    assert got == [("A", True), ("A", False)] and out.calls == []
+    eng.set_button_listener(None)
+    eng.on_key(PORT, "A", True)
+    assert out.calls == [("key", 0x1B, True)]
+
+
+def test_button_listener_works_while_paused():
+    eng, _, _, _ = make_engine()
+    eng.start()
+    eng.set_paused("user", True)
+    got = []
+    eng.set_button_listener(lambda port, b, down: got.append(b))
+    eng.on_key(PORT, "B", True)
+    assert got == ["B"]

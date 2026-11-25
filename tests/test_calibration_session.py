@@ -108,3 +108,18 @@ def test_session_exposes_points_for_diagnostics():
         s.feed(i * 1.0 + 0.2, 0, 0, False)
     d = s.diagnostics()
     assert len(d["points"]) == 9 and len(d["targets"]) == 9 and d["repeats"] == []
+
+
+# --- gun-button controls in the calibration window (fixes #1) --------------------------
+from gaime.calibration import button_action  # noqa: E402
+
+
+def test_button_actions_per_phase():
+    assert button_action("targets", "B") == "undo"
+    assert button_action("targets", "A") is None
+    assert button_action("targets", "PAUSE") == "cancel_hold"
+    assert button_action("test", "A") == "save"
+    assert button_action("test", "B") == "restart"
+    assert button_action("test", "PAUSE") == "cancel_hold"
+    assert button_action("test", "COIN") is None
+    assert button_action("targets", "TRIGGER") is None  # trigger is the shot itself

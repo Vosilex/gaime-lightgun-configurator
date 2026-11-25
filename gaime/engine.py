@@ -67,6 +67,7 @@ class Engine:
         self._guns: dict[str, _Gun] = {}
         self._lock = threading.RLock()
         self._raw_listener: RawListener | None = None
+        self._button_listener: Callable[[str, str, bool], None] | None = None
         self._released = False
         self._hidden_ids: set[str] = set()
         self._pause_reasons: set[str] = set()
@@ -253,6 +254,10 @@ class Engine:
             return g.mapper
 
     # input ---------------------------------------------------------------------
+    def set_button_listener(self, cb: Callable[[str, str, bool], None] | None) -> None:
+        """While set, gun buttons go only to `cb(port, button, down)` (calibration), never to the mapping."""
+        self._button_listener = cb
+
     def set_raw_listener(self, cb: RawListener | None) -> None:
         if cb is not None:
             with self._lock:
@@ -319,6 +324,10 @@ class Engine:
         if g is None or g.buttons.get(button) == down:  # ignore keyboard auto-repeat
             return
         g.buttons[button] = down
+        listener = self._button_listener
+        if listener is not None:
+            listener(port, button, down)
+            return
         if self._raw_listener is not None or port != self.active_port():
             return
         if self.paused and not self.mapper_for(port).is_pause(button):

@@ -57,3 +57,10 @@ def test_pause_action_roundtrip(tmp_path):
     path = tmp_path / "config.json"
     save(Config(profiles={"x": p}), path)
     assert load(path).profiles["x"].mapping["PAUSE"] == Action("pause")
+
+
+def test_notifications_flag_roundtrip(tmp_path):
+    path = tmp_path / "config.json"
+    assert Config(profiles={}).notifications is True
+    save(Config(profiles={}, notifications=False), path)
+    assert load(path).notifications is False

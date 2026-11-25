@@ -49,3 +49,21 @@ def test_select_sample_accepts_normal_hand_tremor():
     # field measurement at 2 m: typical pre-trigger spread 60-400 units
     s = [(0.95 + i * 0.005, 4000 + (i % 2) * 250, 6000) for i in range(10)]
     assert select_sample(s, press_t=1.0) is not None
+
+
+# --- move calibration to another monitor (fixes #2) -------------------------------------
+from gaime.calibration import retarget_homography  # noqa: E402
+
+
+def test_retarget_to_monitor_with_same_size_shifts_by_offset():
+    h = [[0.192, 0.0, 0.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
+    h2 = retarget_homography(h, (0, 0, 1920, 1080), (1920, 0, 1920, 1080))
+    x, y = apply_homography(h2, 5000, 5000)
+    assert abs(x - (1920 + 960)) < 1e-6 and abs(y - 540) < 1e-6
+
+
+def test_retarget_to_monitor_with_other_size_keeps_proportions():
+    h = [[0.192, 0.0, 0.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
+    h2 = retarget_homography(h, (0, 0, 1920, 1080), (-2560, 100, 2560, 1440))
+    x, y = apply_homography(h2, 10000, 10000)  # bottom-right of old -> bottom-right of new
+    assert abs(x - 0) < 1e-6 and abs(y - (100 + 1440)) < 1e-6
