@@ -10,6 +10,7 @@ from gaime.geometry import Monitor, list_monitors, resolve_monitor, virtual_desk
 from gaime.hidhide import HidHideError
 from gaime.mapping import Mapper, Output
 from gaime.report import TouchSample
+from gaime.winusb_keys import is_winusb
 
 RawListener = Callable[[float, int, int, bool], None]
 
@@ -29,15 +30,29 @@ class _Gun:
         self.buttons = {name: False for name in INPUTS}
         self.mapper: Mapper | None = None
         self.offscreen = False
+        self.key_driver: str | None = None
+        self.key_reader = None
 
 
 class Engine:
     def __init__(self, config: Config, hidhide, output: Output, app_paths: list[str] = (),
                  find=find_guns, reader_factory=None, monitors=list_monitors, vdesk=virtual_desktop,
-                 spawn=_spawn_thread, clock=time.monotonic, on_config_changed: Callable[[], None] = lambda: None):
+                 spawn=_spawn_thread, clock=time.monotonic, on_config_changed: Callable[[], None] = lambda: None,
+                 key_driver=None, key_reader_factory=None):
         if reader_factory is None:
             from gaime.reader import GunReader
             reader_factory = GunReader
+        if key_driver is None:
+            from gaime.devices import kbd_interface_service
+            key_driver = kbd_interface_service
+        if key_reader_factory is None:
+            from gaime.devices import port_address
+            from gaime.winusb_keys import WinUsbKeyReader
+
+            def key_reader_factory(port, on_key):
+                return WinUsbKeyReader(port, on_key, port_number=port_address(port))
+        self._key_driver = key_driver
+        self._key_reader_factory = key_reader_factory
         self.config = config
         self.hidhide = hidhide
         self.output = output
@@ -73,6 +88,9 @@ class Engine:
                 if g.reader:
                     g.reader.stop()
                     g.reader = None
+                if g.key_reader:
+                    g.key_reader.stop()
+                    g.key_reader = None
                 self._release_outputs(g)
 
     def _release_outputs(self, g: "_Gun") -> None:
@@ -112,6 +130,7 @@ class Engine:
                 self.hidhide_error = str(e)
         if new_profile:
             self._on_config_changed()
+        self._sync_key_readers(found)
         with self._lock:
             for port, info in found.items():
                 gun = self._guns[port]
@@ -126,6 +145,25 @@ class Engine:
                     if gun.state != "needs_replug":  # keep the replug hint steady while retrying
                         gun.state = "connecting"
                     gun.reader.start()
+
+    def _sync_key_readers(self, found: dict) -> None:
+        """Read buttons over WinUSB exactly when the gun's keyboard interface uses the WinUSB driver."""
+        drivers = {port: self._key_driver(port) for port in found}  # cfgmgr32 calls, outside the lock
+        with self._lock:
+            for port, gun in self._guns.items():
+                drv = drivers.get(port)
+                gun.key_driver = drv
+                want = port in found and is_winusb(drv)
+                if want and (gun.key_reader is None or not gun.key_reader.alive):
+                    gun.key_reader = self._key_reader_factory(port, self.on_key)
+                    gun.key_reader.start()
+                elif not want and gun.key_reader is not None:
+                    gun.key_reader.stop()
+                    gun.key_reader = None
+
+    def key_driver(self, port: str) -> str | None:
+        g = self._guns.get(port)
+        return g.key_driver if g else None
 
     def release_guns(self) -> None:
         with self._lock:
@@ -210,7 +248,8 @@ class Engine:
                 g.mapper = Mapper(self.config.profiles[port], self.output,
                                   begin_offscreen=lambda: setattr(g, "offscreen", True),
                                   end_offscreen=lambda: setattr(g, "offscreen", False),
-                                  offscreen_point=(mon.x, mon.y))
+                                  offscreen_point=(mon.x, mon.y),
+                                  toggle_pause=self.toggle_user_pause)
             return g.mapper
 
     # input ---------------------------------------------------------------------
@@ -261,8 +300,11 @@ class Engine:
         if port != self.active_port():
             return
         if self.paused:
+            edge = s.trigger != g.prev_trigger
             g.prev_trigger = s.trigger
             g.buttons["TRIGGER"] = s.trigger
+            if edge and self.mapper_for(port).is_pause("TRIGGER"):  # the pause button must work while paused
+                self._dispatch(port, "TRIGGER", s.trigger)
             return
         if not g.offscreen:
             g.screen = self._to_screen(port, s.x, s.y)
@@ -277,7 +319,9 @@ class Engine:
         if g is None or g.buttons.get(button) == down:  # ignore keyboard auto-repeat
             return
         g.buttons[button] = down
-        if self._raw_listener is not None or self.paused or port != self.active_port():
+        if self._raw_listener is not None or port != self.active_port():
+            return
+        if self.paused and not self.mapper_for(port).is_pause(button):
             return
         self._dispatch(port, button, down)
 

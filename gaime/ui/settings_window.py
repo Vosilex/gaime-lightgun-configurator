@@ -10,6 +10,7 @@ from gaime.constants import INPUTS
 from gaime.geometry import list_monitors
 from gaime.i18n import LANGUAGE_NAMES, LANGUAGES, current, t
 from gaime.ui.calibration_window import CalibrationWindow
+from gaime.winusb_keys import is_winusb
 from gaime.ui.labels import CHOICES, action_label, input_label, key_choice
 
 STATE_COLOR = {"active": "#2e7d32", "connecting": "#f9a825", "needs_replug": "#c62828",
@@ -115,10 +116,10 @@ class SettingsWindow(QWidget):
         self.settle.valueChanged.connect(self.timings_changed)
         f.addRow(t("offscreen_hold"), self.hold)
         f.addRow(t("offscreen_settle"), self.settle)
-        note = QLabel(t("keys_note"))
-        note.setWordWrap(True)
-        note.setStyleSheet("color:#888;")
-        f.addRow(note)
+        self.driver_info = QLabel()
+        self.driver_info.setWordWrap(True)
+        self.driver_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        f.addRow(self.driver_info)
         lay.addWidget(mp)
 
         bottom = QHBoxLayout()
@@ -269,6 +270,13 @@ class SettingsWindow(QWidget):
         btn = self.engine.buttons(self.port)
         for name, lamp in self.lamps.items():
             lamp.set_on(btn.get(name, False))
+        drv = self.engine.key_driver(self.port)
+        if is_winusb(drv):
+            self.driver_info.setText(t("drv.winusb"))
+            self.driver_info.setStyleSheet("color:#2e7d32;")
+        else:
+            self.driver_info.setText(t("drv.other", name=drv or t("drv.unknown")))
+            self.driver_info.setStyleSheet("color:#888;")
         p = self.profile()
         if p.calibration is None:
             self.cal_info.setText(t("cal.none"))
