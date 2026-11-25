@@ -2,7 +2,7 @@ import threading
 import time
 from typing import Callable
 
-from gaime.calibration import calibrated_point
+from gaime.calibration import apply_homography
 from gaime.config import Config, Profile
 from gaime.constants import INPUTS, RAW_MAX
 from gaime.devices import GunInfo, find_guns
@@ -216,7 +216,7 @@ class Engine:
         p = self.config.profiles[port]
         mon, stale = self.monitor_for(port)
         if p.calibration and not stale:
-            px, py = calibrated_point(p.calibration, p.correction, (mon.x, mon.y, mon.w, mon.h), x, y)
+            px, py = apply_homography(p.calibration, x, y)
         else:
             px, py = mon.x + x * mon.w / RAW_MAX, mon.y + y * mon.h / RAW_MAX
         px = min(max(px, mon.x), mon.x + mon.w - 1)

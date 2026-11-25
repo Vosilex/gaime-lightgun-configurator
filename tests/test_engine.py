@@ -224,12 +224,3 @@ def test_no_monitors_does_not_crash_sample_path():
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
     assert len(out.calls) == 1
-
-
-def test_engine_applies_residual_correction():
-    corr = [[0.0, 0.0]] * 4 + [[-10.0, 5.0]] + [[0.0, 0.0]] * 4
-    cfg = Config(profiles={PORT: Profile(PORT, calibration=SCALE_H, monitor=PRIM, correction=corr)})
-    eng, out, _, _ = make_engine(cfg)
-    eng.start()
-    FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
-    assert out.calls == [("move", 950, 545)]

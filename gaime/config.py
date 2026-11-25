@@ -29,7 +29,6 @@ class Profile:
     mapping: dict[str, Action] = field(default_factory=_default_mapping)
     offscreen_hold_ms: int = 50
     offscreen_settle_ms: int = 30
-    correction: list[list[float]] | None = None  # 9 x [dx, dy] residuals over the 3x3 grid
 
 
 @dataclass
@@ -62,12 +61,12 @@ def _valid_action(v) -> Action | None:
     return None
 
 
-def _valid_matrix(c, n_rows: int, n_cols: int) -> list[list[float]] | None:
+def _valid_calibration(c) -> list[list[float]] | None:
     try:
         rows = [[float(v) for v in row] for row in c]
     except (TypeError, ValueError):
         return None
-    return rows if len(rows) == n_rows and all(len(r) == n_cols for r in rows) else None
+    return rows if len(rows) == 3 and all(len(r) == 3 for r in rows) else None
 
 
 def _profile_from(d: dict) -> Profile:
@@ -79,8 +78,7 @@ def _profile_from(d: dict) -> Profile:
     return Profile(
         port_id=d["port_id"],
         name=d.get("name", "Pistolet 1"),
-        calibration=_valid_matrix(d.get("calibration"), 3, 3),
-        correction=_valid_matrix(d.get("correction"), 9, 2),
+        calibration=_valid_calibration(d.get("calibration")),
         monitor=Monitor(**mon) if mon else None,
         mapping=mapping,
         offscreen_hold_ms=int(d.get("offscreen_hold_ms", 50)),

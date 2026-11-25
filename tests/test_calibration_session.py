@@ -73,13 +73,3 @@ def test_session_asks_to_repeat_a_wrong_but_steady_point():
     assert ev == ("repeat", 4) and s.index == 4
     ev = shoot(s, 20.0, *raw_for(960, 540))
     assert ev[0] == "done"
-
-
-def test_session_done_provides_correction_for_grid():
-    s = CalibrationSession(targets_px())
-    for i, (px, py) in enumerate(targets_px()):
-        ev = shoot(s, i * 1.0, *raw_for(px, py))
-        s.feed(i * 1.0 + 0.2, 0, 0, False)
-    assert ev[0] == "done"
-    assert len(s.correction) == 9 and all(abs(dx) < 0.5 and abs(dy) < 0.5 for dx, dy in s.correction)
-    assert s.monitor_rect == (0.0, 0.0, 1920.0, 1080.0)
