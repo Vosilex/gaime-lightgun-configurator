@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
 
 ICON_NAME = "lightgun-config-icon-8bit"
 STATUS_COLORS = {"ok": "#43a047", "warn": "#f9a825", "off": "#9e9e9e"}
@@ -22,18 +22,49 @@ def app_icon() -> QIcon:
     return QIcon(str(png if png.exists() else svg))
 
 
+# 16x16 pixel-art crosshair ("#" = status colour; a dark outline is added around it)
+CROSSHAIR = [
+    ".......##.......",
+    ".......##.......",
+    ".....######.....",
+    "....##.##.##....",
+    "...##......##...",
+    "..##........##..",
+    "..#..........#..",
+    "######.##.######",
+    "######.##.######",
+    "..#..........#..",
+    "..##........##..",
+    "...##......##...",
+    "....##.##.##....",
+    ".....######.....",
+    ".......##.......",
+    ".......##.......",
+]
+OUTLINE = "#10243a"
+
+
+@lru_cache(maxsize=None)
+def pixel_crosshair(status: str) -> QPixmap:
+    """8-bit style tray icon: the crosshair in the status colour with a dark 1-pixel outline."""
+    img = QImage(16, 16, QImage.Format_ARGB32)
+    img.fill(0)
+    color, outline = QColor(STATUS_COLORS.get(status, STATUS_COLORS["off"])), QColor(OUTLINE)
+    for y, row in enumerate(CROSSHAIR):
+        for x, c in enumerate(row):
+            if c == "#":
+                img.setPixelColor(x, y, color)
+            elif ((x - 7.5) ** 2 + (y - 7.5) ** 2) ** 0.5 > 4.6 and any(  # outline outside the ring only
+                    0 <= x + i < 16 and 0 <= y + j < 16 and CROSSHAIR[y + j][x + i] == "#"
+                    for i, j in ((-1, 0), (1, 0), (0, -1), (0, 1))):
+                img.setPixelColor(x, y, outline)
+    return QPixmap.fromImage(img.scaled(64, 64, Qt.IgnoreAspectRatio, Qt.FastTransformation))
+
+
 @lru_cache(maxsize=None)
 def status_icon(status: str) -> QIcon:
-    """App icon with a small status dot in the bottom-left corner (tray)."""
-    base = app_icon().pixmap(64, 64)
-    pm = QPixmap(base)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setPen(QPen(QColor("#10243a"), 4))
-    p.setBrush(QColor(STATUS_COLORS.get(status, STATUS_COLORS["off"])))
-    p.drawEllipse(2, 38, 24, 24)
-    p.end()
-    return QIcon(pm)
+    """Tray icon: pixel crosshair coloured by state (ok / warn / off)."""
+    return QIcon(pixel_crosshair(status))
 
 
 def logo_pixmap(size: int) -> QPixmap:
