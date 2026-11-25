@@ -2,12 +2,9 @@ from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-TOOLTIP = {
-    "active": "GAIME: aktywny",
-    "connecting": "GAIME: łączenie…",
-    "needs_replug": "GAIME: wymaga ponownego podłączenia",
-    "released": "GAIME: pistolet oddany Windows",
-}
+from gaime.i18n import t
+
+TOOLTIP_STATES = ("active", "connecting", "needs_replug", "released", "disconnected")
 
 
 def make_icon(color: str) -> QIcon:
@@ -30,20 +27,30 @@ class Tray(QSystemTrayIcon):
         super().__init__()
         self.engine, self.settings = engine, settings_window
         self._icons = {"ok": make_icon("#43a047"), "warn": make_icon("#f9a825"), "off": make_icon("#9e9e9e")}
-        menu = QMenu()
-        menu.addAction(QAction("Ustawienia", menu, triggered=self.show_settings))
-        menu.addAction(QAction("Kalibruj", menu, triggered=self.calibrate))
-        self.release_action = QAction("", menu, triggered=self.settings.toggle_release)
-        menu.addAction(self.release_action)
-        menu.addSeparator()
-        menu.addAction(QAction("Wyjście", menu, triggered=app.quit))
-        self.setContextMenu(menu)
+        self._app = app
+        self.build_menu()
         self.activated.connect(lambda reason: self.show_settings()
                                if reason == QSystemTrayIcon.DoubleClick else None)
         self._timer = QTimer(self, interval=500, timeout=self.refresh)
         self._timer.start()
         self.refresh()
         self.show()
+
+    def build_menu(self) -> None:
+        menu = QMenu()
+        menu.addAction(QAction(t("tray.settings"), menu, triggered=self.show_settings))
+        menu.addAction(QAction(t("calibrate"), menu, triggered=self.calibrate))
+        self.release_action = QAction("", menu, triggered=lambda: self.settings.toggle_release())
+        menu.addAction(self.release_action)
+        menu.addSeparator()
+        menu.addAction(QAction(t("tray.quit"), menu, triggered=self._app.quit))
+        self._menu = menu
+        self.setContextMenu(menu)
+
+    def set_settings(self, settings_window) -> None:
+        self.settings = settings_window
+        self.build_menu()
+        self.refresh()
 
     def show_settings(self) -> None:
         self.settings.show()
@@ -57,7 +64,7 @@ class Tray(QSystemTrayIcon):
     def refresh(self) -> None:
         port = self.engine.active_port()
         state = self.engine.status().get(port) if port else None
-        self.setToolTip(TOOLTIP.get(state, "GAIME: brak pistoletu"))
+        self.setToolTip(t(f"tray.{state}") if state in TOOLTIP_STATES else t("tray.none"))
         self.setIcon(self._icons["ok" if state == "active" else "warn" if state in ("connecting", "needs_replug")
                                  else "off"])
-        self.release_action.setText("Przejmij pistolet" if self.engine.released else "Oddaj pistolet Windows")
+        self.release_action.setText(t("take") if self.engine.released else t("release"))

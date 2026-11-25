@@ -3,7 +3,7 @@ from gaime.ui.labels import CHOICES, action_label, key_name
 
 
 def test_choices_cover_all_action_kinds():
-    kinds = {a.kind for _, a in CHOICES}
+    kinds = {a.kind for _, a in CHOICES()}
     assert kinds == {"none", "mouse", "offscreen"}  # "key" is chosen via capture
 
 

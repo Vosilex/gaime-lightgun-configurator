@@ -35,7 +35,7 @@ def main() -> int:
 
     from PySide6.QtWidgets import QApplication, QMessageBox
 
-    from gaime import autostart, config as cfgmod
+    from gaime import autostart, config as cfgmod, i18n
     from gaime.engine import Engine
     from gaime.hidhide import HidHide
     from gaime.keys import GunKeyListener
@@ -47,11 +47,10 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)
     path = cfgmod.default_path()
     cfg = cfgmod.load(path)
+    i18n.set_language(cfg.language)
     hidhide = HidHide()
     if not hidhide.is_installed():
-        QMessageBox.critical(None, "GAIME Lightgun",
-                             "Nie znaleziono HidHide — zainstaluj HidHide (github.com/nefarius/HidHide).\n"
-                             "Bez niego program nie może przejąć pistoletu.")
+        QMessageBox.critical(None, "GAIME Lightgun", i18n.t("hidhide.missing"))
         return 1
 
     def save():
@@ -70,8 +69,28 @@ def main() -> int:
     poll = QTimer(interval=1000, timeout=engine.poll_devices)
     poll.start()
 
-    settings = SettingsWindow(engine, save, autostart, _autostart_cmd())
-    tray = Tray(engine, settings, app)
+    holder = {}
+
+    def make_settings():
+        return SettingsWindow(engine, save, autostart, _autostart_cmd(), on_language=change_language)
+
+    def change_language(code):
+        cfg.language = code
+        i18n.set_language(code)
+        save()
+        old = holder["settings"]
+        geo, visible = old.geometry(), old.isVisible()
+        old.shutdown()
+        old.close()
+        old.deleteLater()
+        holder["settings"] = make_settings()
+        holder["settings"].setGeometry(geo)
+        tray.set_settings(holder["settings"])
+        if visible:
+            tray.show_settings()
+
+    holder["settings"] = make_settings()
+    tray = Tray(engine, holder["settings"], app)
     if not cfg.profiles or all(p.calibration is None for p in cfg.profiles.values()):
         tray.show_settings()
     code = app.exec()

@@ -4,6 +4,7 @@ from PySide6.QtMultimedia import QCamera, QMediaCaptureSession, QMediaDevices, Q
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from gaime.camera import is_gun_camera, yuyv_to_gray
+from gaime.i18n import t
 
 PREFERRED = (640, 360)
 
@@ -14,8 +15,7 @@ class CameraTab(QWidget):
     def __init__(self):
         super().__init__()
         lay = QVBoxLayout(self)
-        info = QLabel("Podgląd kamery pistoletu (tylko odczyt). Bez komend do pistoletu kamera "
-                      "wysyła obraz testowy: przesuwające się poziome pasy.")
+        info = QLabel(t("cam.info"))
         info.setWordWrap(True)
         lay.addWidget(info)
         self.view = QLabel("—")
@@ -43,7 +43,7 @@ class CameraTab(QWidget):
             return
         dev = next((d for d in QMediaDevices.videoInputs() if is_gun_camera(d.description())), None)
         if dev is None:
-            self.view.setText("Nie znaleziono kamery pistoletu (Dashine UVC).")
+            self.view.setText(t("cam.missing"))
             return
         self.camera = QCamera(dev)
         fmt = next((f for f in dev.videoFormats()
@@ -72,4 +72,4 @@ class CameraTab(QWidget):
         self.view.setPixmap(QPixmap.fromImage(img).scaled(self.view.size(), Qt.KeepAspectRatio))
         col0 = gray[:6, 0].tolist()
         uniform = bool((gray.std(axis=1) == 0).all())
-        self.stats.setText(f"{w}x{h} YUYV · pierwsze wiersze: {col0} · wiersze jednolite: {'tak (obraz testowy)' if uniform else 'nie'}")
+        self.stats.setText(t("cam.stats", w=w, h=h, rows=col0, uniform=t("cam.uniform_yes" if uniform else "cam.uniform_no")))

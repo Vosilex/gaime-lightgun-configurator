@@ -7,9 +7,11 @@ from PySide6.QtWidgets import QWidget
 
 from gaime.calibration import TARGETS_FRAC, CalibrationSession, apply_homography, error_pct
 from gaime.geometry import Monitor, pick_screen
+from gaime.i18n import t
 
 CHECK_FRAC = [(0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7)]
 FLASH_MS = 1200
+ACCEPT_PCT = 3.0  # owner accepted 1-3% after field measurement
 
 
 def _screen_for(monitor: Monitor):
@@ -75,11 +77,11 @@ class CalibrationWindow(QWidget):
             return
         kind = ev[0]
         if kind == "rejected":
-            self._flash("Trzymaj pistolet nieruchomo — spróbuj ponownie")
+            self._flash(t("cal.rejected"))
         elif kind == "repeat":
-            self._flash(f"Ten strzał nie pasuje do pozostałych — strzel jeszcze raz w cel {ev[1] + 1}")
+            self._flash(t("cal.repeat", n=ev[1] + 1))
         elif kind == "error":
-            self._flash(f"Kalibracja nieudana ({ev[1]}) — zaczynamy od nowa")
+            self._flash(t("cal.error", msg=ev[1]))
         elif kind == "done":
             self.h = ev[1]
             self._prev_trig = trig
@@ -143,12 +145,12 @@ class CalibrationWindow(QWidget):
         if self.h is None:
             i = self.session.index
             self._target(p, self._local(*self.targets[i]), "white")
-            self._text(p, 0.2, f"Wyceluj w środek celu i naciśnij spust ({i + 1}/{len(self.targets)})")
-            self._text(p, 0.25, "Esc — anuluj    B — powtórz poprzedni", "#aaaaaa")
+            self._text(p, 0.2, t("cal.target", n=i + 1, total=len(self.targets)))
+            self._text(p, 0.25, t("cal.keys"), "#aaaaaa")
         else:
             for k, c in enumerate(self.checks):
                 err = self.check_err[k]
-                color = "#888888" if err is None else ("#4caf50" if err <= 1.0 else "#f44336")
+                color = "#888888" if err is None else ("#4caf50" if err <= ACCEPT_PCT else "#f44336")
                 self._target(p, self._local(*c), color)
                 if err is not None:
                     pt = self._local(*c)
@@ -159,7 +161,7 @@ class CalibrationWindow(QWidget):
                 p.drawEllipse(self._local(*s), 4, 4)
             if self.cursor:
                 self._target(p, self._local(*self.cursor), "#00bcd4")
-            self._text(p, 0.12, "Test: strzelaj w szare cele — błąd ≤ 1% szerokości ekranu to wynik dobry")
-            self._text(p, 0.17, "Enter — zapisz    R — kalibruj ponownie    Esc — anuluj", "#aaaaaa")
+            self._text(p, 0.12, t("cal.test"))
+            self._text(p, 0.17, t("cal.test_keys"), "#aaaaaa")
         if self.msg:
             self._text(p, 0.32, self.msg, "#ff9800")

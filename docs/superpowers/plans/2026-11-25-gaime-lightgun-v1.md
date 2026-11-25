@@ -20,7 +20,7 @@
 - Only the gun's MI_01 is hidden. The app never runs `--cloak-off` and never touches other HidHide entries.
 - v1 scope: **one gun, cursor output.** The UI handles one active gun. The data model stays per-port.
 - Calibration: 9 targets, 3x3 grid at 10% / 50% / 90%. Sample = median of samples in the **100 ms before** trigger press. Reject if spread > 150 units on either axis, or fewer than 5 samples.
-- Accuracy acceptance: error ≤ 1% of monitor width at the 9 calibration points and 4 check points.
+- Accuracy acceptance: error ≤ 3% of monitor width (target 1–3%, changed by the owner on 2026-11-25 after field measurement) at the 9 calibration points and 4 check points.
 - Processing latency from report to SendInput < 5 ms. No queuing. Smoothing off by default.
 - Offscreen shot: suppress gun position for its duration. Button held 50 ms, then 30 ms settle. Both configurable.
 - Config path: `%APPDATA%\GaimeLightgun\config.json`. Autostart: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `GaimeLightgun`.

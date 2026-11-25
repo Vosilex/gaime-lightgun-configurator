@@ -6,6 +6,7 @@ from typing import Literal
 
 from gaime.constants import INPUTS
 from gaime.geometry import Monitor
+from gaime.i18n import LANGUAGES
 
 
 @dataclass
@@ -35,6 +36,7 @@ class Profile:
 class Config:
     profiles: dict[str, Profile]
     autostart: bool = False
+    language: str = "pl"
 
 
 def default_path() -> Path:
@@ -96,7 +98,9 @@ def load(path: Path) -> Config:
     try:
         d = json.loads(text)
         profiles = {p["port_id"]: _profile_from(p) for p in d.get("profiles", [])}
-        return Config(profiles=profiles, autostart=bool(d.get("autostart", False)))
+        lang = d.get("language", "pl")
+        return Config(profiles=profiles, autostart=bool(d.get("autostart", False)),
+                      language=lang if lang in LANGUAGES else "pl")
     except (ValueError, KeyError, TypeError, AttributeError):
         os.replace(path, path.with_name(path.name + ".bad"))
         return Config(profiles={})
@@ -104,7 +108,7 @@ def load(path: Path) -> Config:
 
 def save(cfg: Config, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = {"autostart": cfg.autostart, "profiles": [asdict(p) for p in cfg.profiles.values()]}
+    data = {"autostart": cfg.autostart, "language": cfg.language, "profiles": [asdict(p) for p in cfg.profiles.values()]}
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, path)

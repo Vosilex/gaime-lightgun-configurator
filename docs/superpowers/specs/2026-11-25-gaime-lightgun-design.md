@@ -140,7 +140,7 @@ Wyjście dla kilku graczy: właściciel wybrał **oba tryby** (kursor + vJoy). O
 - **Strzał poza ekran, czasy:** na czas strzału (domyślnie 50 ms przytrzymania, potem 30 ms) raporty pozycji z tego pistoletu są pomijane, po czym pozycja wraca do bieżącej. Czasy można zmienić w ustawieniach.
 - **HidHide:** `--dev-hide` przyjmuje instance ID urządzenia HID (sprawdzone). Brak HidHide albo zatrzymana usługa oznacza czytelny błąd w UI, a program działa dalej bez trybów wyjścia. Biała lista zależy od ścieżki `.exe`, więc program przy każdym starcie rejestruje swoją bieżącą ścieżkę. W trybie deweloperskim na białej liście jest `python.exe` z venv i `C:\Python313\python.exe`. Dla prywatnego komputera to akceptowalne.
 - **Kryteria odbioru v1:**
-  - błąd po kalibracji ≤ 1% szerokości ekranu w 9 punktach kalibracji i w 4 punktach kontrolnych pomiędzy nimi;
+  - błąd po kalibracji ≤ 3% szerokości ekranu (cel 1–3%, zmienione przez właściciela 2026-11-25 po pomiarach) w 9 punktach kalibracji i w 4 punktach kontrolnych pomiędzy nimi;
   - przetwarzanie od raportu do SendInput/vJoy < 5 ms;
   - w trybie kursora gra w dowolnej aplikacji (Paint, przeglądarkowa strzelanka) trafia tam, gdzie celuje pistolet, a spust klika;
   - (v2) dwa pistolety naraz w trybie vJoy widoczne w MAME jako osobni gracze.
