@@ -22,6 +22,15 @@ class FakeOutput:
     def key(self, vk, down):
         self.calls.append(("key", vk, down))
 
+    def joy_button(self, n, down):
+        self.calls.append(("joy", n, down))
+
+    def offscreen_fire(self, down):
+        self.calls.append(("fire", down))
+
+    def set_monitor(self, rect):
+        self.calls.append(("monitor", tuple(rect)))
+
 
 class FakeHidHide:
     def __init__(self):
