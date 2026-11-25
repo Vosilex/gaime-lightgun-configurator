@@ -1,3 +1,4 @@
+import logging
 import threading
 import time
 from typing import Callable
@@ -12,6 +13,7 @@ from gaime.mapping import Mapper, Output
 from gaime.report import TouchSample
 from gaime.winusb_keys import is_winusb
 
+log = logging.getLogger(__name__)
 RawListener = Callable[[float, int, int, bool], None]
 ButtonListener = Callable[[str, str, bool], None]
 
@@ -104,9 +106,14 @@ class Engine:
                     g.key_reader.stop()
                     g.key_reader = None
                 self._release_gun(g)
+            self._release_all_slots()
             for sl in self._slots:
                 if hasattr(sl.output, "close"):
                     sl.output.close()
+
+    def _release_all_slots(self) -> None:
+        for i in range(len(self._slots)):
+            self._release_slot(i)
 
     def _release_slot(self, slot: int) -> None:
         sl = self._slots[slot]
@@ -134,11 +141,17 @@ class Engine:
                     gun.state = "disconnected"
             to_hide = []
             for port, info in found.items():
-                if self._guns.get(port) is None:
+                first_seen = self._guns.get(port) is None
+                if first_seen:
                     self._guns[port] = _Gun(info)
                 self._guns[port].info = info
-                if self.config.slot_for_port(port) is None and self.config.slots[0].port_id is None:
-                    self.config.slots[0].port_id = port  # auto-assign only into an empty slot 0
+                # Auto-assign only a gun seen for the first time (so an explicit "None" sticks): into an empty
+                # slot 0, or into slot 0 whose remembered gun is absent (the gun was moved to another USB port).
+                slot0 = self.config.slots[0].port_id
+                if first_seen and self.config.slot_for_port(port) is None and (slot0 is None or slot0 not in found):
+                    self._release_slot(0)
+                    self._slots[0].mapper = None
+                    self.config.slots[0].port_id = port
                     new_assignment = True
                 if not self._released and info.touch_instance_id not in self._hidden_ids:
                     to_hide.append(info.touch_instance_id)
@@ -172,7 +185,10 @@ class Engine:
         """Let outputs that need it (vJoy) re-check their device, but only for slots that have a gun."""
         for i, sl in enumerate(self._slots):
             if self.config.slots[i].port_id is not None and hasattr(sl.output, "poll"):
-                sl.output.poll()
+                try:
+                    sl.output.poll()
+                except Exception:
+                    log.exception("output poll failed (slot %d)", i)
 
     def _sync_key_readers(self, found: dict) -> None:
         """Read buttons over WinUSB exactly when the gun's keyboard interface uses the WinUSB driver."""
@@ -224,6 +240,7 @@ class Engine:
                     held_trigger = g.prev_trigger
                     self._release_gun(g)
                     g.prev_trigger = held_trigger  # a trigger held through resume must not click
+                self._release_all_slots()
 
     def toggle_user_pause(self) -> bool:
         """Global hotkey / tray toggle. Returns the new manual-pause state."""
@@ -373,6 +390,10 @@ class Engine:
             listener(self._clock(), s.x, s.y, s.trigger)
             g.prev_trigger = s.trigger
             return
+        with self._lock:
+            self._route_sample(port, g, s)
+
+    def _route_sample(self, port: str, g: _Gun, s: TouchSample) -> None:
         slot = self.config.slot_for_port(port)
         if slot is None:
             return
@@ -408,12 +429,13 @@ class Engine:
             return
         if self._listener_for(self._raw_listener, port) is not None:
             return
-        slot = self.config.slot_for_port(port)
-        if slot is None:
-            return
-        if self.paused and not self.mapper_for(slot).is_pause(button):
-            return
-        self._dispatch(slot, button, down)
+        with self._lock:
+            slot = self.config.slot_for_port(port)
+            if slot is None:
+                return
+            if self.paused and not self.mapper_for(slot).is_pause(button):
+                return
+            self._dispatch(slot, button, down)
 
     # status for UI ---------------------------------------------------------------
     def status(self) -> dict[str, str]:

@@ -99,3 +99,13 @@ def test_notifications_flag_roundtrip(tmp_path):
     assert Config().notifications is True
     save(Config(notifications=False), path)
     assert load(path).notifications is False
+
+
+def test_migration_prefers_the_calibrated_profile(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"profiles": [{"port_id": r"USB\OLD"},
+                                          {"port_id": r"USB\CAL", "calibration": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]},
+                                          {"port_id": r"USB\LAST"}]}))
+    assert load(p).slots[0].port_id == r"USB\CAL"
+    p.write_text(json.dumps({"profiles": [{"port_id": r"USB\A"}, {"port_id": r"USB\B"}]}))
+    assert load(p).slots[0].port_id == r"USB\B"

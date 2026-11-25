@@ -147,3 +147,16 @@ def test_close_releases_and_relinquishes():
     o.close()
     assert ("btn", 2, False) in dll.calls and dll.calls[-1] == ("relinquish", 1)
     assert ("axis", AXIS_X, 16384) in dll.calls
+
+
+def test_load_vjoy_returns_none_for_dll_without_exports(tmp_path, monkeypatch):
+    import gaime.output_vjoy as ov
+    fake = tmp_path / "vJoyInterface.dll"
+    fake.write_bytes(b"x")
+
+    class NoExports:
+        def __getattr__(self, name):
+            raise AttributeError(name)
+
+    monkeypatch.setattr(ov.ctypes, "WinDLL", lambda path: NoExports())
+    assert ov.load_vjoy(str(fake)) is None

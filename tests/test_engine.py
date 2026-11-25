@@ -500,3 +500,61 @@ def test_unassigned_gun_produces_nothing():
     reader_for(PORT_B).on_sample(TouchSample(True, True, 5000, 5000))
     eng.on_key(PORT_B, "A", True)
     assert out0.calls == [] and out1.calls == []
+
+
+# --- final review fixes ------------------------------------------------------------------------
+def test_choosing_none_sticks_and_gun_does_not_jump_back_to_slot0():
+    eng, out0, _, _ = two_gun_engine()
+    eng.start()
+    eng.assign(1, PORT)
+    eng.assign(1, None)
+    eng.poll_devices()
+    eng.poll_devices()
+    assert eng.config.slots == [eng.config.slots[0], eng.config.slots[1]]
+    assert [s.port_id for s in eng.config.slots] == [None, None]
+    reader_for(PORT).on_sample(TouchSample(True, True, 5000, 5000))
+    assert out0.calls == []
+
+
+def test_gun_on_new_port_takes_over_slot0_when_its_old_port_is_absent():
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
+    eng, out0, _, _ = two_gun_engine(cfg, guns=(GUN_B,))
+    eng.start()
+    assert eng.config.slots[0].port_id == PORT_B and eng.config.slots[0].calibration == SCALE_H
+    reader_for(PORT_B).on_sample(TouchSample(False, True, 5000, 5000))
+    assert out0.calls == [("move", 960, 540)]
+
+
+def test_new_port_does_not_steal_slot0_while_its_gun_is_present():
+    cfg = Config(slots=[Profile(PORT), Profile.for_slot(1)])
+    eng, _, _, _ = two_gun_engine(cfg, guns=(GUN, GUN_B))
+    eng.start()
+    assert [s.port_id for s in eng.config.slots] == [PORT, None]
+
+
+def test_pause_and_stop_release_a_slot_that_lost_its_gun():
+    eng, out0, _, _ = two_gun_engine()
+    eng.start()
+    eng.assign(1, PORT)
+    eng._dispatch(0, "TRIGGER", True)  # stale sample that raced the reassignment
+    assert ("mouse", "left", True) in out0.calls
+    eng.set_paused("user", True)
+    assert out0.calls[-1] == ("mouse", "left", False)
+    eng.set_paused("user", False)
+    eng._dispatch(0, "TRIGGER", True)
+    eng.stop()
+    assert out0.calls[-1] == ("mouse", "left", False)
+
+
+class BrokenPollOutput(PollingOutput):
+    def poll(self):
+        raise AttributeError("vJoy build without an export")
+
+
+def test_output_poll_error_does_not_stop_the_guns():
+    out0, out1 = FakeOutput(), BrokenPollOutput()
+    eng = Engine(Config(slots=[Profile.for_slot(0), Profile.for_slot(1, port_id=PORT)]), FakeHidHide(),
+                 [out0, out1], find=lambda: [GUN], reader_factory=FakeReader, monitors=lambda: [PRIM],
+                 vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(), key_driver=lambda p: None)
+    eng.start()
+    assert eng.status() == {PORT: "active"}

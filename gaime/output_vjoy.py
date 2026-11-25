@@ -28,7 +28,10 @@ def load_vjoy(path: str = VJOY_DLL):
     for name, args, res in (("vJoyEnabled", [], b), ("GetVJDStatus", [u], i), ("GetVJDAxisExist", [u, u], b),
                             ("GetVJDButtonNumber", [u], i), ("AcquireVJD", [u], b), ("RelinquishVJD", [u], None),
                             ("ResetVJD", [u], b), ("SetAxis", [lg, u, u], b), ("SetBtn", [b, u, ctypes.c_ubyte], b)):
-        fn = getattr(dll, name)
+        try:
+            fn = getattr(dll, name)
+        except AttributeError:  # a vJoy build without this export: treat as not installed
+            return None
         fn.argtypes, fn.restype = args, res
     return dll
 

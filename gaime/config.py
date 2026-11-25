@@ -123,6 +123,13 @@ def _profile_from(d: dict, slot: int) -> Profile:
     )
 
 
+def _migrated_profile(profiles: list) -> list:
+    """Old per-port format -> slot 0: the (last) calibrated profile, else the most recent one."""
+    calibrated = [p for p in profiles if isinstance(p, dict) and p.get("calibration")]
+    pick = calibrated[-1:] or profiles[-1:]
+    return list(pick)
+
+
 def load(path: Path) -> Config:
     if not path.exists():
         return Config()
@@ -132,7 +139,7 @@ def load(path: Path) -> Config:
         return Config()
     try:
         d = json.loads(text)
-        raw = d["slots"] if "slots" in d else d.get("profiles", [])[:1]  # old format: first profile -> slot 0
+        raw = d["slots"] if "slots" in d else _migrated_profile(d.get("profiles", []))
         slots = [_profile_from(raw[i], i) if i < len(raw) else Profile.for_slot(i) for i in range(SLOT_COUNT)]
         lang = d.get("language", "pl")
         return Config(slots=slots, autostart=bool(d.get("autostart", False)),
