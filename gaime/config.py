@@ -1,0 +1,78 @@
+import json
+import os
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Literal
+
+from gaime.constants import INPUTS
+from gaime.geometry import Monitor
+
+
+@dataclass
+class Action:
+    kind: Literal["none", "mouse", "key", "offscreen"]
+    value: str = ""
+
+
+def _default_mapping() -> dict[str, Action]:
+    m = {name: Action("none") for name in INPUTS}
+    m["TRIGGER"] = Action("mouse", "left")
+    return m
+
+
+@dataclass
+class Profile:
+    port_id: str
+    name: str = "Pistolet 1"
+    calibration: list[list[float]] | None = None
+    monitor: Monitor | None = None
+    mapping: dict[str, Action] = field(default_factory=_default_mapping)
+    offscreen_hold_ms: int = 50
+    offscreen_settle_ms: int = 30
+
+
+@dataclass
+class Config:
+    profiles: dict[str, Profile]
+    autostart: bool = False
+
+
+def default_path() -> Path:
+    return Path(os.environ.get("APPDATA", Path.home())) / "GaimeLightgun" / "config.json"
+
+
+def _profile_from(d: dict) -> Profile:
+    mapping = _default_mapping()
+    for k, v in (d.get("mapping") or {}).items():
+        if k in mapping:
+            mapping[k] = Action(**v)
+    mon = d.get("monitor")
+    return Profile(
+        port_id=d["port_id"],
+        name=d.get("name", "Pistolet 1"),
+        calibration=d.get("calibration"),
+        monitor=Monitor(**mon) if mon else None,
+        mapping=mapping,
+        offscreen_hold_ms=int(d.get("offscreen_hold_ms", 50)),
+        offscreen_settle_ms=int(d.get("offscreen_settle_ms", 30)),
+    )
+
+
+def load(path: Path) -> Config:
+    if not path.exists():
+        return Config(profiles={})
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+        profiles = {p["port_id"]: _profile_from(p) for p in d.get("profiles", [])}
+        return Config(profiles=profiles, autostart=bool(d.get("autostart", False)))
+    except (ValueError, KeyError, TypeError):
+        os.replace(path, path.with_name(path.name + ".bad"))
+        return Config(profiles={})
+
+
+def save(cfg: Config, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {"autostart": cfg.autostart, "profiles": [asdict(p) for p in cfg.profiles.values()]}
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
