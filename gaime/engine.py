@@ -116,6 +116,10 @@ class Engine:
                     self.hidhide_error = str(e)
                 gun.state = "released"
 
+    @property
+    def released(self) -> bool:
+        return self._released
+
     def resume_guns(self) -> None:
         with self._lock:
             self._released = False

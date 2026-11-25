@@ -132,6 +132,16 @@ def test_release_guns_unhides_and_stops():
     assert hh.hidden_ids == [] and eng.status() == {PORT: "released"}
 
 
+def test_released_flag_and_resume():
+    eng, _, hh, _ = make_engine()
+    eng.start()
+    assert eng.released is False
+    eng.release_guns()
+    assert eng.released is True
+    eng.resume_guns()
+    assert eng.released is False and hh.hidden_ids == [TOUCH_ID] and eng.status() == {PORT: "active"}
+
+
 def test_calibration_stale_when_monitor_changed():
     other = PRIM.__class__("\\\\.\\DISPLAY9", 0, 0, 1280, 720, False)
     cfg = Config(profiles={PORT: Profile(PORT, calibration=SCALE_H, monitor=other)})
