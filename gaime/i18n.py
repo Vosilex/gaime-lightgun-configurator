@@ -68,6 +68,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "act.mouse.right": {"pl": "Mysz: prawy", "en": "Mouse: right"},
     "act.mouse.middle": {"pl": "Mysz: środkowy", "en": "Mouse: middle"},
     "act.offscreen": {"pl": "Strzał poza ekran", "en": "Offscreen shot"},
+    "act.pause": {"pl": "Wstrzymaj / wznów pistolet", "en": "Pause / resume gun"},
     "act.key_choice": {"pl": "Klawisz…", "en": "Key…"},
     "act.key": {"pl": "Klawisz: {name}", "en": "Key: {name}"},
     "key.space": {"pl": "Spacja", "en": "Space"},

@@ -334,3 +334,30 @@ def test_dead_key_reader_is_restarted():
     FakeKeyReader.instances[0].alive = False
     eng.poll_devices()
     assert len(FakeKeyReader.instances) == 2
+
+
+# --- "pause" as a mappable action ------------------------------------------------------
+def test_mapped_button_toggles_pause_and_can_resume_while_paused():
+    p = Profile(PORT)
+    p.mapping["COIN"] = Action("pause")
+    eng, out, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng.start()
+    eng.on_key(PORT, "COIN", True)
+    eng.on_key(PORT, "COIN", False)
+    assert eng.paused is True
+    eng.on_key(PORT, "COIN", True)
+    eng.on_key(PORT, "COIN", False)
+    assert eng.paused is False and out.calls == []
+
+
+def test_trigger_mapped_to_pause_works_while_paused():
+    p = Profile(PORT)
+    p.mapping["TRIGGER"] = Action("pause")
+    eng, _, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng.start()
+    r = FakeReader.instances[-1]
+    r.on_sample(TouchSample(True, True, 5000, 5000))
+    r.on_sample(TouchSample(False, True, 5000, 5000))
+    assert eng.paused is True
+    r.on_sample(TouchSample(True, True, 5000, 5000))
+    assert eng.paused is False

@@ -49,3 +49,11 @@ def test_load_drops_invalid_values(tmp_path):
     assert prof.calibration is None
     assert prof.mapping["A"] == Action("none") and prof.mapping["B"] == Action("none")
     assert prof.mapping["COIN"] == Action("key", "0x1B")
+
+
+def test_pause_action_roundtrip(tmp_path):
+    p = Profile("x")
+    p.mapping["PAUSE"] = Action("pause")
+    path = tmp_path / "config.json"
+    save(Config(profiles={"x": p}), path)
+    assert load(path).profiles["x"].mapping["PAUSE"] == Action("pause")

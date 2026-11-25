@@ -11,7 +11,7 @@ from gaime.i18n import LANGUAGES
 
 @dataclass
 class Action:
-    kind: Literal["none", "mouse", "key", "offscreen"]
+    kind: Literal["none", "mouse", "key", "offscreen", "pause"]
     value: str = ""
 
 
@@ -50,7 +50,7 @@ def _valid_action(v) -> Action | None:
     if not isinstance(v, dict):
         return None
     kind, value = v.get("kind"), str(v.get("value", ""))
-    if kind in ("none", "offscreen"):
+    if kind in ("none", "offscreen", "pause"):
         return Action(kind)
     if kind == "mouse" and value in _MOUSE_BUTTONS:
         return Action(kind, value)

@@ -248,7 +248,8 @@ class Engine:
                 g.mapper = Mapper(self.config.profiles[port], self.output,
                                   begin_offscreen=lambda: setattr(g, "offscreen", True),
                                   end_offscreen=lambda: setattr(g, "offscreen", False),
-                                  offscreen_point=(mon.x, mon.y))
+                                  offscreen_point=(mon.x, mon.y),
+                                  toggle_pause=self.toggle_user_pause)
             return g.mapper
 
     # input ---------------------------------------------------------------------
@@ -299,8 +300,11 @@ class Engine:
         if port != self.active_port():
             return
         if self.paused:
+            edge = s.trigger != g.prev_trigger
             g.prev_trigger = s.trigger
             g.buttons["TRIGGER"] = s.trigger
+            if edge and self.mapper_for(port).is_pause("TRIGGER"):  # the pause button must work while paused
+                self._dispatch(port, "TRIGGER", s.trigger)
             return
         if not g.offscreen:
             g.screen = self._to_screen(port, s.x, s.y)
@@ -315,7 +319,9 @@ class Engine:
         if g is None or g.buttons.get(button) == down:  # ignore keyboard auto-repeat
             return
         g.buttons[button] = down
-        if self._raw_listener is not None or self.paused or port != self.active_port():
+        if self._raw_listener is not None or port != self.active_port():
+            return
+        if self.paused and not self.mapper_for(port).is_pause(button):
             return
         self._dispatch(port, button, down)
 

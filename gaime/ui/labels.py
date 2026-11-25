@@ -7,6 +7,7 @@ _CHOICE_KEYS: list[tuple[str, Action]] = [
     ("act.mouse.right", Action("mouse", "right")),
     ("act.mouse.middle", Action("mouse", "middle")),
     ("act.offscreen", Action("offscreen")),
+    ("act.pause", Action("pause")),
 ]
 
 _NAMED = {0x08: "Backspace", 0x09: "Tab", 0x0D: "Enter", 0x10: "Shift", 0x11: "Ctrl", 0x12: "Alt",

@@ -71,3 +71,13 @@ def test_release_all_sends_up_for_held_outputs():
     out.calls.clear()
     m.release_all()
     assert out.calls == []
+
+
+def test_pause_action_toggles_on_press_only():
+    p = Profile("p")
+    p.mapping["PAUSE"] = Action("pause")
+    toggles = []
+    m = Mapper(p, FakeOutput(), toggle_pause=lambda: toggles.append(1))
+    m.on_input("PAUSE", True)
+    m.on_input("PAUSE", False)
+    assert toggles == [1]

@@ -15,16 +15,22 @@ class Mapper:
     def __init__(self, profile: Profile, output: Output, sleep=time.sleep,
                  begin_offscreen: Callable[[], None] = lambda: None,
                  end_offscreen: Callable[[], None] = lambda: None,
-                 offscreen_point: tuple[float, float] = (-1, 0)):
+                 offscreen_point: tuple[float, float] = (-1, 0),
+                 toggle_pause: Callable[[], None] = lambda: None):
         self.profile = profile
         self.output = output
         self._sleep = sleep
         self._begin = begin_offscreen
         self._end = end_offscreen
         self.offscreen_point = offscreen_point
+        self._toggle_pause = toggle_pause
         self._held: set[tuple[str, str | int]] = set()
         self._held_lock = threading.Lock()
         self._shot_lock = threading.Lock()
+
+    def is_pause(self, name: str) -> bool:
+        a = self.profile.mapping.get(name)
+        return a is not None and a.kind == "pause"
 
     def is_offscreen(self, name: str) -> bool:
         a = self.profile.mapping.get(name)
@@ -52,6 +58,9 @@ class Mapper:
             self._press(("mouse", a.value), down)
         elif a.kind == "key":
             self._press(("key", int(a.value, 16)), down)
+        elif a.kind == "pause":
+            if down:
+                self._toggle_pause()
         elif a.kind == "offscreen" and down:
             if self._shot_lock.acquire(blocking=False):  # drop presses while a shot is running
                 try:
