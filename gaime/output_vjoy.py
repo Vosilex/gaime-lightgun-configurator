@@ -1,0 +1,131 @@
+"""Gun 2 output: a vJoy virtual joystick (aim -> X/Y axes, buttons -> joystick buttons).
+
+Uses the vJoyInterface.dll installed with vJoy (not bundled: it must match the installed driver).
+"""
+import ctypes
+import logging
+import os
+
+log = logging.getLogger(__name__)
+
+VJOY_DLL = r"C:\Program Files\vJoy\x64\vJoyInterface.dll"
+AXIS_X, AXIS_Y = 0x30, 0x31
+AXIS_MAX = 32767
+AXIS_CENTRE = 16384
+MIN_BUTTONS = 5
+VJD_OWN, VJD_FREE, VJD_BUSY, VJD_MISSING = 0, 1, 2, 3
+
+
+def load_vjoy(path: str = VJOY_DLL):
+    """The vJoy DLL with prototypes set, or None when vJoy is not installed."""
+    if not os.path.isfile(path):
+        return None
+    try:
+        dll = ctypes.WinDLL(path)
+    except OSError:
+        return None
+    u, b, i, lg = ctypes.c_uint, ctypes.c_bool, ctypes.c_int, ctypes.c_long
+    for name, args, res in (("vJoyEnabled", [], b), ("GetVJDStatus", [u], i), ("GetVJDAxisExist", [u, u], b),
+                            ("GetVJDButtonNumber", [u], i), ("AcquireVJD", [u], b), ("RelinquishVJD", [u], None),
+                            ("ResetVJD", [u], b), ("SetAxis", [lg, u, u], b), ("SetBtn", [b, u, ctypes.c_ubyte], b)):
+        fn = getattr(dll, name)
+        fn.argtypes, fn.restype = args, res
+    return dll
+
+
+class VJoyOutput:
+    def __init__(self, device_id: int = 1, dll=None, send=None, loader=load_vjoy):
+        self.device_id = device_id
+        self._dll = dll
+        self._loader = loader if dll is None else None
+        self._send = send
+        self._status = "free"  # not used yet (slot without a gun) — poll() decides the real status
+        self._acquired = False
+        self._rect = (0, 0, 1, 1)
+        self._held: set[int] = set()
+
+    # status ----------------------------------------------------------------------------------
+    def status(self) -> str:
+        return self._status
+
+    def poll(self) -> None:
+        """Re-check vJoy (it may have been installed or freed meanwhile) and acquire the device if possible."""
+        if self._dll is None and self._loader is not None:
+            self._dll = self._loader()
+        d, dev = self._dll, self.device_id
+        try:
+            if d is None or not d.vJoyEnabled():
+                self._status, self._acquired = "not_installed", False
+                return
+            st = d.GetVJDStatus(dev)
+            if st == VJD_MISSING:
+                self._status, self._acquired = "missing", False
+            elif st == VJD_BUSY:
+                self._status, self._acquired = "busy", False
+            elif not (d.GetVJDAxisExist(dev, AXIS_X) and d.GetVJDAxisExist(dev, AXIS_Y)) \
+                    or d.GetVJDButtonNumber(dev) < MIN_BUTTONS:
+                self._status = "no_axes"
+            elif st == VJD_OWN and self._acquired:
+                self._status = "ok"
+            elif d.AcquireVJD(dev):
+                self._acquired = True
+                d.ResetVJD(dev)
+                d.SetAxis(AXIS_CENTRE, dev, AXIS_X)
+                d.SetAxis(AXIS_CENTRE, dev, AXIS_Y)
+                self._status = "ok"
+            else:
+                self._status = "busy"
+        except OSError:
+            log.exception("vJoy poll failed")
+            self._status, self._acquired = "not_installed", False
+
+    def _ok(self) -> bool:
+        return self._status == "ok" and self._acquired
+
+    # Output protocol ----------------------------------------------------------------------------
+    def set_monitor(self, rect: tuple[int, int, int, int]) -> None:
+        self._rect = tuple(rect)
+
+    def _axis(self, p: float, origin: int, size: int) -> int:
+        return min(max(round((p - origin) / max(size - 1, 1) * AXIS_MAX), 0), AXIS_MAX)
+
+    def move(self, px: float, py: float) -> None:
+        if not self._ok():
+            return
+        x, y, w, h = self._rect
+        self._dll.SetAxis(self._axis(px, x, w), self.device_id, AXIS_X)
+        self._dll.SetAxis(self._axis(py, y, h), self.device_id, AXIS_Y)
+
+    def joy_button(self, n: int, down: bool) -> None:
+        if not self._ok():
+            return
+        (self._held.add if down else self._held.discard)(n)
+        self._dll.SetBtn(down, self.device_id, n)
+
+    def offscreen_fire(self, down: bool) -> None:
+        self.joy_button(1, down)
+
+    def _sender(self):
+        if self._send is None:
+            from gaime.output_cursor import CursorOutput
+            self._send = CursorOutput()
+        return self._send
+
+    def mouse(self, button: str, down: bool) -> None:
+        self._sender().mouse(button, down)
+
+    def key(self, vk: int, down: bool) -> None:
+        self._sender().key(vk, down)
+
+    def close(self) -> None:
+        """Release buttons, centre the axes and give the device back (slot left without a gun, app exit)."""
+        if not self._ok():
+            return
+        for n in sorted(self._held):
+            self._dll.SetBtn(False, self.device_id, n)
+        self._held.clear()
+        self._dll.SetAxis(AXIS_CENTRE, self.device_id, AXIS_X)
+        self._dll.SetAxis(AXIS_CENTRE, self.device_id, AXIS_Y)
+        self._dll.RelinquishVJD(self.device_id)
+        self._acquired = False
+        self._status = "free"
