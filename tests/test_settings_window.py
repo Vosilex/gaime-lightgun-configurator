@@ -177,3 +177,14 @@ def test_tray_shows_both_slots_and_calibrate_submenu(setup):
     assert [a.text() for a in actions] == ["Pistolet 1", "Pistolet 2"]
     assert actions[0].isEnabled() and not actions[1].isEnabled()
     tray.hide()
+
+
+def test_mapping_list_shows_every_option_and_key_capture_before_joystick(setup):
+    w, eng, _, _ = setup
+    eng.assign(1, PORT)
+    tab = w.gun_tabs[1]
+    tab.refresh()
+    cb = tab.combos["A"]
+    texts = [cb.itemText(i) for i in range(cb.count())]
+    assert cb.maxVisibleItems() >= cb.count()
+    assert texts.index("Klawisz…") < texts.index("Joystick: przycisk 1")

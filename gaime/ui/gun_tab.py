@@ -164,14 +164,21 @@ class GunTab(QWidget):
             cb.blockSignals(True)
             cb.clear()
             a = p.mapping[name]
-            for i, (label, choice) in enumerate(choices):
-                cb.addItem(label, i)
-                if choice == a:
-                    cb.setCurrentIndex(cb.count() - 1)
+
+            def add_choices(joystick: bool) -> None:
+                for i, (label, choice) in enumerate(choices):
+                    if (choice.kind == "joy") == joystick:
+                        cb.addItem(label, i)
+                        if choice == a:
+                            cb.setCurrentIndex(cb.count() - 1)
+
+            add_choices(joystick=False)
             if a.kind == "key":
                 cb.addItem(action_label(a), "current")
                 cb.setCurrentIndex(cb.count() - 1)
             cb.addItem(key_choice(), "capture")
+            add_choices(joystick=True)  # joystick buttons last (tab 2 only)
+            cb.setMaxVisibleItems(cb.count())  # show every option without scrolling
             cb.blockSignals(False)
         for spin, val in ((self.hold, p.offscreen_hold_ms), (self.settle, p.offscreen_settle_ms)):
             spin.blockSignals(True)
