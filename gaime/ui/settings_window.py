@@ -217,11 +217,12 @@ class SettingsWindow(QWidget):
         mon = next((m for m in self._monitors if m.device == dev), self._monitors[0])
         port = self.port
 
-        def done(h):
+        def done(result):
             self.cal_window = None
-            if h is not None:
+            if result is not None:
                 p = self.engine.config.profiles[port]
-                p.calibration, p.monitor = h, mon
+                p.calibration, p.correction = result
+                p.monitor = mon
                 self._changed()
 
         self.cal_window = CalibrationWindow(self.engine, port, mon, done)

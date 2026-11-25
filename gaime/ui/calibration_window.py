@@ -5,7 +5,7 @@ from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from gaime.calibration import TARGETS_FRAC, CalibrationSession, apply_homography, error_pct
+from gaime.calibration import TARGETS_FRAC, CalibrationSession, calibrated_point
 from gaime.geometry import Monitor, pick_screen
 
 CHECK_FRAC = [(0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7)]
@@ -23,7 +23,7 @@ def _screen_for(monitor: Monitor):
 
 class CalibrationWindow(QWidget):
     def __init__(self, engine, port_id: str, monitor: Monitor,
-                 on_done: Callable[[list[list[float]] | None], None]):
+                 on_done: Callable[[tuple[list[list[float]], list[list[float]]] | None], None]):
         super().__init__()
         self.engine, self.port_id, self.mon, self.on_done = engine, port_id, monitor, on_done
         self.targets = [(monitor.x + fx * monitor.w, monitor.y + fy * monitor.h) for fx, fy in TARGETS_FRAC]
@@ -85,12 +85,13 @@ class CalibrationWindow(QWidget):
             self._prev_trig = trig
 
     def _feed_test(self, x, y, trig) -> None:
-        self.cursor = apply_homography(self.h, x, y)
+        rect = (self.mon.x, self.mon.y, self.mon.w, self.mon.h)
+        self.cursor = calibrated_point(self.h, self.session.correction, rect, x, y)
         if trig and not self._prev_trig:
             self.shots.append(self.cursor)
-            i = min(range(len(self.checks)), key=lambda k: (self.checks[k][0] - self.cursor[0]) ** 2
-                    + (self.checks[k][1] - self.cursor[1]) ** 2)
-            self.check_err[i] = error_pct(self.h, (x, y), self.checks[i], self.mon.w)
+            cx, cy = self.cursor
+            i = min(range(len(self.checks)), key=lambda k: (self.checks[k][0] - cx) ** 2 + (self.checks[k][1] - cy) ** 2)
+            self.check_err[i] = 100 * ((cx - self.checks[i][0]) ** 2 + (cy - self.checks[i][1]) ** 2) ** 0.5 / self.mon.w
         self._prev_trig = trig
 
     def _finish(self, result) -> None:
@@ -110,7 +111,7 @@ class CalibrationWindow(QWidget):
         elif self.h is None and k == Qt.Key_B:
             self.session.undo()
         elif self.h is not None and k in (Qt.Key_Return, Qt.Key_Enter):
-            self._finish(self.h)
+            self._finish((self.h, self.session.correction))
         elif self.h is not None and k == Qt.Key_R:
             self._restart()
         self.update()

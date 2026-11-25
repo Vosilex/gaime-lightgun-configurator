@@ -49,3 +49,14 @@ def test_load_drops_invalid_values(tmp_path):
     assert prof.calibration is None
     assert prof.mapping["A"] == Action("none") and prof.mapping["B"] == Action("none")
     assert prof.mapping["COIN"] == Action("key", "0x1B")
+
+
+def test_correction_roundtrip_and_validation(tmp_path):
+    import json
+    corr = [[float(i), -float(i)] for i in range(9)]
+    p = Profile("x", calibration=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], correction=corr)
+    path = tmp_path / "config.json"
+    save(Config(profiles={"x": p}), path)
+    assert load(path).profiles["x"].correction == corr
+    path.write_text(json.dumps({"profiles": [{"port_id": "x", "correction": [[1, 2]] * 4}]}))
+    assert load(path).profiles["x"].correction is None
