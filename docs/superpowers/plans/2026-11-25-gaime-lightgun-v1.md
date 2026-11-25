@@ -431,3 +431,12 @@ _(filled in during Task 1 and Task 6)_
   - Off-screen shots return ordinary on-screen values (e.g. RIGHT → x=629), clamped 99/9900 at top/bottom.
   - Pre-trigger spread often 200–5400 units (limit 150); some targets had only 3–7 samples in 100 ms (tracking dropouts).
 - Decision gate: **failed, cause unknown.** Suspects: second monitor switched on beside the game monitor (gun may see both screens as one), missing screen marker/border the gun's own system provides, aiming technique. Needs owner input before calibration work continues.
+
+### 2026-11-25 — second measurement, second monitor switched off
+
+- **Two monitors side by side break tracking** — the gun's camera sees both screens as one. Games must run with the other monitor dark/off (or not in the camera's view).
+- **2 m:** homography error at the 9 grid points 0.7–2.1% of width; edge points (2% inset) 1.8–6.7%. Off-screen reads saturate sensibly (LEFT x=99, RIGHT x=9540, TOP y=99).
+- **1 m:** grid 1.4–13.8%, edges up to 65% — too close, the camera likely does not see the whole screen.
+- Decision gate: homography > 1% → residual correction built and evaluated on held-out edge points: **no gain** (2 m: 1.3–4.9% with vs 1.6–4.3% without). Reverted; the remaining error is aiming/gun noise, not systematic distortion.
+- Thresholds tuned from the data: pre-trigger spread limit 300 (was 150), wrong-shot residual 4% (was 2%).
+- Realistic accuracy with this gun at 2 m ≈ 1–3% of width inside the 10–90% area; the spec's ≤ 1% target is likely out of reach — owner to decide.
