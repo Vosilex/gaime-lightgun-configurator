@@ -24,3 +24,20 @@ def test_resolve_monitor_fallback_and_stale_flag():
     changed = Monitor(r"\\.\DISPLAY1", 0, 0, 2560, 1440, True)
     assert resolve_monitor(changed, [PRIM]) == (PRIM, True)
     assert resolve_monitor(None, [SEC, PRIM]) == (PRIM, False)
+
+
+def test_resolve_monitor_with_no_monitors():
+    mon, stale = resolve_monitor(PRIM, [])
+    assert mon == PRIM and stale is False
+    mon, stale = resolve_monitor(None, [])
+    assert (mon.w, mon.h) == (1920, 1080)
+
+
+def test_pick_screen_by_geometry():
+    from gaime.geometry import pick_screen
+    screens = [(0, 0, 1920, 1080, 1.0), (1920, 0, 1920, 1080, 1.0)]
+    assert pick_screen(screens, SEC) == 1
+    assert pick_screen(screens, PRIM) == 0
+    hidpi = [(0, 0, 1280, 720, 1.5), (1280, 0, 1920, 1080, 1.0)]
+    assert pick_screen(hidpi, Monitor("x", 0, 0, 1920, 1080, True)) == 0
+    assert pick_screen(screens, Monitor("y", 5000, 0, 800, 600, False)) is None

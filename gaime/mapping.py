@@ -1,3 +1,4 @@
+import threading
 import time
 from typing import Callable, Protocol
 
@@ -21,21 +22,51 @@ class Mapper:
         self._begin = begin_offscreen
         self._end = end_offscreen
         self.offscreen_point = offscreen_point
+        self._held: set[tuple[str, str | int]] = set()
+        self._held_lock = threading.Lock()
+        self._shot_lock = threading.Lock()
 
     def is_offscreen(self, name: str) -> bool:
         a = self.profile.mapping.get(name)
         return a is not None and a.kind == "offscreen"
+
+    def _press(self, out: tuple[str, str | int], down: bool) -> None:
+        with self._held_lock:
+            if down:
+                self._held.add(out)
+            elif out in self._held:
+                self._held.discard(out)
+            else:
+                return  # already released (e.g. by release_all)
+        kind, value = out
+        if kind == "mouse":
+            self.output.mouse(value, down)
+        else:
+            self.output.key(value, down)
 
     def on_input(self, name: str, down: bool) -> None:
         a = self.profile.mapping.get(name)
         if a is None or a.kind == "none":
             return
         if a.kind == "mouse":
-            self.output.mouse(a.value, down)
+            self._press(("mouse", a.value), down)
         elif a.kind == "key":
-            self.output.key(int(a.value, 16), down)
+            self._press(("key", int(a.value, 16)), down)
         elif a.kind == "offscreen" and down:
-            self._offscreen_shot()
+            if self._shot_lock.acquire(blocking=False):  # drop presses while a shot is running
+                try:
+                    self._offscreen_shot()
+                finally:
+                    self._shot_lock.release()
+
+    def release_all(self) -> None:
+        with self._held_lock:
+            held, self._held = self._held, set()
+        for kind, value in held:
+            if kind == "mouse":
+                self.output.mouse(value, False)
+            else:
+                self.output.key(value, False)
 
     def _offscreen_shot(self) -> None:
         self._begin()

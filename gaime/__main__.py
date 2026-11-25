@@ -55,7 +55,10 @@ def main() -> int:
         return 1
 
     def save():
-        cfgmod.save(cfg, path)
+        try:
+            cfgmod.save(cfg, path)
+        except OSError:
+            pass  # unwritable APPDATA must not crash the app; settings stay in memory
 
     engine = Engine(cfg, hidhide, CursorOutput(), app_paths=_whitelist_paths(), on_config_changed=save)
     keys = GunKeyListener(engine.on_key)

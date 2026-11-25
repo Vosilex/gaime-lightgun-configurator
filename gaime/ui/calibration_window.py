@@ -6,17 +6,19 @@ from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from gaime.calibration import TARGETS_FRAC, CalibrationSession, apply_homography, error_pct
-from gaime.geometry import Monitor
+from gaime.geometry import Monitor, pick_screen
 
 CHECK_FRAC = [(0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7)]
 FLASH_MS = 1200
 
 
 def _screen_for(monitor: Monitor):
-    for s in QGuiApplication.screens():
-        if s.name() == monitor.device:
-            return s
-    return QGuiApplication.primaryScreen()
+    # QScreen.name() is the monitor's friendly name on Windows, not \\.\DISPLAYn, so match by geometry.
+    screens = QGuiApplication.screens()
+    geoms = [(s.geometry().x(), s.geometry().y(), s.geometry().width(), s.geometry().height(),
+              s.devicePixelRatio()) for s in screens]
+    i = pick_screen(geoms, monitor)
+    return screens[i] if i is not None else QGuiApplication.primaryScreen()
 
 
 class CalibrationWindow(QWidget):
@@ -74,6 +76,8 @@ class CalibrationWindow(QWidget):
         kind = ev[0]
         if kind == "rejected":
             self._flash("Trzymaj pistolet nieruchomo — spróbuj ponownie")
+        elif kind == "repeat":
+            self._flash(f"Ten strzał nie pasuje do pozostałych — strzel jeszcze raz w cel {ev[1] + 1}")
         elif kind == "error":
             self._flash(f"Kalibracja nieudana ({ev[1]}) — zaczynamy od nowa")
         elif kind == "done":

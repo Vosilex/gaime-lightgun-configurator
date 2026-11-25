@@ -60,3 +60,16 @@ def test_error_pct():
     h = [[0.192, 0, 0], [0, 0.108, 0], [0, 0, 1]]
     assert error_pct(h, raw_for(960, 540), (960, 540), 1920) < 0.01
     assert abs(error_pct(h, raw_for(979.2, 540), (960, 540), 1920) - 1.0) < 0.01
+
+
+def test_session_asks_to_repeat_a_wrong_but_steady_point():
+    s = CalibrationSession(targets_px())
+    pts = [raw_for(px, py) for px, py in targets_px()]
+    pts[4] = raw_for(192, 108)  # centre shot aimed at the top-left target
+    ev = None
+    for i, (x, y) in enumerate(pts):
+        ev = shoot(s, i * 1.0, x, y)
+        s.feed(i * 1.0 + 0.2, 0, 0, False)
+    assert ev == ("repeat", 4) and s.index == 4
+    ev = shoot(s, 20.0, *raw_for(960, 540))
+    assert ev[0] == "done"

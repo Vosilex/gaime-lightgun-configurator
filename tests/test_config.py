@@ -30,3 +30,22 @@ def test_load_corrupt_config_backs_up_and_defaults(tmp_path):
     p.write_text("{not json")
     cfg = load(p)
     assert cfg.profiles == {} and (tmp_path / "config.json.bad").exists()
+
+
+def test_load_non_object_json_backs_up_and_defaults(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text("[]")
+    assert load(p).profiles == {} and (tmp_path / "config.json.bad").exists()
+
+
+def test_load_drops_invalid_values(tmp_path):
+    import json
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"profiles": [{"port_id": "x", "calibration": [[1, 2]],
+                                           "mapping": {"A": {"kind": "mouse", "value": "foo"},
+                                                       "B": {"kind": "key", "value": "zz"},
+                                                       "COIN": {"kind": "key", "value": "0x1B"}}}]}))
+    prof = load(p).profiles["x"]
+    assert prof.calibration is None
+    assert prof.mapping["A"] == Action("none") and prof.mapping["B"] == Action("none")
+    assert prof.mapping["COIN"] == Action("key", "0x1B")

@@ -5,6 +5,7 @@ import numpy as np
 
 TARGETS_FRAC = [(fx, fy) for fy in (0.1, 0.5, 0.9) for fx in (0.1, 0.5, 0.9)]
 MIN_SPAN = 500
+MAX_RESIDUAL_PCT = 2.0
 
 
 class CalibrationError(Exception):
@@ -58,22 +59,27 @@ def error_pct(h: list[list[float]], raw: tuple[float, float], target: tuple[floa
 class CalibrationSession:
     """Collects one steady pre-trigger sample per target, then fits the homography.
 
-    feed() returns None or an event: ("accepted", i), ("rejected", i), ("done", H), ("error", message).
+    feed() returns None or an event: ("accepted", i), ("rejected", i), ("repeat", i) (a steady shot that
+    does not fit the others — aimed at the wrong target), ("done", H), ("error", message).
     """
 
-    def __init__(self, targets_px: list[tuple[float, float]]):
+    def __init__(self, targets_px: list[tuple[float, float]], max_residual_pct: float = MAX_RESIDUAL_PCT):
         self.targets = list(targets_px)
-        self.points: list[tuple[float, float]] = []
+        self.points: list[tuple[float, float] | None] = [None] * len(self.targets)
+        xs = [t[0] for t in self.targets]
+        self._width = (max(xs) - min(xs)) / 0.8 or 1.0  # targets span 10%..90% of the monitor
+        self._max_residual = max_residual_pct
         self._buf: deque = deque(maxlen=400)
         self._prev_trigger = False
 
     @property
     def index(self) -> int:
-        return len(self.points)
+        return next((i for i, p in enumerate(self.points) if p is None), len(self.points))
 
     def undo(self) -> None:
-        if self.points:
-            self.points.pop()
+        i = self.index
+        if i > 0:
+            self.points[i - 1] = None
 
     def feed(self, t: float, x: int, y: int, trigger: bool):
         pressed = trigger and not self._prev_trigger
@@ -81,17 +87,25 @@ class CalibrationSession:
         if not pressed:
             self._buf.append((t, x, y))
             return None
+        i = self.index
+        if i >= len(self.targets):
+            return None
         sample = select_sample(list(self._buf), t)
         if sample is None:
-            return ("rejected", self.index)
-        self.points.append(sample)
+            return ("rejected", i)
+        self.points[i] = sample
         if self.index < len(self.targets):
-            return ("accepted", self.index - 1)
+            return ("accepted", i)
         try:
             h = fit_homography(self.points, self.targets)
         except CalibrationError as e:
-            self.points.clear()
+            self.points = [None] * len(self.targets)
             return ("error", str(e))
+        errs = [error_pct(h, p, tgt, self._width) for p, tgt in zip(self.points, self.targets)]
+        worst = max(range(len(errs)), key=errs.__getitem__)
+        if errs[worst] > self._max_residual:
+            self.points[worst] = None
+            return ("repeat", worst)
         return ("done", h)
 
 

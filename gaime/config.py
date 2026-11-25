@@ -41,16 +41,44 @@ def default_path() -> Path:
     return Path(os.environ.get("APPDATA", Path.home())) / "GaimeLightgun" / "config.json"
 
 
+_MOUSE_BUTTONS = ("left", "right", "middle")
+
+
+def _valid_action(v) -> Action | None:
+    if not isinstance(v, dict):
+        return None
+    kind, value = v.get("kind"), str(v.get("value", ""))
+    if kind in ("none", "offscreen"):
+        return Action(kind)
+    if kind == "mouse" and value in _MOUSE_BUTTONS:
+        return Action(kind, value)
+    if kind == "key":
+        try:
+            if 0 < int(value, 16) < 256:
+                return Action(kind, value)
+        except ValueError:
+            pass
+    return None
+
+
+def _valid_calibration(c) -> list[list[float]] | None:
+    try:
+        rows = [[float(v) for v in row] for row in c]
+    except (TypeError, ValueError):
+        return None
+    return rows if len(rows) == 3 and all(len(r) == 3 for r in rows) else None
+
+
 def _profile_from(d: dict) -> Profile:
     mapping = _default_mapping()
     for k, v in (d.get("mapping") or {}).items():
         if k in mapping:
-            mapping[k] = Action(**v)
+            mapping[k] = _valid_action(v) or Action("none")
     mon = d.get("monitor")
     return Profile(
         port_id=d["port_id"],
         name=d.get("name", "Pistolet 1"),
-        calibration=d.get("calibration"),
+        calibration=_valid_calibration(d.get("calibration")),
         monitor=Monitor(**mon) if mon else None,
         mapping=mapping,
         offscreen_hold_ms=int(d.get("offscreen_hold_ms", 50)),
@@ -62,10 +90,14 @@ def load(path: Path) -> Config:
     if not path.exists():
         return Config(profiles={})
     try:
-        d = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return Config(profiles={})
+    try:
+        d = json.loads(text)
         profiles = {p["port_id"]: _profile_from(p) for p in d.get("profiles", [])}
         return Config(profiles=profiles, autostart=bool(d.get("autostart", False)))
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError):
         os.replace(path, path.with_name(path.name + ".bad"))
         return Config(profiles={})
 

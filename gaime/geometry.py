@@ -51,7 +51,21 @@ def to_absolute(px: float, py: float, vdesk: tuple[int, int, int, int]) -> tuple
     return min(max(ax, 0), 65535), min(max(ay, 0), 65535)
 
 
+DEFAULT_MONITOR = Monitor("", 0, 0, 1920, 1080, True)
+
+
+def pick_screen(screens: list[tuple[int, int, int, int, float]], monitor: Monitor) -> int | None:
+    """Index of the Qt screen (x, y, w, h, devicePixelRatio) showing `monitor` (physical px)."""
+    for i, (x, y, w, h, dpr) in enumerate(screens):
+        if (round(w * dpr), round(h * dpr)) == (monitor.w, monitor.h) and \
+                (x == monitor.x or round(x * dpr) == monitor.x) and (y == monitor.y or round(y * dpr) == monitor.y):
+            return i
+    return None
+
+
 def resolve_monitor(saved: Monitor | None, monitors: list[Monitor]) -> tuple[Monitor, bool]:
+    if not monitors:  # e.g. during a display mode change
+        return (saved or DEFAULT_MONITOR), False
     primary = next((m for m in monitors if m.primary), monitors[0])
     if saved is None:
         return primary, False

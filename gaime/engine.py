@@ -53,6 +53,7 @@ class Engine:
         self._lock = threading.RLock()
         self._raw_listener: RawListener | None = None
         self._released = False
+        self._hidden_ids: set[str] = set()
         self.hidhide_error: str | None = None
 
     # lifecycle -----------------------------------------------------------------
@@ -71,29 +72,51 @@ class Engine:
                 if g.reader:
                     g.reader.stop()
                     g.reader = None
+                self._release_outputs(g)
+
+    def _release_outputs(self, g: "_Gun") -> None:
+        """Send 'up' for everything this gun still holds down (mouse buttons, keys)."""
+        if g.mapper is not None:
+            g.mapper.release_all()
+        g.prev_trigger = False
+        g.buttons = {name: False for name in INPUTS}
 
     def poll_devices(self) -> None:
         found = {g.port_id: g for g in self._find()}
+        new_profile = False
         with self._lock:
             for port, gun in self._guns.items():
                 if port not in found:
                     if gun.reader:
                         gun.reader.stop()
                         gun.reader = None
+                        self._release_outputs(gun)
                     gun.state = "disconnected"
+            to_hide = []
             for port, info in found.items():
-                gun = self._guns.get(port)
-                if gun is None:
-                    gun = self._guns[port] = _Gun(info)
-                gun.info = info
-                self._ensure_profile(port)
+                if self._guns.get(port) is None:
+                    self._guns[port] = _Gun(info)
+                self._guns[port].info = info
+                if port not in self.config.profiles:
+                    self.config.profiles[port] = Profile(port)
+                    new_profile = True
+                if not self._released and info.touch_instance_id not in self._hidden_ids:
+                    to_hide.append(info.touch_instance_id)
+        # HidHide CLI is a subprocess (tens of ms): never call it while holding the lock.
+        for iid in to_hide:
+            try:
+                self.hidhide.hide(iid)
+                self._hidden_ids.add(iid)
+            except HidHideError as e:
+                self.hidhide_error = str(e)
+        if new_profile:
+            self._on_config_changed()
+        with self._lock:
+            for port, info in found.items():
+                gun = self._guns[port]
                 if self._released:
                     gun.state = "released"
                     continue
-                try:
-                    self.hidhide.hide(info.touch_instance_id)
-                except HidHideError as e:
-                    self.hidhide_error = str(e)
                 if gun.reader is None or gun.state in ("disconnected", "needs_replug"):
                     if gun.reader:
                         gun.reader.stop()
@@ -106,15 +129,19 @@ class Engine:
     def release_guns(self) -> None:
         with self._lock:
             self._released = True
-            for gun in self._guns.values():
+            guns = list(self._guns.values())
+            for gun in guns:
                 if gun.reader:
                     gun.reader.stop()
                     gun.reader = None
-                try:
-                    self.hidhide.unhide(gun.info.touch_instance_id)
-                except HidHideError as e:
-                    self.hidhide_error = str(e)
+                self._release_outputs(gun)
                 gun.state = "released"
+        for gun in guns:
+            try:
+                self.hidhide.unhide(gun.info.touch_instance_id)
+                self._hidden_ids.discard(gun.info.touch_instance_id)
+            except HidHideError as e:
+                self.hidhide_error = str(e)
 
     @property
     def released(self) -> bool:
@@ -126,13 +153,6 @@ class Engine:
         self.poll_devices()
 
     # profiles ------------------------------------------------------------------
-    def _ensure_profile(self, port: str) -> Profile:
-        p = self.config.profiles.get(port)
-        if p is None:
-            p = self.config.profiles[port] = Profile(port)
-            self._on_config_changed()
-        return p
-
     def active_port(self) -> str | None:
         with self._lock:
             for port, g in self._guns.items():
@@ -153,6 +173,7 @@ class Engine:
         with self._lock:
             g = self._guns.get(port)
             if g:
+                self._release_outputs(g)
                 g.mapper = None
         self._on_config_changed()
 
@@ -169,6 +190,10 @@ class Engine:
 
     # input ---------------------------------------------------------------------
     def set_raw_listener(self, cb: RawListener | None) -> None:
+        if cb is not None:
+            with self._lock:
+                for g in self._guns.values():
+                    self._release_outputs(g)
         self._raw_listener = cb
 
     def _on_state(self, port: str, state: str) -> None:
@@ -176,6 +201,8 @@ class Engine:
             g = self._guns.get(port)
             if g:
                 g.state = state
+                if state in ("disconnected", "needs_replug"):
+                    self._release_outputs(g)
 
     def _dispatch(self, port: str, name: str, down: bool) -> None:
         m = self.mapper_for(port)
@@ -187,8 +214,8 @@ class Engine:
 
     def _to_screen(self, port: str, x: int, y: int) -> tuple[float, float]:
         p = self.config.profiles[port]
-        mon, _ = self.monitor_for(port)
-        if p.calibration:
+        mon, stale = self.monitor_for(port)
+        if p.calibration and not stale:
             px, py = apply_homography(p.calibration, x, y)
         else:
             px, py = mon.x + x * mon.w / RAW_MAX, mon.y + y * mon.h / RAW_MAX
@@ -218,7 +245,7 @@ class Engine:
 
     def on_key(self, port: str, button: str, down: bool) -> None:
         g = self._guns.get(port)
-        if g is None:
+        if g is None or g.buttons.get(button) == down:  # ignore keyboard auto-repeat
             return
         g.buttons[button] = down
         if self._raw_listener is not None or port != self.active_port():

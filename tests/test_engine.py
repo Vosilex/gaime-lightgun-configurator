@@ -148,3 +148,79 @@ def test_calibration_stale_when_monitor_changed():
     eng, _, _, _ = make_engine(cfg)
     eng.start()
     assert eng.calibration_stale(PORT) is True
+
+
+# --- final review fixes -------------------------------------------------------------
+class CountingHidHide(FakeHidHide):
+    def __init__(self):
+        super().__init__()
+        self.hide_calls = 0
+
+    def hide(self, iid):
+        self.hide_calls += 1
+        super().hide(iid)
+
+
+def test_poll_hides_each_gun_only_once():
+    out, hh = FakeOutput(), CountingHidHide()
+    eng = Engine(Config(profiles={}), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
+                 monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn())
+    eng.start()
+    eng.poll_devices()
+    eng.poll_devices()
+    assert hh.hide_calls == 1
+
+
+def test_disconnect_releases_held_trigger():
+    eng, out, _, _ = make_engine()
+    eng.start()
+    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
+    FakeReader.instances[-1].on_state("disconnected")
+    assert out.calls[-1] == ("mouse", "left", False)
+
+
+def test_release_guns_and_stop_release_held_outputs():
+    p = Profile(PORT)
+    p.mapping["A"] = Action("key", "0x1B")
+    eng, out, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng.start()
+    eng.on_key(PORT, "A", True)
+    eng.release_guns()
+    assert out.calls[-1] == ("key", 0x1B, False)
+
+
+def test_installing_raw_listener_releases_held_outputs():
+    eng, out, _, _ = make_engine()
+    eng.start()
+    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
+    eng.set_raw_listener(lambda *a: None)
+    assert out.calls[-1] == ("mouse", "left", False)
+
+
+def test_key_autorepeat_dispatches_once():
+    p = Profile(PORT)
+    p.mapping["A"] = Action("key", "0x1B")
+    eng, out, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng.start()
+    for _ in range(5):
+        eng.on_key(PORT, "A", True)
+    eng.on_key(PORT, "A", False)
+    assert out.calls == [("key", 0x1B, True), ("key", 0x1B, False)]
+
+
+def test_stale_calibration_falls_back_to_linear_on_primary():
+    gone = PRIM.__class__("\\.\DISPLAY9", 1920, 0, 1920, 1080, False)
+    right_h = [[0.192, 0.0, 1920.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
+    eng, out, _, _ = make_engine(Config(profiles={PORT: Profile(PORT, calibration=right_h, monitor=gone)}))
+    eng.start()
+    FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
+    assert out.calls == [("move", 960, 540)]
+
+
+def test_no_monitors_does_not_crash_sample_path():
+    out, hh = FakeOutput(), FakeHidHide()
+    eng = Engine(Config(profiles={}), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
+                 monitors=lambda: [], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn())
+    eng.start()
+    FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
+    assert len(out.calls) == 1

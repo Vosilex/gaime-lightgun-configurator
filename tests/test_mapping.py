@@ -41,3 +41,33 @@ def test_offscreen_uses_profile_timings():
     sleeps = []
     Mapper(p, FakeOutput(), sleep=sleeps.append).on_input("PAUSE", True)
     assert sleeps == [0.08, 0.01]
+
+
+def test_overlapping_offscreen_shots_are_dropped():
+    p = Profile("p")
+    p.mapping["B"] = Action("offscreen")
+    out, events = FakeOutput(), []
+    holder = {}
+
+    def begin():
+        events.append("begin")
+        holder["m"].on_input("B", True)  # second press while the first shot runs
+
+    m = Mapper(p, out, sleep=lambda s: None, begin_offscreen=begin, end_offscreen=lambda: events.append("end"))
+    holder["m"] = m
+    m.on_input("B", True)
+    assert events == ["begin", "end"]
+
+
+def test_release_all_sends_up_for_held_outputs():
+    p = Profile("p")
+    p.mapping["A"] = Action("key", "0x1B")
+    out = FakeOutput()
+    m = Mapper(p, out)
+    m.on_input("TRIGGER", True)
+    m.on_input("A", True)
+    m.release_all()
+    assert ("mouse", "left", False) in out.calls and ("key", 0x1B, False) in out.calls
+    out.calls.clear()
+    m.release_all()
+    assert out.calls == []

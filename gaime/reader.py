@@ -1,3 +1,4 @@
+import logging
 import threading
 from typing import Callable
 
@@ -5,6 +6,8 @@ import hid
 
 from gaime.devices import GunInfo
 from gaime.report import TouchSample, parse_touch
+
+log = logging.getLogger(__name__)
 
 
 class GunReader:
@@ -46,7 +49,10 @@ class GunReader:
                     self._on_state("active")
                 s = parse_touch(r) if r else None
                 if s is not None:
-                    self._on_sample(s)
+                    try:
+                        self._on_sample(s)
+                    except Exception:  # a bad sample must never stop the gun
+                        log.exception("sample handler failed")
         finally:
             try:
                 dev.close()
