@@ -73,3 +73,15 @@ def test_session_asks_to_repeat_a_wrong_but_steady_point():
     assert ev == ("repeat", 4) and s.index == 4
     ev = shoot(s, 20.0, *raw_for(960, 540))
     assert ev[0] == "done"
+
+
+def test_session_tolerates_small_aiming_noise():
+    # field data at 2 m: per-point residuals around 2-3% of width must not trigger "repeat"
+    s = CalibrationSession(targets_px())
+    pts = [raw_for(px, py) for px, py in targets_px()]
+    pts[0] = raw_for(192 + 150, 108)  # leaves a ~2.9% residual after the fit
+    ev = None
+    for i, (x, y) in enumerate(pts):
+        ev = shoot(s, i * 1.0, x, y)
+        s.feed(i * 1.0 + 0.2, 0, 0, False)
+    assert ev[0] == "done"

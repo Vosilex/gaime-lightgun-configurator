@@ -5,7 +5,7 @@ import numpy as np
 
 TARGETS_FRAC = [(fx, fy) for fy in (0.1, 0.5, 0.9) for fx in (0.1, 0.5, 0.9)]
 MIN_SPAN = 500
-MAX_RESIDUAL_PCT = 2.0
+MAX_RESIDUAL_PCT = 4.0
 
 
 class CalibrationError(Exception):
@@ -110,7 +110,7 @@ class CalibrationSession:
 
 
 def select_sample(samples: list[tuple[float, int, int]], press_t: float, window: float = 0.1,
-                  max_spread: int = 150, min_count: int = 5) -> tuple[float, float] | None:
+                  max_spread: int = 300, min_count: int = 5) -> tuple[float, float] | None:
     win = [(x, y) for t, x, y in samples if press_t - window <= t < press_t]
     if len(win) < min_count:
         return None

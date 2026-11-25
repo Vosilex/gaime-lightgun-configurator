@@ -43,3 +43,9 @@ def test_select_sample_rejects_too_few():
 
 def test_targets_are_3x3_grid():
     assert len(TARGETS_FRAC) == 9 and TARGETS_FRAC[0] == (0.1, 0.1) and TARGETS_FRAC[-1] == (0.9, 0.9)
+
+
+def test_select_sample_accepts_normal_hand_tremor():
+    # field measurement at 2 m: typical pre-trigger spread 60-400 units
+    s = [(0.95 + i * 0.005, 4000 + (i % 2) * 250, 6000) for i in range(10)]
+    assert select_sample(s, press_t=1.0) is not None
