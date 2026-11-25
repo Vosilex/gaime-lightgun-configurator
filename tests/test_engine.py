@@ -224,3 +224,48 @@ def test_no_monitors_does_not_crash_sample_path():
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
     assert len(out.calls) == 1
+
+
+# --- pause (owner request: pause while settings are open, manual toggle) --------------
+def test_paused_engine_moves_and_clicks_nothing_but_keeps_reading():
+    eng, out, _, _ = make_engine()
+    eng.start()
+    eng.set_paused("settings", True)
+    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
+    eng.on_key(PORT, "A", True)
+    assert out.calls == []
+    assert eng.last_raw(PORT).x == 5000 and eng.buttons(PORT)["TRIGGER"] is True
+    assert eng.paused is True
+
+
+def test_pause_releases_held_outputs_and_resume_needs_all_reasons_cleared():
+    eng, out, _, _ = make_engine()
+    eng.start()
+    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
+    eng.set_paused("user", True)
+    assert out.calls[-1] == ("mouse", "left", False)
+    eng.set_paused("settings", True)
+    eng.set_paused("user", False)
+    assert eng.paused is True
+    eng.set_paused("settings", False)
+    assert eng.paused is False
+
+
+def test_trigger_held_through_resume_does_not_click():
+    eng, out, _, _ = make_engine()
+    eng.start()
+    eng.set_paused("settings", True)
+    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
+    eng.set_paused("settings", False)
+    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
+    assert ("mouse", "left", True) not in out.calls
+
+
+def test_calibration_listener_works_while_paused():
+    eng, out, _, _ = make_engine()
+    eng.start()
+    eng.set_paused("user", True)
+    got = []
+    eng.set_raw_listener(lambda t, x, y, trig: got.append(x))
+    FakeReader.instances[-1].on_sample(TouchSample(False, True, 1234, 5000))
+    assert got == [1234] and out.calls == []

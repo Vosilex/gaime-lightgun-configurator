@@ -40,6 +40,8 @@ class Tray(QSystemTrayIcon):
         menu = QMenu()
         menu.addAction(QAction(t("tray.settings"), menu, triggered=self.show_settings))
         menu.addAction(QAction(t("calibrate"), menu, triggered=self.calibrate))
+        self.pause_action = QAction("", menu, triggered=self.toggle_pause)
+        menu.addAction(self.pause_action)
         self.release_action = QAction("", menu, triggered=lambda: self.settings.toggle_release())
         menu.addAction(self.release_action)
         menu.addSeparator()
@@ -50,6 +52,10 @@ class Tray(QSystemTrayIcon):
     def set_settings(self, settings_window) -> None:
         self.settings = settings_window
         self.build_menu()
+        self.refresh()
+
+    def toggle_pause(self) -> None:
+        self.engine.set_paused("user", not self.engine.is_paused_by("user"))
         self.refresh()
 
     def show_settings(self) -> None:
@@ -64,7 +70,11 @@ class Tray(QSystemTrayIcon):
     def refresh(self) -> None:
         port = self.engine.active_port()
         state = self.engine.status().get(port) if port else None
-        self.setToolTip(t(f"tray.{state}") if state in TOOLTIP_STATES else t("tray.none"))
-        self.setIcon(self._icons["ok" if state == "active" else "warn" if state in ("connecting", "needs_replug")
+        if state == "active" and self.engine.paused:
+            self.setToolTip(t("tray.paused"))
+        else:
+            self.setToolTip(t(f"tray.{state}") if state in TOOLTIP_STATES else t("tray.none"))
+        self.pause_action.setText(t("tray.resume") if self.engine.is_paused_by("user") else t("tray.pause"))
+        self.setIcon(self._icons["warn" if state == "active" and self.engine.paused else "ok" if state == "active" else "warn" if state in ("connecting", "needs_replug")
                                  else "off"])
         self.release_action.setText(t("take") if self.engine.released else t("release"))

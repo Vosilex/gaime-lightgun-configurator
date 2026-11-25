@@ -54,6 +54,7 @@ class Engine:
         self._raw_listener: RawListener | None = None
         self._released = False
         self._hidden_ids: set[str] = set()
+        self._pause_reasons: set[str] = set()
         self.hidhide_error: str | None = None
 
     # lifecycle -----------------------------------------------------------------
@@ -142,6 +143,24 @@ class Engine:
                 self._hidden_ids.discard(gun.info.touch_instance_id)
             except HidHideError as e:
                 self.hidhide_error = str(e)
+
+    @property
+    def paused(self) -> bool:
+        return bool(self._pause_reasons)
+
+    def set_paused(self, reason: str, on: bool) -> None:
+        """Pause cursor/click/key output (reading continues). Paused while any reason is set."""
+        with self._lock:
+            was = self.paused
+            (self._pause_reasons.add if on else self._pause_reasons.discard)(reason)
+            if self.paused and not was:
+                for g in self._guns.values():
+                    held_trigger = g.prev_trigger
+                    self._release_outputs(g)
+                    g.prev_trigger = held_trigger  # a trigger held through resume must not click
+
+    def is_paused_by(self, reason: str) -> bool:
+        return reason in self._pause_reasons
 
     @property
     def released(self) -> bool:
@@ -235,6 +254,10 @@ class Engine:
             return
         if port != self.active_port():
             return
+        if self.paused:
+            g.prev_trigger = s.trigger
+            g.buttons["TRIGGER"] = s.trigger
+            return
         if not g.offscreen:
             g.screen = self._to_screen(port, s.x, s.y)
             self.output.move(*g.screen)
@@ -248,7 +271,7 @@ class Engine:
         if g is None or g.buttons.get(button) == down:  # ignore keyboard auto-repeat
             return
         g.buttons[button] = down
-        if self._raw_listener is not None or port != self.active_port():
+        if self._raw_listener is not None or self.paused or port != self.active_port():
             return
         self._dispatch(port, button, down)
 
