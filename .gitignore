@@ -6,3 +6,8 @@ __pycache__/
 build/
 dist/
 tools/measure-*.csv
+
+# local-only: early experiments and internal design notes
+spike/
+spikediag.log
+docs/superpowers/
