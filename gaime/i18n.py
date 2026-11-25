@@ -73,10 +73,10 @@ STRINGS: dict[str, dict[str, str]] = {
                  "en": "Test: shoot the grey targets — an error up to 3% of screen width is good"},
     "cal.test_keys": {"pl": "Enter — zapisz    R — kalibruj ponownie    Esc — anuluj",
                       "en": "Enter — save    R — calibrate again    Esc — cancel"},
-    "paused_note": {"pl": "Pistolet wstrzymany — nie steruje kursorem, dopóki okno ustawień jest otwarte.",
-                    "en": "Gun paused — it does not move the cursor while the settings window is open."},
-    "paused_user": {"pl": "Pistolet wstrzymany ręcznie (menu ikony → Wznów pistolet).",
-                    "en": "Gun paused manually (tray menu → Resume gun)."},
+    "paused_user": {"pl": "Pistolet wstrzymany — nie steruje kursorem (Ctrl+Shift+Q, aby wznowić).",
+                    "en": "Gun paused — it does not move the cursor (Ctrl+Shift+Q to resume)."},
+    "hotkey.hint": {"pl": "Ctrl+Shift+Q — wstrzymaj / wznów pistolet (działa w każdym programie)",
+                    "en": "Ctrl+Shift+Q — pause / resume the gun (works in any program)"},
     # tray
     "tray.started": {"pl": "GAIME Lightgun działa w tle. Ikona celownika jest w zasobniku przy zegarze "
                            "(może być ukryta pod strzałką ^). Dwuklik otwiera ustawienia.",

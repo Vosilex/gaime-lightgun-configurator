@@ -139,6 +139,9 @@ class SettingsWindow(QWidget):
         self.release_button.clicked.connect(self.toggle_release)
         bottom.addWidget(self.release_button)
         lay.addLayout(bottom)
+        hint = QLabel(t("hotkey.hint"))
+        hint.setStyleSheet("color:#888;")
+        lay.addWidget(hint)
         lay.addStretch(1)
 
         self._timer = QTimer(self, interval=33, timeout=self.refresh)
@@ -235,14 +238,6 @@ class SettingsWindow(QWidget):
 
         self.cal_window = CalibrationWindow(self.engine, port, mon, done)
 
-    def showEvent(self, e) -> None:
-        super().showEvent(e)
-        self.engine.set_paused("settings", True)
-
-    def hideEvent(self, e) -> None:
-        super().hideEvent(e)
-        self.engine.set_paused("settings", False)
-
     def shutdown(self) -> None:
         self._timer.stop()
         self.camera_tab.stop()
@@ -263,10 +258,8 @@ class SettingsWindow(QWidget):
         color = STATE_COLOR.get(state, "#757575")
         extra = f"<br><span style='color:#c62828'>HidHide: {self.engine.hidhide_error}</span>" if self.engine.hidhide_error else ""
         note = f"<br><span style='color:#888'>{t(self.status_note_key)}</span>" if self.status_note_key else ""
-        if self.engine.is_paused_by("user"):
+        if self.engine.paused:
             note += f"<br><span style='color:#f9a825'>{t('paused_user')}</span>"
-        elif self.engine.paused:
-            note += f"<br><span style='color:#f9a825'>{t('paused_note')}</span>"
         self.status.setText(f"<b>{self.engine.config.profiles[self.port].name}</b> — port {self.port}<br>"
                             f"{t('state')} <span style='color:{color}'><b>{text}</b></span>{extra}{note}")
         raw = self.engine.last_raw(self.port)
