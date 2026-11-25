@@ -40,6 +40,8 @@ STRINGS: dict[str, dict[str, str]] = {
                    "en": "Gun taken over. If the state says “unplug and replug”, plug it in again."},
     "note.released": {"pl": "Pistolet oddany Windows. Odłącz i podłącz go, aby znów działał jak zwykły dotyk.",
                       "en": "Gun given back to Windows. Unplug and replug it to use it as a plain touch device."},
+    "note.recalibrate_size": {"pl": "Monitor gry ma inne wymiary niż ten z kalibracji — dla najlepszej dokładności skalibruj ponownie.",
+                              "en": "The game monitor has a different size than the calibrated one — calibrate again for best accuracy."},
     "no_gun": {"pl": "Nie wykryto pistoletu GAIME. Podłącz go do USB.",
                "en": "No GAIME gun detected. Plug it into USB."},
     "state": {"pl": "Stan:", "en": "State:"},

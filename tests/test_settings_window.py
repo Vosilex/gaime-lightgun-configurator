@@ -1,0 +1,53 @@
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from gaime.calibration import apply_homography  # noqa: E402
+from gaime.config import Config, Profile  # noqa: E402
+from gaime.engine import Engine  # noqa: E402
+from gaime.geometry import Monitor  # noqa: E402
+from gaime.ui import settings_window as sw  # noqa: E402
+from tests.fakes import GUN, PORT, PRIM, FakeHidHide, FakeOutput, FakeReader  # noqa: E402
+
+SEC = Monitor(r"\.\DISPLAY9", 1920, 0, 1920, 1080, False)
+SCALE_H = [[0.192, 0.0, 0.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+class NoAutostart:
+    def is_enabled(self):
+        return False
+
+
+@pytest.fixture
+def setup(app, monkeypatch):
+    monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM, SEC])
+    cfg = Config(profiles={PORT: Profile(PORT, calibration=SCALE_H, monitor=PRIM)})
+    out = FakeOutput()
+    eng = Engine(cfg, FakeHidHide(), out, find=lambda: [GUN], reader_factory=FakeReader,
+                 monitors=lambda: [PRIM, SEC], vdesk=lambda: (0, 0, 3840, 1080), spawn=lambda fn: fn(),
+                 key_driver=lambda p: None)
+    eng.start()
+    saves = []
+    w = sw.SettingsWindow(eng, lambda: saves.append(1), NoAutostart(), "x")
+    yield w, eng, out, saves
+    w.shutdown()
+
+
+def test_choosing_game_monitor_moves_gun_there_immediately(setup):
+    w, eng, out, saves = setup
+    w.monitor_combo.setCurrentIndex(w.monitor_combo.findData(SEC.device))
+    w.monitor_chosen()
+    p = eng.config.profiles[PORT]
+    assert p.monitor == SEC and saves
+    x, y = apply_homography(p.calibration, 5000, 5000)
+    assert abs(x - (1920 + 960)) < 1e-6 and abs(y - 540) < 1e-6
+    FakeReader.instances[-1].on_sample(__import__("gaime.report", fromlist=["TouchSample"]).TouchSample(False, True, 5000, 5000))
+    assert out.calls[-1] == ("move", 2880, 540)

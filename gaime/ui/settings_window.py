@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QGrid
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QTabWidget, QVBoxLayout,
                                QWidget)
 
+from gaime.calibration import retarget_homography
 from gaime.config import Action
 from gaime.constants import INPUTS
 from gaime.geometry import list_monitors
@@ -91,6 +92,7 @@ class SettingsWindow(QWidget):
         c = QVBoxLayout(cal)
         row = QHBoxLayout()
         self.monitor_combo = QComboBox()
+        self.monitor_combo.activated.connect(lambda _i: self.monitor_chosen())
         row.addWidget(QLabel(t("game_monitor")))
         row.addWidget(self.monitor_combo, 1)
         self.cal_button = QPushButton(t("calibrate"))
@@ -202,6 +204,22 @@ class SettingsWindow(QWidget):
             p.mapping[name] = CHOICES()[data][1]
         self._changed()
         self._load_profile()
+
+    def monitor_chosen(self) -> None:
+        """Game monitor changed: move the gun there now, carrying the calibration over as screen fractions."""
+        p = self.profile()
+        new = next((m for m in self._monitors if m.device == self.monitor_combo.currentData()), None)
+        if p is None or new is None:
+            return
+        old = p.monitor or self.engine.monitor_for(self.port)[0]
+        if new == old:
+            return
+        if p.calibration:
+            p.calibration = retarget_homography(p.calibration, (old.x, old.y, old.w, old.h),
+                                                (new.x, new.y, new.w, new.h))
+            self.status_note_key = "note.recalibrate_size" if (old.w, old.h) != (new.w, new.h) else ""
+        p.monitor = new
+        self._changed()
 
     def timings_changed(self) -> None:
         p = self.profile()
