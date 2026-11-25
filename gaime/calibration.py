@@ -1,4 +1,5 @@
 import statistics
+from collections import deque
 
 import numpy as np
 
@@ -47,6 +48,51 @@ def apply_homography(h: list[list[float]], x: float, y: float) -> tuple[float, f
     w = h[2][0] * x + h[2][1] * y + h[2][2]
     return ((h[0][0] * x + h[0][1] * y + h[0][2]) / w,
             (h[1][0] * x + h[1][1] * y + h[1][2]) / w)
+
+
+def error_pct(h: list[list[float]], raw: tuple[float, float], target: tuple[float, float], width: float) -> float:
+    x, y = apply_homography(h, *raw)
+    return 100 * ((x - target[0]) ** 2 + (y - target[1]) ** 2) ** 0.5 / width
+
+
+class CalibrationSession:
+    """Collects one steady pre-trigger sample per target, then fits the homography.
+
+    feed() returns None or an event: ("accepted", i), ("rejected", i), ("done", H), ("error", message).
+    """
+
+    def __init__(self, targets_px: list[tuple[float, float]]):
+        self.targets = list(targets_px)
+        self.points: list[tuple[float, float]] = []
+        self._buf: deque = deque(maxlen=400)
+        self._prev_trigger = False
+
+    @property
+    def index(self) -> int:
+        return len(self.points)
+
+    def undo(self) -> None:
+        if self.points:
+            self.points.pop()
+
+    def feed(self, t: float, x: int, y: int, trigger: bool):
+        pressed = trigger and not self._prev_trigger
+        self._prev_trigger = trigger
+        if not pressed:
+            self._buf.append((t, x, y))
+            return None
+        sample = select_sample(list(self._buf), t)
+        if sample is None:
+            return ("rejected", self.index)
+        self.points.append(sample)
+        if self.index < len(self.targets):
+            return ("accepted", self.index - 1)
+        try:
+            h = fit_homography(self.points, self.targets)
+        except CalibrationError as e:
+            self.points.clear()
+            return ("error", str(e))
+        return ("done", h)
 
 
 def select_sample(samples: list[tuple[float, int, int]], press_t: float, window: float = 0.1,
