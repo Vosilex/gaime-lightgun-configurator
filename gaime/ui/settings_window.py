@@ -66,6 +66,8 @@ class SettingsWindow(QWidget):
         root.addWidget(self.tabs)
         gun_tab = QWidget()
         self.tabs.addTab(gun_tab, "Pistolet")
+        from gaime.ui.camera_tab import CameraTab
+        self.tabs.addTab(CameraTab(), "Kamera")
         lay = QVBoxLayout(gun_tab)
 
         self.status = QLabel()
