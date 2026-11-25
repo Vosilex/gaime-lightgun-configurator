@@ -31,7 +31,7 @@ def setup(app, monkeypatch):
     monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM, SEC])
     cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
     out = FakeOutput()
-    eng = Engine(cfg, FakeHidHide(), out, find=lambda: [GUN], reader_factory=FakeReader,
+    eng = Engine(cfg, FakeHidHide(), [out, FakeOutput()], find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [PRIM, SEC], vdesk=lambda: (0, 0, 3840, 1080), spawn=lambda fn: fn(),
                  key_driver=lambda p: None)
     eng.start()
@@ -87,7 +87,7 @@ def test_settings_checkbox_disables_notifications(setup):
 def test_apply_hotkey_success_saves_and_updates_label(app, monkeypatch):
     from gaime.hotkey import MOD_ALT
     monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM])
-    eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), FakeOutput(), find=lambda: [GUN],
+    eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), [FakeOutput(), FakeOutput()], find=lambda: [GUN],
                  reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
     eng.start()
     calls, saves = [], []
@@ -102,7 +102,7 @@ def test_apply_hotkey_success_saves_and_updates_label(app, monkeypatch):
 def test_apply_hotkey_taken_keeps_previous(app, monkeypatch):
     from gaime.hotkey import DEFAULT_HOTKEY, MOD_ALT
     monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM])
-    eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), FakeOutput(), find=lambda: [GUN],
+    eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), [FakeOutput(), FakeOutput()], find=lambda: [GUN],
                  reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
     eng.start()
     w = sw.SettingsWindow(eng, lambda: None, NoAutostart(), "x", on_hotkey=lambda m, k: False)

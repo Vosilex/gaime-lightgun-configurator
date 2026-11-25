@@ -13,6 +13,7 @@ from gaime.report import TouchSample
 from gaime.winusb_keys import is_winusb
 
 RawListener = Callable[[float, int, int, bool], None]
+ButtonListener = Callable[[str, str, bool], None]
 
 
 def _spawn_thread(fn: Callable[[], None]) -> None:
@@ -20,22 +21,32 @@ def _spawn_thread(fn: Callable[[], None]) -> None:
 
 
 class _Gun:
+    """Per physical gun (USB port): reader, connection state, last raw sample, button states."""
+
     def __init__(self, info: GunInfo):
         self.info = info
         self.reader = None
         self.state = "disconnected"
         self.prev_trigger = False
         self.raw: TouchSample | None = None
-        self.screen: tuple[float, float] | None = None
         self.buttons = {name: False for name in INPUTS}
-        self.mapper: Mapper | None = None
-        self.offscreen = False
         self.key_driver: str | None = None
         self.key_reader = None
 
 
+class _Slot:
+    """Per settings tab: output, mapper, offscreen flag, last screen position."""
+
+    def __init__(self, output: Output):
+        self.output = output
+        self.mapper: Mapper | None = None
+        self.offscreen = False
+        self.screen: tuple[float, float] | None = None
+        self.monitor_rect: tuple[int, int, int, int] | None = None
+
+
 class Engine:
-    def __init__(self, config: Config, hidhide, output: Output, app_paths: list[str] = (),
+    def __init__(self, config: Config, hidhide, outputs: list[Output], app_paths: list[str] = (),
                  find=find_guns, reader_factory=None, monitors=list_monitors, vdesk=virtual_desktop,
                  spawn=_spawn_thread, clock=time.monotonic, on_config_changed: Callable[[], None] = lambda: None,
                  key_driver=None, key_reader_factory=None):
@@ -55,7 +66,7 @@ class Engine:
         self._key_reader_factory = key_reader_factory
         self.config = config
         self.hidhide = hidhide
-        self.output = output
+        self._slots = [_Slot(o) for o in outputs]
         self.app_paths = list(app_paths)
         self._find = find
         self._reader_factory = reader_factory
@@ -66,8 +77,8 @@ class Engine:
         self._on_config_changed = on_config_changed
         self._guns: dict[str, _Gun] = {}
         self._lock = threading.RLock()
-        self._raw_listener: RawListener | None = None
-        self._button_listener: Callable[[str, str, bool], None] | None = None
+        self._raw_listener: tuple[RawListener, str | None] | None = None
+        self._button_listener: tuple[ButtonListener, str | None] | None = None
         self._released = False
         self._hidden_ids: set[str] = set()
         self._pause_reasons: set[str] = set()
@@ -92,25 +103,34 @@ class Engine:
                 if g.key_reader:
                     g.key_reader.stop()
                     g.key_reader = None
-                self._release_outputs(g)
+                self._release_gun(g)
+            for sl in self._slots:
+                if hasattr(sl.output, "close"):
+                    sl.output.close()
 
-    def _release_outputs(self, g: "_Gun") -> None:
-        """Send 'up' for everything this gun still holds down (mouse buttons, keys)."""
-        if g.mapper is not None:
-            g.mapper.release_all()
+    def _release_slot(self, slot: int) -> None:
+        sl = self._slots[slot]
+        if sl.mapper is not None:
+            sl.mapper.release_all()
+
+    def _release_gun(self, g: _Gun) -> None:
+        """Send 'up' for everything this gun's slot still holds (mouse, keys, joystick buttons)."""
+        slot = self.config.slot_for_port(g.info.port_id)
+        if slot is not None:
+            self._release_slot(slot)
         g.prev_trigger = False
         g.buttons = {name: False for name in INPUTS}
 
     def poll_devices(self) -> None:
         found = {g.port_id: g for g in self._find()}
-        new_profile = False
+        new_assignment = False
         with self._lock:
             for port, gun in self._guns.items():
                 if port not in found:
                     if gun.reader:
                         gun.reader.stop()
                         gun.reader = None
-                        self._release_outputs(gun)
+                        self._release_gun(gun)
                     gun.state = "disconnected"
             to_hide = []
             for port, info in found.items():
@@ -119,7 +139,7 @@ class Engine:
                 self._guns[port].info = info
                 if self.config.slot_for_port(port) is None and self.config.slots[0].port_id is None:
                     self.config.slots[0].port_id = port  # auto-assign only into an empty slot 0
-                    new_profile = True
+                    new_assignment = True
                 if not self._released and info.touch_instance_id not in self._hidden_ids:
                     to_hide.append(info.touch_instance_id)
         # HidHide CLI is a subprocess (tens of ms): never call it while holding the lock.
@@ -129,9 +149,10 @@ class Engine:
                 self._hidden_ids.add(iid)
             except HidHideError as e:
                 self.hidhide_error = str(e)
-        if new_profile:
+        if new_assignment:
             self._on_config_changed()
         self._sync_key_readers(found)
+        self._poll_outputs()
         with self._lock:
             for port, info in found.items():
                 gun = self._guns[port]
@@ -146,6 +167,12 @@ class Engine:
                     if gun.state != "needs_replug":  # keep the replug hint steady while retrying
                         gun.state = "connecting"
                     gun.reader.start()
+
+    def _poll_outputs(self) -> None:
+        """Let outputs that need it (vJoy) re-check their device, but only for slots that have a gun."""
+        for i, sl in enumerate(self._slots):
+            if self.config.slots[i].port_id is not None and hasattr(sl.output, "poll"):
+                sl.output.poll()
 
     def _sync_key_readers(self, found: dict) -> None:
         """Read buttons over WinUSB exactly when the gun's keyboard interface uses the WinUSB driver."""
@@ -174,7 +201,7 @@ class Engine:
                 if gun.reader:
                     gun.reader.stop()
                     gun.reader = None
-                self._release_outputs(gun)
+                self._release_gun(gun)
                 gun.state = "released"
         for gun in guns:
             try:
@@ -195,7 +222,7 @@ class Engine:
             if self.paused and not was:
                 for g in self._guns.values():
                     held_trigger = g.prev_trigger
-                    self._release_outputs(g)
+                    self._release_gun(g)
                     g.prev_trigger = held_trigger  # a trigger held through resume must not click
 
     def toggle_user_pause(self) -> bool:
@@ -216,59 +243,98 @@ class Engine:
             self._released = False
         self.poll_devices()
 
-    # profiles ------------------------------------------------------------------
-    def _profile(self, port: str) -> Profile | None:
-        slot = self.config.slot_for_port(port)
-        return None if slot is None else self.config.slots[slot]
+    # slots ------------------------------------------------------------------------
+    def slot_for_port(self, port: str) -> int | None:
+        return self.config.slot_for_port(port)
 
-    def active_port(self) -> str | None:
+    def assign(self, slot: int, port: str | None) -> None:
+        """Give `port` to `slot` (taking it away from the other slot); None leaves the slot without a gun."""
         with self._lock:
-            for port, g in self._guns.items():
-                if g.state == "active":
-                    return port
-            return next(iter(self._guns), None)
-
-    def monitor_for(self, port: str) -> tuple[Monitor, bool]:
-        p = self._profile(port)
-        return resolve_monitor(p.monitor if p else None, self._monitors())
-
-    def calibration_stale(self, port: str) -> bool:
-        p = self._profile(port)
-        if p is None or p.calibration is None:
-            return False
-        return self.monitor_for(port)[1]
-
-    def profile_changed(self, port: str) -> None:
-        with self._lock:
-            g = self._guns.get(port)
-            if g:
-                self._release_outputs(g)
-                g.mapper = None
+            touched = {slot}
+            if port is not None:
+                other = self.config.slot_for_port(port)
+                if other is not None and other != slot:
+                    touched.add(other)
+            for i in touched:
+                self._release_slot(i)
+                self._slots[i].mapper = None
+                self._slots[i].screen = None
+            if port is not None:
+                for i, s in enumerate(self.config.slots):
+                    if s.port_id == port:
+                        s.port_id = None
+            self.config.slots[slot].port_id = port
+            for i in touched:
+                out = self._slots[i].output
+                if self.config.slots[i].port_id is None and hasattr(out, "close"):
+                    out.close()  # e.g. give the vJoy device back
+            if port is not None and port in self._guns:
+                g = self._guns[port]
+                g.prev_trigger = g.raw.trigger if g.raw else False  # a held trigger must not click on reassign
+        self._poll_outputs()
         self._on_config_changed()
 
-    def mapper_for(self, port: str) -> Mapper:
+    def known_ports(self) -> list[str]:
+        ports = list(self._guns)
+        for s in self.config.slots:
+            if s.port_id and s.port_id not in ports:
+                ports.append(s.port_id)
+        return ports
+
+    def slot_state(self, slot: int) -> str:
+        port = self.config.slots[slot].port_id
+        if port is None:
+            return "unassigned"
+        g = self._guns.get(port)
+        return g.state if g else "disconnected"
+
+    def monitor_for(self, slot: int) -> tuple[Monitor, bool]:
+        return resolve_monitor(self.config.slots[slot].monitor, self._monitors())
+
+    def calibration_stale(self, slot: int) -> bool:
+        if self.config.slots[slot].calibration is None:
+            return False
+        return self.monitor_for(slot)[1]
+
+    def profile_changed(self, slot: int) -> None:
         with self._lock:
-            g = self._guns[port]
-            if g.mapper is None:
-                mon, _ = self.monitor_for(port)
-                g.mapper = Mapper(self._profile(port) or Profile(port), self.output,
-                                  begin_offscreen=lambda: setattr(g, "offscreen", True),
-                                  end_offscreen=lambda: setattr(g, "offscreen", False),
-                                  offscreen_point=(mon.x, mon.y),
-                                  toggle_pause=self.toggle_user_pause)
-            return g.mapper
+            self._release_slot(slot)
+            self._slots[slot].mapper = None
+            self._slots[slot].monitor_rect = None
+        self._on_config_changed()
+
+    def mapper_for(self, slot: int) -> Mapper:
+        with self._lock:
+            sl = self._slots[slot]
+            if sl.mapper is None:
+                mon, _ = self.monitor_for(slot)
+                sl.mapper = Mapper(self.config.slots[slot], sl.output,
+                                   begin_offscreen=lambda: setattr(sl, "offscreen", True),
+                                   end_offscreen=lambda: setattr(sl, "offscreen", False),
+                                   offscreen_point=(mon.x, mon.y),
+                                   toggle_pause=self.toggle_user_pause)
+            return sl.mapper
 
     # input ---------------------------------------------------------------------
-    def set_button_listener(self, cb: Callable[[str, str, bool], None] | None) -> None:
-        """While set, gun buttons go only to `cb(port, button, down)` (calibration), never to the mapping."""
-        self._button_listener = cb
+    def set_button_listener(self, cb: ButtonListener | None, port: str | None = None) -> None:
+        """While set, buttons of `port` (all guns if None) go only to `cb(port, button, down)` (calibration)."""
+        self._button_listener = (cb, port) if cb is not None else None
 
-    def set_raw_listener(self, cb: RawListener | None) -> None:
+    def set_raw_listener(self, cb: RawListener | None, port: str | None = None) -> None:
+        """While set, samples of `port` (all guns if None) go only to `cb` and produce no output."""
         if cb is not None:
             with self._lock:
-                for g in self._guns.values():
-                    self._release_outputs(g)
-        self._raw_listener = cb
+                for p, g in self._guns.items():
+                    if port is None or p == port:
+                        self._release_gun(g)
+        self._raw_listener = (cb, port) if cb is not None else None
+
+    @staticmethod
+    def _listener_for(entry, port: str):
+        if entry is None:
+            return None
+        cb, only = entry
+        return cb if only is None or only == port else None
 
     def _on_state(self, port: str, state: str) -> None:
         with self._lock:
@@ -276,68 +342,78 @@ class Engine:
             if g:
                 g.state = state
                 if state in ("disconnected", "needs_replug"):
-                    self._release_outputs(g)
+                    self._release_gun(g)
 
-    def _dispatch(self, port: str, name: str, down: bool) -> None:
-        m = self.mapper_for(port)
+    def _dispatch(self, slot: int, name: str, down: bool) -> None:
+        m = self.mapper_for(slot)
         if m.is_offscreen(name):
             if down:
                 self._spawn(lambda: m.on_input(name, down))
         else:
             m.on_input(name, down)
 
-    def _to_screen(self, port: str, x: int, y: int) -> tuple[float, float]:
-        p = self._profile(port) or Profile(port)
-        mon, stale = self.monitor_for(port)
+    def _to_screen(self, slot: int, x: int, y: int) -> tuple[float, float, Monitor]:
+        p = self.config.slots[slot]
+        mon, stale = self.monitor_for(slot)
         if p.calibration and not stale:
             px, py = apply_homography(p.calibration, x, y)
         else:
             px, py = mon.x + x * mon.w / RAW_MAX, mon.y + y * mon.h / RAW_MAX
         px = min(max(px, mon.x), mon.x + mon.w - 1)
         py = min(max(py, mon.y), mon.y + mon.h - 1)
-        return px, py
+        return px, py, mon
 
     def _on_sample(self, port: str, s: TouchSample) -> None:
         g = self._guns.get(port)
         if g is None:
             return
         g.raw = s
-        listener = self._raw_listener
+        listener = self._listener_for(self._raw_listener, port)
         if listener is not None:
             listener(self._clock(), s.x, s.y, s.trigger)
             g.prev_trigger = s.trigger
             return
-        if port != self.active_port():
+        slot = self.config.slot_for_port(port)
+        if slot is None:
             return
         if self.paused:
             edge = s.trigger != g.prev_trigger
             g.prev_trigger = s.trigger
             g.buttons["TRIGGER"] = s.trigger
-            if edge and self.mapper_for(port).is_pause("TRIGGER"):  # the pause button must work while paused
-                self._dispatch(port, "TRIGGER", s.trigger)
+            if edge and self.mapper_for(slot).is_pause("TRIGGER"):  # the pause button must work while paused
+                self._dispatch(slot, "TRIGGER", s.trigger)
             return
-        if not g.offscreen:
-            g.screen = self._to_screen(port, s.x, s.y)
-            self.output.move(*g.screen)
+        sl = self._slots[slot]
+        if not sl.offscreen:
+            px, py, mon = self._to_screen(slot, s.x, s.y)
+            rect = (mon.x, mon.y, mon.w, mon.h)
+            if rect != sl.monitor_rect:
+                sl.monitor_rect = rect
+                sl.output.set_monitor(rect)
+            sl.screen = (px, py)
+            sl.output.move(px, py)
         if s.trigger != g.prev_trigger:
             g.prev_trigger = s.trigger
             g.buttons["TRIGGER"] = s.trigger
-            self._dispatch(port, "TRIGGER", s.trigger)
+            self._dispatch(slot, "TRIGGER", s.trigger)
 
     def on_key(self, port: str, button: str, down: bool) -> None:
         g = self._guns.get(port)
         if g is None or g.buttons.get(button) == down:  # ignore keyboard auto-repeat
             return
         g.buttons[button] = down
-        listener = self._button_listener
+        listener = self._listener_for(self._button_listener, port)
         if listener is not None:
             listener(port, button, down)
             return
-        if self._raw_listener is not None or port != self.active_port():
+        if self._listener_for(self._raw_listener, port) is not None:
             return
-        if self.paused and not self.mapper_for(port).is_pause(button):
+        slot = self.config.slot_for_port(port)
+        if slot is None:
             return
-        self._dispatch(port, button, down)
+        if self.paused and not self.mapper_for(slot).is_pause(button):
+            return
+        self._dispatch(slot, button, down)
 
     # status for UI ---------------------------------------------------------------
     def status(self) -> dict[str, str]:
@@ -348,10 +424,12 @@ class Engine:
         g = self._guns.get(port)
         return g.raw if g else None
 
-    def last_screen(self, port: str) -> tuple[float, float] | None:
-        g = self._guns.get(port)
-        return g.screen if g else None
+    def last_screen(self, slot: int) -> tuple[float, float] | None:
+        return self._slots[slot].screen
 
     def buttons(self, port: str) -> dict[str, bool]:
         g = self._guns.get(port)
         return dict(g.buttons) if g else {}
+
+    def output(self, slot: int) -> Output:
+        return self._slots[slot].output

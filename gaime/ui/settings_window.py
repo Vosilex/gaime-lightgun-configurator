@@ -223,7 +223,7 @@ class SettingsWindow(QWidget):
             self.monitor_combo.addItem(f"{m.device}  {m.w}x{m.h}{suffix}", m.device)
         if not p:
             return
-        cur, _ = self.engine.monitor_for(self.port)
+        cur, _ = self.engine.monitor_for(0)
         idx = self.monitor_combo.findData(cur.device)
         self.monitor_combo.setCurrentIndex(max(idx, 0))
         choices = CHOICES()
@@ -246,7 +246,7 @@ class SettingsWindow(QWidget):
             spin.blockSignals(False)
 
     def _changed(self) -> None:
-        self.engine.profile_changed(self.port)
+        self.engine.profile_changed(0)
         self.save_config()
 
     # slots ------------------------------------------------------------------------------
@@ -267,7 +267,7 @@ class SettingsWindow(QWidget):
         new = next((m for m in self._monitors if m.device == self.monitor_combo.currentData()), None)
         if p is None or new is None:
             return
-        old = p.monitor or self.engine.monitor_for(self.port)[0]
+        old = p.monitor or self.engine.monitor_for(0)[0]
         if new == old:
             return
         if p.calibration:
@@ -350,9 +350,7 @@ class SettingsWindow(QWidget):
         self.camera_tab.stop()
 
     def refresh(self) -> None:
-        port = self.engine.active_port()
-        if port is None:
-            port = self.engine.config.slots[0].port_id
+        port = self.engine.config.slots[0].port_id  # interim: slot 0 only until the per-slot tabs (Task 5)
         if port != self.port:
             self.port = port
             self._load_profile()
@@ -371,7 +369,7 @@ class SettingsWindow(QWidget):
                             f"{t('state')} <span style='color:{color}'><b>{text}</b></span>{extra}{note}")
         raw = self.engine.last_raw(self.port)
         self.raw_label.setText(f"x={raw.x}  y={raw.y}" if raw else "—")
-        scr = self.engine.last_screen(self.port)
+        scr = self.engine.last_screen(0)
         self.screen_label.setText(f"x={scr[0]:.0f}  y={scr[1]:.0f}" if scr else "—")
         btn = self.engine.buttons(self.port)
         for name, lamp in self.lamps.items():
@@ -386,7 +384,7 @@ class SettingsWindow(QWidget):
         p = self.profile()
         if p.calibration is None:
             self.cal_info.setText(t("cal.none"))
-        elif self.engine.calibration_stale(self.port):
+        elif self.engine.calibration_stale(0):
             self.cal_info.setText(f"<span style='color:#c62828'>{t('cal.stale')}</span>")
         else:
             self.cal_info.setText(t("cal.ok", device=p.monitor.device, w=p.monitor.w, h=p.monitor.h))

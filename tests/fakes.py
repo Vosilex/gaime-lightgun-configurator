@@ -12,6 +12,7 @@ PRIM = Monitor("\\\\.\\DISPLAY1", 0, 0, 1920, 1080, True)
 class FakeOutput:
     def __init__(self):
         self.calls = []
+        self.monitors = []
 
     def move(self, px, py):
         self.calls.append(("move", round(px), round(py)))
@@ -29,7 +30,7 @@ class FakeOutput:
         self.calls.append(("fire", down))
 
     def set_monitor(self, rect):
-        self.calls.append(("monitor", tuple(rect)))
+        self.monitors.append(tuple(rect))
 
 
 class FakeHidHide:

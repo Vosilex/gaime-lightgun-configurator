@@ -17,7 +17,7 @@ def _reset():
 def make_engine(cfg=None, guns=None, spawn=None):
     out, hh = FakeOutput(), FakeHidHide()
     state = {"guns": [GUN] if guns is None else guns}
-    eng = Engine(cfg or Config(), hh, out, app_paths=["C:\\app.exe"],
+    eng = Engine(cfg or Config(), hh, [out, FakeOutput()], app_paths=["C:\\app.exe"],
                  find=lambda: state["guns"], reader_factory=FakeReader,
                  monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080),
                  spawn=spawn or (lambda fn: fn()), clock=lambda: 1.0)
@@ -39,7 +39,7 @@ def test_engine_moves_cursor_through_calibration():
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
     assert out.calls == [("move", 960, 540)]
-    assert eng.last_screen(PORT) == pytest.approx((960, 540))
+    assert eng.last_screen(0) == pytest.approx((960, 540))
 
 
 def test_engine_clamps_to_monitor_and_clicks_after_move():
@@ -62,10 +62,10 @@ def test_engine_drops_samples_during_offscreen():
     p.mapping["B"] = Action("offscreen")
     eng, out, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]), spawn=lambda fn: None)
     eng.start()
-    eng.mapper_for(PORT)._begin()  # simulate an offscreen shot in progress
+    eng.mapper_for(0)._begin()  # simulate an offscreen shot in progress
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
     assert out.calls == []
-    eng.mapper_for(PORT)._end()
+    eng.mapper_for(0)._end()
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
     assert out.calls == [("move", 960, 540)]
 
@@ -109,7 +109,7 @@ class SilentReader(FakeReader):
 
 def test_poll_does_not_duplicate_reader_while_connecting():
     out, hh = FakeOutput(), FakeHidHide()
-    eng = Engine(Config(), hh, out, find=lambda: [GUN], reader_factory=SilentReader,
+    eng = Engine(Config(), hh, [out, FakeOutput()], find=lambda: [GUN], reader_factory=SilentReader,
                  monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn())
     eng.start()
     eng.poll_devices()
@@ -147,7 +147,7 @@ def test_calibration_stale_when_monitor_changed():
     cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=other), Profile.for_slot(1)])
     eng, _, _, _ = make_engine(cfg)
     eng.start()
-    assert eng.calibration_stale(PORT) is True
+    assert eng.calibration_stale(0) is True
 
 
 # --- final review fixes -------------------------------------------------------------
@@ -163,7 +163,7 @@ class CountingHidHide(FakeHidHide):
 
 def test_poll_hides_each_gun_only_once():
     out, hh = FakeOutput(), CountingHidHide()
-    eng = Engine(Config(), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
+    eng = Engine(Config(), hh, [out, FakeOutput()], find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn())
     eng.start()
     eng.poll_devices()
@@ -219,7 +219,7 @@ def test_stale_calibration_falls_back_to_linear_on_primary():
 
 def test_no_monitors_does_not_crash_sample_path():
     out, hh = FakeOutput(), FakeHidHide()
-    eng = Engine(Config(), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
+    eng = Engine(Config(), hh, [out, FakeOutput()], find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn())
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
@@ -297,7 +297,7 @@ class FakeKeyReader:
 def make_engine_with_driver(driver):
     FakeKeyReader.instances.clear()
     out, hh, state = FakeOutput(), FakeHidHide(), {"driver": driver}
-    eng = Engine(Config(), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
+    eng = Engine(Config(), hh, [out, FakeOutput()], find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(),
                  key_driver=lambda port: state["driver"], key_reader_factory=FakeKeyReader)
     return eng, out, state
@@ -387,3 +387,116 @@ def test_button_listener_works_while_paused():
     eng.set_button_listener(lambda port, b, down: got.append(b))
     eng.on_key(PORT, "B", True)
     assert got == ["B"]
+
+
+# --- two guns: ports routed to slots (cursor / vJoy) ------------------------------------
+from gaime.devices import GunInfo  # noqa: E402
+
+PORT_B = r"USB\VID_2E2C&PID_0631\5&376ABA2D&0&4"
+GUN_B = GunInfo(port_id=PORT_B, touch_path=b"path-b", touch_instance_id=r"HID\B")
+
+
+class PollingOutput(FakeOutput):
+    def __init__(self):
+        super().__init__()
+        self.polls, self.closed = 0, 0
+
+    def poll(self):
+        self.polls += 1
+
+    def close(self):
+        self.closed += 1
+
+
+def two_gun_engine(cfg=None, guns=(GUN,)):
+    out0, out1 = FakeOutput(), PollingOutput()
+    state = {"guns": list(guns)}
+    eng = Engine(cfg or Config(), FakeHidHide(), [out0, out1], find=lambda: state["guns"],
+                 reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080),
+                 spawn=lambda fn: fn(), key_driver=lambda p: None)
+    return eng, out0, out1, state
+
+
+def reader_for(port):
+    return [r for r in FakeReader.instances if r.info.port_id == port][-1]
+
+
+def test_unassigned_gun_auto_assigns_to_empty_slot0_only():
+    eng, _, _, _ = two_gun_engine(guns=(GUN, GUN_B))
+    eng.start()
+    assert eng.config.slots[0].port_id == PORT and eng.config.slots[1].port_id is None
+    assert eng.slot_state(1) == "unassigned" and eng.known_ports() == [PORT, PORT_B]
+
+
+def test_gun_on_slot1_drives_only_output1():
+    eng, out0, out1, _ = two_gun_engine()
+    eng.start()
+    eng.assign(1, PORT)
+    reader_for(PORT).on_sample(TouchSample(False, True, 5000, 5000))
+    assert out0.calls == [] and out1.monitors == [(0, 0, 1920, 1080)] and out1.calls == [("move", 960, 540)]
+    assert eng.config.slots[0].port_id is None and eng.slot_state(1) == "active"
+
+
+def test_assign_moves_port_and_releases_old_slot():
+    eng, out0, out1, _ = two_gun_engine()
+    eng.start()
+    reader_for(PORT).on_sample(TouchSample(True, True, 5000, 5000))  # slot 0 holds the left button
+    eng.assign(1, PORT)
+    assert ("mouse", "left", False) in out0.calls
+    assert eng.config.slots[0].port_id is None and eng.config.slots[1].port_id == PORT
+
+
+def test_disconnect_releases_vjoy_button():
+    eng, _, out1, _ = two_gun_engine()
+    eng.start()
+    eng.assign(1, PORT)
+    r = reader_for(PORT)
+    r.on_sample(TouchSample(True, True, 5000, 5000))
+    assert ("joy", 1, True) in out1.calls
+    r.on_state("disconnected")
+    assert out1.calls[-1] == ("joy", 1, False)
+
+
+def test_listeners_filter_by_port():
+    eng, out0, out1, _ = two_gun_engine(guns=(GUN, GUN_B))
+    eng.start()
+    eng.assign(1, PORT_B)
+    got = []
+    eng.set_raw_listener(lambda t, x, y, trig: got.append(x), port=PORT)
+    reader_for(PORT).on_sample(TouchSample(False, True, 1111, 5000))
+    reader_for(PORT_B).on_sample(TouchSample(False, True, 5000, 5000))
+    assert got == [1111] and out0.calls == [] and out1.calls == [("move", 960, 540)]
+    keys = []
+    eng.set_button_listener(lambda port, b, down: keys.append((port, b)), port=PORT)
+    eng.on_key(PORT_B, "A", True)
+    eng.on_key(PORT, "A", True)
+    assert keys == [(PORT, "A")] and ("joy", 2, True) in out1.calls
+
+
+def test_poll_calls_output_poll_only_for_assigned_slot_and_close_on_unassign():
+    eng, _, out1, _ = two_gun_engine()
+    eng.start()
+    assert out1.polls == 0
+    eng.assign(1, PORT)
+    eng.poll_devices()
+    assert out1.polls >= 2
+    eng.assign(1, None)
+    assert out1.closed == 1 and eng.slot_state(1) == "unassigned"
+
+
+def test_pause_applies_to_both_slots():
+    eng, out0, out1, _ = two_gun_engine(guns=(GUN, GUN_B))
+    eng.start()
+    eng.assign(1, PORT_B)
+    eng.set_paused("user", True)
+    reader_for(PORT).on_sample(TouchSample(True, True, 5000, 5000))
+    reader_for(PORT_B).on_sample(TouchSample(True, True, 5000, 5000))
+    assert out0.calls == [] and out1.calls == []
+
+
+def test_unassigned_gun_produces_nothing():
+    eng, out0, out1, _ = two_gun_engine(guns=(GUN, GUN_B))
+    eng.start()
+    reader_for(PORT_B).on_sample(TouchSample(True, True, 5000, 5000))
+    eng.on_key(PORT_B, "A", True)
+    assert out0.calls == [] and out1.calls == []

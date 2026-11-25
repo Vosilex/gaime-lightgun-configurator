@@ -77,8 +77,8 @@ class Tray(QSystemTrayIcon):
         if user_pause != self._last_user_pause:  # e.g. toggled by the global hotkey
             self._last_user_pause = user_pause
             self.notify(t("hotkey.paused", hotkey=self.hotkey()) if user_pause else t("hotkey.resumed"), ms=2500)
-        port = self.engine.active_port()
-        state = self.engine.status().get(port) if port else None
+        states = [self.engine.slot_state(i) for i in range(len(self.engine.config.slots))]
+        state = next((s for s in states if s == "active"), next((s for s in states if s != "unassigned"), None))
         paused = state == "active" and self.engine.paused
         if paused:
             self.setToolTip(t("tray.paused"))
