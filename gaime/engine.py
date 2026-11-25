@@ -159,6 +159,12 @@ class Engine:
                     self._release_outputs(g)
                     g.prev_trigger = held_trigger  # a trigger held through resume must not click
 
+    def toggle_user_pause(self) -> bool:
+        """Global hotkey / tray toggle. Returns the new manual-pause state."""
+        on = not self.is_paused_by("user")
+        self.set_paused("user", on)
+        return on
+
     def is_paused_by(self, reason: str) -> bool:
         return reason in self._pause_reasons
 

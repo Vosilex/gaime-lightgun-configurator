@@ -38,7 +38,7 @@ def main() -> int:
     from gaime import autostart, config as cfgmod, i18n
     from gaime.engine import Engine
     from gaime.hidhide import HidHide
-    from gaime.keys import GunKeyListener
+    from gaime.keys import GlobalHotkey, GunKeyListener
     from gaime.output_cursor import CursorOutput
     from gaime.ui.settings_window import SettingsWindow
     from gaime.ui.tray import Tray
@@ -91,6 +91,9 @@ def main() -> int:
 
     holder["settings"] = make_settings()
     tray = Tray(engine, holder["settings"], app)
+    hotkey = GlobalHotkey(engine.toggle_user_pause)
+    if not hotkey.start():
+        tray.showMessage("GAIME Lightgun", i18n.t("hotkey.taken"), tray.icon(), 6000)
     if not cfg.profiles or all(p.calibration is None for p in cfg.profiles.values()):
         tray.show_settings()
     else:
@@ -100,6 +103,7 @@ def main() -> int:
     code = app.exec()
     engine.stop()
     keys.stop()
+    hotkey.stop()
     ctypes.windll.kernel32.CloseHandle(mutex)
     return code
 

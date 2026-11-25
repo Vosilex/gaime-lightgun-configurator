@@ -127,3 +127,53 @@ class GunKeyListener:
         while self._u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             self._u.TranslateMessage(ctypes.byref(msg))
             self._u.DispatchMessageW(ctypes.byref(msg))
+
+
+MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT = 0x0002, 0x0004, 0x4000
+WM_HOTKEY = 0x0312
+VK_Q = 0x51
+
+
+class GlobalHotkey:
+    """System-wide hotkey (default Ctrl+Shift+Q) delivered on its own message-loop thread."""
+
+    def __init__(self, on_press: Callable[[], None], modifiers: int = MOD_CONTROL | MOD_SHIFT, vk: int = VK_Q):
+        self._on_press, self._mods, self._vk = on_press, modifiers | MOD_NOREPEAT, vk
+        self.registered: bool | None = None  # None until the thread has tried
+        self._ready = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True, name="GlobalHotkey")
+        self._thread_id = None
+        u = ctypes.WinDLL("user32", use_last_error=True)
+        u.RegisterHotKey.argtypes = [wt.HWND, ctypes.c_int, wt.UINT, wt.UINT]
+        u.RegisterHotKey.restype = wt.BOOL
+        u.UnregisterHotKey.argtypes = [wt.HWND, ctypes.c_int]
+        u.GetMessageW.argtypes = [ctypes.POINTER(wt.MSG), wt.HWND, wt.UINT, wt.UINT]
+        u.GetMessageW.restype = wt.BOOL
+        u.PostThreadMessageW.argtypes = [wt.DWORD, wt.UINT, wt.WPARAM, wt.LPARAM]
+        self._u = u
+
+    def start(self, timeout: float = 2.0) -> bool:
+        self._thread.start()
+        self._ready.wait(timeout)
+        return bool(self.registered)
+
+    def stop(self) -> None:
+        if self._thread_id:
+            self._u.PostThreadMessageW(self._thread_id, WM_QUIT, 0, 0)
+
+    def _run(self) -> None:
+        self._thread_id = ctypes.windll.kernel32.GetCurrentThreadId()
+        self.registered = bool(self._u.RegisterHotKey(None, 1, self._mods, self._vk))
+        self._ready.set()
+        if not self.registered:
+            return
+        msg = wt.MSG()
+        try:
+            while self._u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                if msg.message == WM_HOTKEY:
+                    try:
+                        self._on_press()
+                    except Exception:
+                        pass
+        finally:
+            self._u.UnregisterHotKey(None, 1)

@@ -269,3 +269,10 @@ def test_calibration_listener_works_while_paused():
     eng.set_raw_listener(lambda t, x, y, trig: got.append(x))
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 1234, 5000))
     assert got == [1234] and out.calls == []
+
+
+def test_toggle_user_pause_flips_and_reports_state():
+    eng, _, _, _ = make_engine()
+    eng.start()
+    assert eng.toggle_user_pause() is True and eng.paused
+    assert eng.toggle_user_pause() is False and not eng.paused

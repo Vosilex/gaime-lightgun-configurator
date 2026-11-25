@@ -28,10 +28,11 @@ class Tray(QSystemTrayIcon):
         self.engine, self.settings = engine, settings_window
         self._icons = {"ok": make_icon("#43a047"), "warn": make_icon("#f9a825"), "off": make_icon("#9e9e9e")}
         self._app = app
+        self._last_user_pause = engine.is_paused_by("user")
         self.build_menu()
         self.activated.connect(lambda reason: self.show_settings()
                                if reason == QSystemTrayIcon.DoubleClick else None)
-        self._timer = QTimer(self, interval=500, timeout=self.refresh)
+        self._timer = QTimer(self, interval=200, timeout=self.refresh)
         self._timer.start()
         self.refresh()
         self.show()
@@ -68,6 +69,11 @@ class Tray(QSystemTrayIcon):
         self.settings.start_calibration()
 
     def refresh(self) -> None:
+        user_pause = self.engine.is_paused_by("user")
+        if user_pause != self._last_user_pause:  # e.g. toggled by the global hotkey
+            self._last_user_pause = user_pause
+            self.showMessage("GAIME Lightgun", t("hotkey.paused" if user_pause else "hotkey.resumed"),
+                             self.icon(), 2500)
         port = self.engine.active_port()
         state = self.engine.status().get(port) if port else None
         if state == "active" and self.engine.paused:
