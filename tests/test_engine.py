@@ -209,7 +209,7 @@ def test_key_autorepeat_dispatches_once():
 
 
 def test_stale_calibration_falls_back_to_linear_on_primary():
-    gone = PRIM.__class__("\\.\DISPLAY9", 1920, 0, 1920, 1080, False)
+    gone = PRIM.__class__(r"\\.\DISPLAY9", 1920, 0, 1920, 1080, False)
     right_h = [[0.192, 0.0, 1920.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
     eng, out, _, _ = make_engine(Config(profiles={PORT: Profile(PORT, calibration=right_h, monitor=gone)}))
     eng.start()
@@ -276,3 +276,61 @@ def test_toggle_user_pause_flips_and_reports_state():
     eng.start()
     assert eng.toggle_user_pause() is True and eng.paused
     assert eng.toggle_user_pause() is False and not eng.paused
+
+
+# --- WinUSB key reader (auto, by detected driver) -----------------------------------
+class FakeKeyReader:
+    instances = []
+
+    def __init__(self, port, on_key):
+        self.port, self.on_key = port, on_key
+        self.alive, self.stopped = True, False
+        FakeKeyReader.instances.append(self)
+
+    def start(self):
+        pass
+
+    def stop(self):
+        self.stopped, self.alive = True, False
+
+
+def make_engine_with_driver(driver):
+    FakeKeyReader.instances.clear()
+    out, hh, state = FakeOutput(), FakeHidHide(), {"driver": driver}
+    eng = Engine(Config(profiles={}), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
+                 monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(),
+                 key_driver=lambda port: state["driver"], key_reader_factory=FakeKeyReader)
+    return eng, out, state
+
+
+def test_winusb_driver_starts_key_reader_and_reports_driver():
+    eng, out, _ = make_engine_with_driver("WinUSB")
+    eng.start()
+    assert len(FakeKeyReader.instances) == 1 and eng.key_driver(PORT) == "WinUSB"
+    eng.poll_devices()
+    assert len(FakeKeyReader.instances) == 1  # not duplicated
+
+
+def test_hidusb_driver_starts_no_key_reader():
+    eng, _, _ = make_engine_with_driver("HidUsb")
+    eng.start()
+    assert FakeKeyReader.instances == [] and eng.key_driver(PORT) == "HidUsb"
+
+
+def test_driver_change_starts_and_stops_key_reader():
+    eng, _, state = make_engine_with_driver("HidUsb")
+    eng.start()
+    state["driver"] = "WinUSB"
+    eng.poll_devices()
+    assert len(FakeKeyReader.instances) == 1
+    state["driver"] = "HidUsb"
+    eng.poll_devices()
+    assert FakeKeyReader.instances[0].stopped
+
+
+def test_dead_key_reader_is_restarted():
+    eng, _, _ = make_engine_with_driver("WinUSB")
+    eng.start()
+    FakeKeyReader.instances[0].alive = False
+    eng.poll_devices()
+    assert len(FakeKeyReader.instances) == 2

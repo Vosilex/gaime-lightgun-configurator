@@ -19,8 +19,19 @@ STRINGS: dict[str, dict[str, str]] = {
     "mapping": {"pl": "Mapowanie przycisków", "en": "Button mapping"},
     "offscreen_hold": {"pl": "Strzał poza ekran — przytrzymanie:", "en": "Offscreen shot — hold:"},
     "offscreen_settle": {"pl": "Strzał poza ekran — odczekanie:", "en": "Offscreen shot — settle:"},
-    "keys_note": {"pl": "Oryginalne klawisze pistoletu (Spacja, B, C, Q) zawsze docierają do Windows.",
-                  "en": "The gun's original keys (Space, B, C, Q) always reach Windows."},
+    "drv.winusb": {"pl": "Sterownik przycisków: <b>WinUSB</b> — do Windows trafiają tylko zmapowane klawisze. "
+                         "Przy „Oddaj pistolet Windows” przyciski nie działają (to zmiana sterownika, nie HidHide).",
+                   "en": "Button driver: <b>WinUSB</b> — only mapped keys reach Windows. "
+                         "“Give the gun back to Windows” does not restore the buttons (driver change, not HidHide)."},
+    "drv.other": {"pl": "Sterownik przycisków: <b>{name}</b> — Windows dostaje też oryginalne klawisze (Spacja, B, C, Q).<br>"
+                        "Aby wysyłać tylko zmapowane klawisze, zainstaluj WinUSB programem <b>Zadig</b> (zadig.akeo.ie): "
+                        "Options → List All Devices, wybierz urządzenie z USB ID <b>2E2C 0631 00</b>, "
+                        "docelowy sterownik WinUSB → Replace Driver. Program przełączy się sam.",
+                  "en": "Button driver: <b>{name}</b> — Windows also receives the original keys (Space, B, C, Q).<br>"
+                        "To send only mapped keys, install WinUSB with <b>Zadig</b> (zadig.akeo.ie): "
+                        "Options → List All Devices, pick the device with USB ID <b>2E2C 0631 00</b>, "
+                        "target driver WinUSB → Replace Driver. The program switches automatically."},
+    "drv.unknown": {"pl": "nieznany", "en": "unknown"},
     "autostart": {"pl": "Uruchamiaj z Windows", "en": "Start with Windows"},
     "language": {"pl": "Język:", "en": "Language:"},
     "release": {"pl": "Oddaj pistolet Windows", "en": "Give the gun back to Windows"},

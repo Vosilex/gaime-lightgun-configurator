@@ -61,3 +61,51 @@ def find_guns() -> list[GunInfo]:
         if port:
             guns.append(GunInfo(port_id=port, touch_path=path, touch_instance_id=iid))
     return guns
+
+
+CM_DRP_SERVICE = 0x05
+CM_DRP_ADDRESS = 0x1D
+
+
+def _child_ids(cm, devinst: int):
+    child = ctypes.c_uint32()
+    if cm.CM_Get_Child(ctypes.byref(child), devinst, 0) != CR_SUCCESS:
+        return
+    buf = ctypes.create_unicode_buffer(MAX_DEVICE_ID_LEN)
+    while True:
+        if cm.CM_Get_Device_IDW(child, buf, MAX_DEVICE_ID_LEN, 0) == CR_SUCCESS:
+            yield child.value, buf.value.upper()
+        sib = ctypes.c_uint32()
+        if cm.CM_Get_Sibling(ctypes.byref(sib), child, 0) != CR_SUCCESS:
+            return
+        child = sib
+
+
+def kbd_interface_service(port_id: str) -> str | None:
+    """Driver service of the gun's keyboard interface (MI_00), e.g. 'HidUsb' or 'WinUSB'; None if absent."""
+    cm = _cfgmgr()
+    devinst = ctypes.c_uint32()
+    if cm.CM_Locate_DevNodeW(ctypes.byref(devinst), ctypes.c_wchar_p(port_id), 0) != CR_SUCCESS:
+        return None
+    for dn, did in _child_ids(cm, devinst.value):
+        if "&MI_00" in did:
+            buf = ctypes.create_unicode_buffer(256)
+            size = ctypes.c_ulong(ctypes.sizeof(buf))
+            if cm.CM_Get_DevNode_Registry_PropertyW(dn, CM_DRP_SERVICE, None, buf, ctypes.byref(size), 0) \
+                    != CR_SUCCESS:
+                return None
+            return buf.value or None
+    return None
+
+
+def port_address(port_id: str) -> int | None:
+    """USB port number of the gun on its hub (matches libusb's last port number)."""
+    cm = _cfgmgr()
+    devinst = ctypes.c_uint32()
+    if cm.CM_Locate_DevNodeW(ctypes.byref(devinst), ctypes.c_wchar_p(port_id), 0) != CR_SUCCESS:
+        return None
+    addr, size = ctypes.c_uint32(), ctypes.c_ulong(4)
+    if cm.CM_Get_DevNode_Registry_PropertyW(devinst.value, CM_DRP_ADDRESS, None, ctypes.byref(addr),
+                                            ctypes.byref(size), 0) != CR_SUCCESS:
+        return None
+    return addr.value

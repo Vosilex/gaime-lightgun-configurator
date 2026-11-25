@@ -3,3 +3,4 @@ hidapi
 numpy
 pytest
 pyinstaller
+libusb1
