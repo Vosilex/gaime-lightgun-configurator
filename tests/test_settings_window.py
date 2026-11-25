@@ -21,6 +21,17 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
+class StatusOutput(FakeOutput):
+    """Stands in for VJoyOutput: reports a vJoy status."""
+    vjoy_status = "not_installed"
+
+    def status(self):
+        return self.vjoy_status
+
+    def poll(self):
+        pass
+
+
 class NoAutostart:
     def is_enabled(self):
         return False
@@ -28,10 +39,10 @@ class NoAutostart:
 
 @pytest.fixture
 def setup(app, monkeypatch):
-    monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM, SEC])
+    monkeypatch.setattr("gaime.ui.gun_tab.list_monitors", lambda: [PRIM, SEC])
     cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
     out = FakeOutput()
-    eng = Engine(cfg, FakeHidHide(), [out, FakeOutput()], find=lambda: [GUN], reader_factory=FakeReader,
+    eng = Engine(cfg, FakeHidHide(), [out, StatusOutput()], find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [PRIM, SEC], vdesk=lambda: (0, 0, 3840, 1080), spawn=lambda fn: fn(),
                  key_driver=lambda p: None)
     eng.start()
@@ -43,8 +54,9 @@ def setup(app, monkeypatch):
 
 def test_choosing_game_monitor_moves_gun_there_immediately(setup):
     w, eng, out, saves = setup
-    w.monitor_combo.setCurrentIndex(w.monitor_combo.findData(SEC.device))
-    w.monitor_chosen()
+    tab = w.gun_tabs[0]
+    tab.monitor_combo.setCurrentIndex(tab.monitor_combo.findData(SEC.device))
+    tab.monitor_chosen()
     p = eng.config.slots[0]
     assert p.monitor == SEC and saves
     x, y = apply_homography(p.calibration, 5000, 5000)
@@ -86,7 +98,7 @@ def test_settings_checkbox_disables_notifications(setup):
 # --- remappable pause shortcut + about ---------------------------------------------------------
 def test_apply_hotkey_success_saves_and_updates_label(app, monkeypatch):
     from gaime.hotkey import MOD_ALT
-    monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM])
+    monkeypatch.setattr("gaime.ui.gun_tab.list_monitors", lambda: [PRIM])
     eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), [FakeOutput(), FakeOutput()], find=lambda: [GUN],
                  reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
     eng.start()
@@ -101,7 +113,7 @@ def test_apply_hotkey_success_saves_and_updates_label(app, monkeypatch):
 
 def test_apply_hotkey_taken_keeps_previous(app, monkeypatch):
     from gaime.hotkey import DEFAULT_HOTKEY, MOD_ALT
-    monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM])
+    monkeypatch.setattr("gaime.ui.gun_tab.list_monitors", lambda: [PRIM])
     eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), [FakeOutput(), FakeOutput()], find=lambda: [GUN],
                  reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
     eng.start()
@@ -118,3 +130,50 @@ def test_about_dialog_shows_version_and_link(app):
     dlg = AboutDialog()
     texts = " ".join(lb.text() for lb in dlg.findChildren(QLabel))
     assert __version__ in texts and GITHUB_URL in texts
+
+
+# --- two guns: tabs, gun selector, vJoy status -----------------------------------------------
+def test_two_gun_tabs_and_camera_tab(setup):
+    w = setup[0]
+    assert w.tabs.count() == 3 and len(w.gun_tabs) == 2
+    assert [w.tabs.tabText(i) for i in range(3)] == ["Pistolet 1", "Pistolet 2", "Kamera"]
+
+
+def test_selecting_gun_in_tab2_moves_it_from_tab1(setup):
+    w, eng, _, saves = setup
+    tab2 = w.gun_tabs[1]
+    tab2.refresh()
+    tab2.port_combo.setCurrentIndex(tab2.port_combo.findData(PORT))
+    tab2.port_chosen()
+    assert eng.config.slots[0].port_id is None and eng.config.slots[1].port_id == PORT and saves
+    tab2.port_combo.setCurrentIndex(tab2.port_combo.findData(None))
+    tab2.port_chosen()
+    assert eng.config.slots[1].port_id is None
+
+
+def test_tab2_lists_joystick_buttons_tab1_does_not(setup):
+    w, eng, _, _ = setup
+    eng.assign(1, PORT)
+    w.gun_tabs[1].refresh()
+    items = lambda tab: [tab.combos["A"].itemText(i) for i in range(tab.combos["A"].count())]
+    assert "Joystick: przycisk 2" in items(w.gun_tabs[1])
+    assert not any(x.startswith("Joystick") for x in items(w.gun_tabs[0]))
+
+
+def test_vjoy_status_text_shown_in_tab2(setup):
+    w = setup[0]
+    w.gun_tabs[1].refresh()
+    assert "vJoy" in w.gun_tabs[1].output_label.text() and "jshafer817" in w.gun_tabs[1].output_label.text()
+    assert "vJoy" not in w.gun_tabs[0].output_label.text()
+
+
+def test_tray_shows_both_slots_and_calibrate_submenu(setup):
+    from gaime.ui.tray import Tray
+    w, eng, _, _ = setup
+    tray = Tray(eng, w, QApplication.instance())
+    tray.refresh()
+    assert tray.toolTip() == "GAIME — P1: aktywny · P2: brak pistoletu"
+    actions = tray.calibrate_menu.actions()
+    assert [a.text() for a in actions] == ["Pistolet 1", "Pistolet 2"]
+    assert actions[0].isEnabled() and not actions[1].isEnabled()
+    tray.hide()

@@ -18,3 +18,14 @@ def test_key_name_fallback():
     assert key_name(0x41) == "A"
     assert key_name(0x70) == "F1"
     assert key_name(0xE9) == "VK 0xE9"
+
+
+def test_port_label():
+    from gaime.ui.labels import port_label
+    assert port_label(r"USB\VID_2E2C&PID_0631&376ABA2D&0&3", "active") == "Port USB 3 — aktywny"
+
+
+def test_joystick_choices_only_for_slot1():
+    from gaime.config import Action
+    assert ("Joystick: przycisk 8", Action("joy", "8")) in CHOICES(1)
+    assert not any(a.kind == "joy" for _, a in CHOICES(0))

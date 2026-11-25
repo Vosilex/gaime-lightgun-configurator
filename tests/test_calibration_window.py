@@ -20,11 +20,11 @@ class FakeEngine:
     def __init__(self):
         self.raw = self.buttons = None
 
-    def set_raw_listener(self, cb):
-        self.raw = cb
+    def set_raw_listener(self, cb, port=None):
+        self.raw, self.raw_port = cb, port
 
-    def set_button_listener(self, cb):
-        self.buttons = cb
+    def set_button_listener(self, cb, port=None):
+        self.buttons, self.button_port = cb, port
 
 
 @pytest.fixture
@@ -104,3 +104,8 @@ def test_pause_must_be_held_to_cancel(win, monkeypatch):
     now[0] += 1.1
     w._drain()
     assert results == [None]
+
+
+def test_calibration_listens_only_to_its_own_gun(win):
+    _, eng, _ = win
+    assert eng.raw_port == "p" and eng.button_port == "p"

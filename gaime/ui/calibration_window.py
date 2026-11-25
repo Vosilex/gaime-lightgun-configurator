@@ -41,9 +41,10 @@ class CalibrationWindow(QWidget):
         self.setCursor(Qt.BlankCursor)
         self.setGeometry(_screen_for(monitor).geometry())
         self._pause_down_at: float | None = None
-        engine.set_raw_listener(lambda ts, x, y, trig: self._queue.append((ts, x, y, trig)))
+        engine.set_raw_listener(lambda ts, x, y, trig: self._queue.append((ts, x, y, trig)), port=port_id)
         # gun buttons drive the calibration with fixed roles, whatever the profile maps them to
-        engine.set_button_listener(lambda port, b, down: self._queue.append(("button", b, down, time.monotonic())))
+        engine.set_button_listener(lambda port, b, down: self._queue.append(("button", b, down, time.monotonic())),
+                                   port=port_id)
         self._timer = QTimer(self, interval=10, timeout=self._drain)
         self._timer.start()
         self.showFullScreen()

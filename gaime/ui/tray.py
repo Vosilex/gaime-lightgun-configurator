@@ -7,7 +7,6 @@ from gaime.hotkey import hotkey_text
 from gaime.i18n import t
 from gaime.ui.assets import status_icon
 
-TOOLTIP_STATES = ("active", "connecting", "needs_replug", "released", "disconnected")
 
 
 class Tray(QSystemTrayIcon):
@@ -31,7 +30,12 @@ class Tray(QSystemTrayIcon):
     def build_menu(self) -> None:
         menu = QMenu()
         menu.addAction(QAction(t("tray.settings"), menu, triggered=self.show_settings))
-        menu.addAction(QAction(t("calibrate"), menu, triggered=self.calibrate))
+        self.calibrate_menu = menu.addMenu(t("calibrate"))
+        self._calibrate_actions = []
+        for i in range(len(self.engine.config.slots)):
+            act = QAction(t("tab.gun_n", n=i + 1), self.calibrate_menu, triggered=lambda _c=False, s=i: self.calibrate(s))
+            self.calibrate_menu.addAction(act)
+            self._calibrate_actions.append(act)
         self.pause_action = QAction("", menu, triggered=self.toggle_pause)
         menu.addAction(self.pause_action)
         self.release_action = QAction("", menu, triggered=lambda: self.settings.toggle_release())
@@ -68,9 +72,9 @@ class Tray(QSystemTrayIcon):
         self._about.raise_()
         self._about.activateWindow()
 
-    def calibrate(self) -> None:
-        self.settings.refresh()
-        self.settings.start_calibration()
+    def calibrate(self, slot: int = 0) -> None:
+        self.settings.gun_tabs[slot].refresh()
+        self.settings.start_calibration(slot)
 
     def refresh(self) -> None:
         user_pause = self.engine.is_paused_by("user")
@@ -80,10 +84,11 @@ class Tray(QSystemTrayIcon):
         states = [self.engine.slot_state(i) for i in range(len(self.engine.config.slots))]
         state = next((s for s in states if s == "active"), next((s for s in states if s != "unassigned"), None))
         paused = state == "active" and self.engine.paused
-        if paused:
-            self.setToolTip(t("tray.paused"))
-        else:
-            self.setToolTip(t(f"tray.{state}") if state in TOOLTIP_STATES else t("tray.none"))
+        parts = [t("tray.slot_state", n=i + 1, state=t("state." + s)) for i, s in enumerate(states)]
+        tip = f"{APP_NAME.split()[0]} — " + " · ".join(parts)
+        self.setToolTip(f"{tip} ({t('tray.paused').split(': ')[-1]})" if paused else tip)
+        for act, s in zip(self._calibrate_actions, states):
+            act.setEnabled(s != "unassigned")
         self.pause_action.setText(t("tray.resume" if user_pause else "tray.pause", hotkey=self.hotkey()))
         status = "warn" if paused or state in ("connecting", "needs_replug") else "ok" if state == "active" else "off"
         self.setIcon(status_icon(status))
