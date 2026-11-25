@@ -160,6 +160,8 @@ class GlobalHotkey:
     def stop(self) -> None:
         if self._thread_id:
             self._u.PostThreadMessageW(self._thread_id, WM_QUIT, 0, 0)
+        if self._thread.is_alive():
+            self._thread.join(1.0)  # make sure the combination is unregistered before re-registering
 
     def _run(self) -> None:
         self._thread_id = ctypes.windll.kernel32.GetCurrentThreadId()

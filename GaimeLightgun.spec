@@ -5,7 +5,7 @@ a = Analysis(
     ['run_gaime.pyw'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[('gaime/assets', 'gaime/assets')],
     hiddenimports=['usb1'],
     hookspath=[],
     hooksconfig={},
@@ -32,6 +32,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon='gaime/assets/lightgun-config-icon-8bit.ico',
 )
 coll = COLLECT(
     exe,

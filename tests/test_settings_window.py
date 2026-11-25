@@ -81,3 +81,40 @@ def test_settings_checkbox_disables_notifications(setup):
     assert eng.config.notifications is False and saves
     w.notify_box.setChecked(False)
     assert eng.config.notifications is True
+
+
+# --- remappable pause shortcut + about ---------------------------------------------------------
+def test_apply_hotkey_success_saves_and_updates_label(app, monkeypatch):
+    from gaime.hotkey import MOD_ALT
+    monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM])
+    eng = Engine(Config(profiles={PORT: Profile(PORT)}), FakeHidHide(), FakeOutput(), find=lambda: [GUN],
+                 reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
+    eng.start()
+    calls, saves = [], []
+    w = sw.SettingsWindow(eng, lambda: saves.append(1), NoAutostart(), "x",
+                          on_hotkey=lambda m, k: calls.append((m, k)) or True)
+    assert w.apply_hotkey(MOD_ALT, 0x50) is True
+    assert eng.config.pause_hotkey == [MOD_ALT, 0x50] and calls == [(MOD_ALT, 0x50)] and saves
+    assert w.hotkey_label.text() == "Alt+P"
+    w.shutdown()
+
+
+def test_apply_hotkey_taken_keeps_previous(app, monkeypatch):
+    from gaime.hotkey import DEFAULT_HOTKEY, MOD_ALT
+    monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM])
+    eng = Engine(Config(profiles={PORT: Profile(PORT)}), FakeHidHide(), FakeOutput(), find=lambda: [GUN],
+                 reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
+    eng.start()
+    w = sw.SettingsWindow(eng, lambda: None, NoAutostart(), "x", on_hotkey=lambda m, k: False)
+    assert w.apply_hotkey(MOD_ALT, 0x50) is False
+    assert eng.config.pause_hotkey == list(DEFAULT_HOTKEY) and w.hotkey_label.text() == "Ctrl+Shift+Q"
+    w.shutdown()
+
+
+def test_about_dialog_shows_version_and_link(app):
+    from gaime import GITHUB_URL, __version__
+    from gaime.ui.about import AboutDialog
+    from PySide6.QtWidgets import QLabel
+    dlg = AboutDialog()
+    texts = " ".join(lb.text() for lb in dlg.findChildren(QLabel))
+    assert __version__ in texts and GITHUB_URL in texts

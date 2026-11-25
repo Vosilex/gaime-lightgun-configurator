@@ -1,0 +1,151 @@
+<p align="center">
+  <img src="gaime/assets/lightgun-config-icon-8bit.png" width="128" alt="GAIME Lightgun icon">
+</p>
+
+<h1 align="center">GAIME Lightgun</h1>
+
+<p align="center">
+  Windows calibration and button-mapping tool for the <b>GAIME v1</b> camera lightgun —<br>
+  so you can play lightgun games in PC emulators.
+</p>
+
+---
+
+The GAIME v1 lightgun works plug-and-play with its own game system, but there is no PC software for it. On Windows it shows up as a touchscreen, a keyboard and a webcam. It moves the cursor, but you can't calibrate it or remap its buttons.
+
+GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates it to your monitor and drives the cursor. Emulators and games see a precise mouse.
+
+> **The program never writes anything to the gun.** It only reads from it, so the gun keeps working with its original game system.
+
+## Features
+
+- **Calibration** to the monitor your game runs on: 9 targets plus 4 check targets, steered entirely with the gun's buttons.
+- **Cursor output:** the trigger acts as a left click (remappable).
+- **Button mapping** for the trigger, A, B, Coin and Pause:
+  - a mouse button
+  - any keyboard key
+  - an **offscreen shot** (for reloading in Time Crisis-style games)
+  - **pause / resume the gun**
+- **Only mapped keys reach Windows**, once the gun's keyboard interface uses the WinUSB driver (optional, see below). The program detects the driver automatically.
+- **Pause shortcut** (default `Ctrl+Shift+Q`, remappable) so the gun stops moving your cursor when you're not playing.
+- **Game monitor switch:** the gun follows the monitor you choose, and the calibration carries over.
+- Polish and English interface, tray notifications that you can turn off, start with Windows.
+- A read-only preview of the gun's camera stream (diagnostics only, see [Limitations](#limitations)).
+
+## Requirements
+
+- Windows 10 or 11 (64-bit)
+- [HidHide](https://github.com/nefarius/HidHide/releases): hides the gun's touch input from Windows so the program can own it
+- Optional: [Zadig](https://zadig.akeo.ie/), only if you want the gun's buttons to send *only* your mapped keys
+
+## Setup
+
+### 1. Install HidHide
+
+Download and install HidHide from its [releases page](https://github.com/nefarius/HidHide/releases), then restart Windows.
+
+### 2. Give the gun a stable device ID (once, as administrator)
+
+The GAIME v1 reports a different USB serial number every time it is plugged in. Windows then treats it as a new device each time, and the HidHide setting stops matching. This script tells Windows to ignore the serial for this one device model, so its ID depends only on the USB port:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\ignore-serial.ps1
+```
+
+Run it in an **administrator** PowerShell, then unplug the gun and plug it back in. The script changes one registry value; the command to undo it is inside the script.
+
+### 3. Run GAIME Lightgun
+
+**Prebuilt:** run `GaimeLightgun.exe` from the release folder. Keep the whole `GaimeLightgun` folder together.
+
+**From source:**
+
+```bat
+git clone https://github.com/Vosilex/gaime-lightgun.git
+cd gaime-lightgun
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python run_gaime.pyw
+```
+
+The program registers itself with HidHide on start. The **first time** you run it, the settings window may say *"unplug and replug the gun"*: Windows was already holding the device. Replug it once, on the same port.
+
+The program lives in the tray (look under the `^` arrow next to the clock). Double-click the icon to open the settings.
+
+### 4. Calibrate
+
+1. **Stand about 2 m or more from the screen.** From closer, the gun's camera does not see the whole screen and accuracy drops a lot.
+2. **Keep only the game monitor lit.** A second bright monitor next to it confuses the gun's camera.
+3. In settings, choose the **Game monitor** and press **Calibrate**.
+4. Shoot the 9 targets. Then shoot the grey check targets: an error of up to about 3% of the screen width is normal for this gun.
+
+You never need the keyboard during calibration:
+
+| Gun button | Targets | Test (check targets) |
+|---|---|---|
+| Trigger | shoot | shoot |
+| A | — | **save** |
+| B | redo previous target | calibrate again |
+| Pause (hold 1 s) | cancel | cancel |
+
+The keyboard also works: Backspace (redo), Enter (save), R (calibrate again), Esc (cancel).
+
+### 5. Optional: send only the mapped keys (WinUSB)
+
+By default the gun's buttons also arrive in Windows as their original keys (Space, B, C, Q), so a remapped button sends both. To fix that, give the gun's **keyboard interface only** the WinUSB driver:
+
+1. Open **Zadig** → **Options → List All Devices**.
+2. Pick **"HID Interface"** with USB ID **`2E2C 0631 00`**. The gun has several "HID Interface" entries; the **`00`** at the end is the one that matters.
+3. Target driver **WinUSB** → **Replace Driver**.
+
+GAIME Lightgun notices the change within a second. The settings window shows the current button driver.
+
+To undo it: in Device Manager, uninstall that device (with "delete the driver"), then replug the gun.
+
+## Usage tips
+
+- **Pause shortcut:** press `Ctrl+Shift+Q` (or your own shortcut, set in the settings) whenever the gun gets in the way of your mouse. You can also map a gun button to *Pause / resume gun*.
+- **Offscreen shot:** map a button to it for games that reload by shooting outside the screen. It clicks the top-left corner of the game monitor, then returns.
+- **Give the gun back to Windows:** use this in the tray menu, then replug the gun, if you want to use it without the program for a while.
+- Settings are stored in `%APPDATA%\GaimeLightgun\config.json`.
+
+## How it works
+
+The gun is one USB composite device (`VID 2E2C`, `PID 0631`, made by Tassei Denki). It has four interfaces:
+
+| Interface | What it is | How the program uses it |
+|---|---|---|
+| 0 | HID keyboard: A = Space, B = `B`, Coin = `C`, Pause = `Q` | Raw Input, or libusb when WinUSB is installed (read-only) |
+| 1 | HID touchscreen: X/Y 0–10000, trigger bit, about 200 reports/s | hidden by HidHide, read with hidapi |
+| 2 | Vendor HID channel (64-byte reports) | **never opened** |
+| 3 | UVC camera "Dashine UVC" | optional read-only preview |
+
+The program fits a perspective transform (homography) from 9 calibration shots. For each shot it takes the median position over the 100 ms *before* the trigger press, so the pull of the trigger does not skew it. It then drives the cursor with `SendInput`.
+
+## Limitations
+
+- **One gun** in this version. Multiple guns (as virtual joysticks) are planned.
+- **No rumble** and **no real camera image.** Both would need commands sent to the gun, and this project deliberately sends none. Without commands, the camera only streams a test pattern.
+- The **pedal** from the gun's game system is not a USB device: Windows does not detect it at all. Using it on a PC would need a USB button encoder.
+- Accuracy is about 1–3% of the screen width at 2 m, which is the limit of the gun's own tracking.
+
+## Development
+
+```bat
+.venv\Scripts\python -m pytest -q
+.venv\Scripts\pyinstaller --noconfirm GaimeLightgun.spec
+```
+
+The build lands in `dist\GaimeLightgun\`. Useful read-only tools are in `tools/`:
+- `measure.py`: accuracy measurement
+- `run_engine.py`: engine without the UI
+- `usb_descriptors.py`: dump of the gun's USB descriptors
+
+## License
+
+GAIME Lightgun is free software, licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE).
+You may use, study, share and modify it; if you distribute a modified version, it must stay under GPL-3.0 with its source code available.
+
+## Disclaimer
+
+This is an independent hobby project. It is not affiliated with, endorsed by, or supported by the makers of the GAIME lightgun or of any game. All trademarks belong to their owners. Use at your own risk.

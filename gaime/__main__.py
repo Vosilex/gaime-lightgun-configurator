@@ -38,12 +38,15 @@ def main() -> int:
     from gaime import autostart, config as cfgmod, i18n
     from gaime.engine import Engine
     from gaime.hidhide import HidHide
+    from gaime.hotkey import hotkey_text
     from gaime.keys import GlobalHotkey, GunKeyListener
     from gaime.output_cursor import CursorOutput
     from gaime.ui.settings_window import SettingsWindow
     from gaime.ui.tray import Tray
 
     app = QApplication(sys.argv)
+    from gaime.ui.assets import app_icon
+    app.setWindowIcon(app_icon())
     app.setQuitOnLastWindowClosed(False)
     path = cfgmod.default_path()
     cfg = cfgmod.load(path)
@@ -72,7 +75,23 @@ def main() -> int:
     holder = {}
 
     def make_settings():
-        return SettingsWindow(engine, save, autostart, _autostart_cmd(), on_language=change_language)
+        return SettingsWindow(engine, save, autostart, _autostart_cmd(), on_language=change_language,
+                              on_hotkey=change_hotkey)
+
+    def change_hotkey(mods, vk):
+        """Re-register the global pause shortcut; keep the old one if the new one is taken."""
+        old = holder.get("hotkey")
+        if old:
+            old.stop()
+        new = GlobalHotkey(engine.toggle_user_pause, modifiers=mods, vk=vk)
+        if new.start():
+            holder["hotkey"] = new
+            return True
+        if old:
+            again = GlobalHotkey(engine.toggle_user_pause, *cfg.pause_hotkey)
+            again.start()
+            holder["hotkey"] = again
+        return False
 
     def change_language(code):
         cfg.language = code
@@ -91,9 +110,9 @@ def main() -> int:
 
     holder["settings"] = make_settings()
     tray = Tray(engine, holder["settings"], app)
-    hotkey = GlobalHotkey(engine.toggle_user_pause)
-    if not hotkey.start():
-        tray.notify(i18n.t("hotkey.taken"), important=True)
+    holder["hotkey"] = GlobalHotkey(engine.toggle_user_pause, *cfg.pause_hotkey)
+    if not holder["hotkey"].start():
+        tray.notify(i18n.t("hotkey.taken", hotkey=hotkey_text(*cfg.pause_hotkey)), important=True)
     if not cfg.profiles or all(p.calibration is None for p in cfg.profiles.values()):
         tray.show_settings()
     else:
@@ -103,7 +122,7 @@ def main() -> int:
     code = app.exec()
     engine.stop()
     keys.stop()
-    hotkey.stop()
+    holder["hotkey"].stop()
     ctypes.windll.kernel32.CloseHandle(mutex)
     return code
 
