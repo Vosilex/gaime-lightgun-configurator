@@ -85,3 +85,26 @@ def test_session_tolerates_small_aiming_noise():
         ev = shoot(s, i * 1.0, x, y)
         s.feed(i * 1.0 + 0.2, 0, 0, False)
     assert ev[0] == "done"
+
+
+def test_session_asks_for_at_most_one_repeat():
+    s = CalibrationSession(targets_px())
+    pts = [raw_for(px, py) for px, py in targets_px()]
+    bad = raw_for(192, 108)  # centre always shot at the top-left target
+    pts[4] = bad
+    ev = None
+    for i, (x, y) in enumerate(pts):
+        ev = shoot(s, i * 1.0, x, y)
+        s.feed(i * 1.0 + 0.2, 0, 0, False)
+    assert ev == ("repeat", 4)
+    ev = shoot(s, 20.0, *bad)  # the owner misses again
+    assert ev[0] == "done"
+
+
+def test_session_exposes_points_for_diagnostics():
+    s = CalibrationSession(targets_px())
+    for i, (px, py) in enumerate(targets_px()):
+        shoot(s, i * 1.0, *raw_for(px, py))
+        s.feed(i * 1.0 + 0.2, 0, 0, False)
+    d = s.diagnostics()
+    assert len(d["points"]) == 9 and len(d["targets"]) == 9 and d["repeats"] == []

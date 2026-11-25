@@ -1,3 +1,4 @@
+import json
 from collections import deque
 from typing import Callable
 
@@ -6,6 +7,7 @@ from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from gaime.calibration import TARGETS_FRAC, CalibrationSession, apply_homography, error_pct
+from gaime.config import default_path
 from gaime.geometry import Monitor, pick_screen
 from gaime.i18n import t
 
@@ -95,10 +97,22 @@ class CalibrationWindow(QWidget):
             self.check_err[i] = error_pct(self.h, (x, y), self.checks[i], self.mon.w)
         self._prev_trig = trig
 
+    def _write_diagnostics(self, saved: bool) -> None:
+        try:
+            d = self.session.diagnostics()
+            d.update(saved=saved, monitor=[self.mon.device, self.mon.x, self.mon.y, self.mon.w, self.mon.h],
+                     checks=self.checks, check_err_pct=self.check_err, homography=self.h)
+            path = default_path().with_name("last_calibration.json")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(d, indent=1), encoding="utf-8")
+        except (OSError, TypeError, ValueError):
+            pass
+
     def _finish(self, result) -> None:
         if self._finished:
             return
         self._finished = True
+        self._write_diagnostics(saved=result is not None)
         self.engine.set_raw_listener(None)
         self._timer.stop()
         self.close()

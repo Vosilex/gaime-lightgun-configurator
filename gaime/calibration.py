@@ -6,6 +6,7 @@ import numpy as np
 TARGETS_FRAC = [(fx, fy) for fy in (0.1, 0.5, 0.9) for fx in (0.1, 0.5, 0.9)]
 MIN_SPAN = 500
 MAX_RESIDUAL_PCT = 4.0
+MAX_REPEATS = 1
 
 
 class CalibrationError(Exception):
@@ -69,6 +70,7 @@ class CalibrationSession:
         xs = [t[0] for t in self.targets]
         self._width = (max(xs) - min(xs)) / 0.8 or 1.0  # targets span 10%..90% of the monitor
         self._max_residual = max_residual_pct
+        self.repeated: list[int] = []
         self._buf: deque = deque(maxlen=400)
         self._prev_trigger = False
 
@@ -101,12 +103,17 @@ class CalibrationSession:
         except CalibrationError as e:
             self.points = [None] * len(self.targets)
             return ("error", str(e))
-        errs = [error_pct(h, p, tgt, self._width) for p, tgt in zip(self.points, self.targets)]
-        worst = max(range(len(errs)), key=errs.__getitem__)
-        if errs[worst] > self._max_residual:
+        self.residuals = [error_pct(h, p, tgt, self._width) for p, tgt in zip(self.points, self.targets)]
+        worst = max(range(len(self.residuals)), key=self.residuals.__getitem__)
+        if len(self.repeated) < MAX_REPEATS and self.residuals[worst] > self._max_residual:
+            self.repeated.append(worst)  # one re-shot per calibration, then the result is accepted
             self.points[worst] = None
             return ("repeat", worst)
         return ("done", h)
+
+    def diagnostics(self) -> dict:
+        return {"targets": self.targets, "points": self.points, "repeats": self.repeated,
+                "residuals_pct": getattr(self, "residuals", None)}
 
 
 def select_sample(samples: list[tuple[float, int, int]], press_t: float, window: float = 0.1,
