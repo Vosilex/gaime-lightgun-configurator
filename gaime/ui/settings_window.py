@@ -129,19 +129,25 @@ class SettingsWindow(QWidget):
         self.autostart_box.setChecked(self.autostart.is_enabled())
         self.autostart_box.toggled.connect(self.autostart_toggled)
         bottom.addWidget(self.autostart_box)
-        bottom.addSpacing(16)
-        bottom.addWidget(QLabel(t("language")))
+        self.notify_box = QCheckBox(t("notifications_off"))
+        self.notify_box.setChecked(not self.engine.config.notifications)
+        self.notify_box.toggled.connect(self.notifications_toggled)
+        bottom.addWidget(self.notify_box)
+        bottom.addStretch(1)
+        lay.addLayout(bottom)
+        bottom2 = QHBoxLayout()
+        bottom2.addWidget(QLabel(t("language")))
         self.lang_combo = QComboBox()
         for code in LANGUAGES:
             self.lang_combo.addItem(LANGUAGE_NAMES[code], code)
         self.lang_combo.setCurrentIndex(LANGUAGES.index(current()))
         self.lang_combo.activated.connect(lambda _i: self.on_language(self.lang_combo.currentData()))
-        bottom.addWidget(self.lang_combo)
-        bottom.addStretch(1)
+        bottom2.addWidget(self.lang_combo)
+        bottom2.addStretch(1)
         self.release_button = QPushButton()
         self.release_button.clicked.connect(self.toggle_release)
-        bottom.addWidget(self.release_button)
-        lay.addLayout(bottom)
+        bottom2.addWidget(self.release_button)
+        lay.addLayout(bottom2)
         hint = QLabel(t("hotkey.hint"))
         hint.setStyleSheet("color:#888;")
         lay.addWidget(hint)
@@ -226,6 +232,10 @@ class SettingsWindow(QWidget):
         if p:
             p.offscreen_hold_ms, p.offscreen_settle_ms = self.hold.value(), self.settle.value()
             self._changed()
+
+    def notifications_toggled(self, off: bool) -> None:
+        self.engine.config.notifications = not off
+        self.save_config()
 
     def autostart_toggled(self, on: bool) -> None:
         if on:

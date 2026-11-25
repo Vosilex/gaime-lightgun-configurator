@@ -55,6 +55,11 @@ class Tray(QSystemTrayIcon):
         self.build_menu()
         self.refresh()
 
+    def notify(self, text: str, ms: int = 6000, important: bool = False) -> None:
+        """Windows tray notification; ordinary ones obey the 'disable notifications' setting."""
+        if important or self.engine.config.notifications:
+            self.showMessage("GAIME Lightgun", text, self.icon(), ms)
+
     def toggle_pause(self) -> None:
         self.engine.set_paused("user", not self.engine.is_paused_by("user"))
         self.refresh()
@@ -72,8 +77,7 @@ class Tray(QSystemTrayIcon):
         user_pause = self.engine.is_paused_by("user")
         if user_pause != self._last_user_pause:  # e.g. toggled by the global hotkey
             self._last_user_pause = user_pause
-            self.showMessage("GAIME Lightgun", t("hotkey.paused" if user_pause else "hotkey.resumed"),
-                             self.icon(), 2500)
+            self.notify(t("hotkey.paused" if user_pause else "hotkey.resumed"), ms=2500)
         port = self.engine.active_port()
         state = self.engine.status().get(port) if port else None
         if state == "active" and self.engine.paused:

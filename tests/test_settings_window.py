@@ -51,3 +51,33 @@ def test_choosing_game_monitor_moves_gun_there_immediately(setup):
     assert abs(x - (1920 + 960)) < 1e-6 and abs(y - 540) < 1e-6
     FakeReader.instances[-1].on_sample(__import__("gaime.report", fromlist=["TouchSample"]).TouchSample(False, True, 5000, 5000))
     assert out.calls[-1] == ("move", 2880, 540)
+
+
+# --- notifications switch (fixes #3) ---------------------------------------------------------
+def test_tray_notifications_follow_config(setup, monkeypatch):
+    from gaime.ui.tray import Tray
+    w, eng, _, _ = setup
+    tray = Tray(eng, w, QApplication.instance())
+    shown = []
+    monkeypatch.setattr(tray, "showMessage", lambda *a: shown.append(a[1]))
+    eng.config.notifications = False
+    eng.toggle_user_pause()
+    tray.refresh()
+    assert shown == []
+    eng.config.notifications = True
+    eng.toggle_user_pause()
+    tray.refresh()
+    assert len(shown) == 1
+    tray.notify("important", important=True)
+    eng.config.notifications = False
+    tray.notify("important", important=True)
+    assert shown[-2:] == ["important", "important"]
+    tray.hide()
+
+
+def test_settings_checkbox_disables_notifications(setup):
+    w, eng, _, saves = setup
+    w.notify_box.setChecked(True)
+    assert eng.config.notifications is False and saves
+    w.notify_box.setChecked(False)
+    assert eng.config.notifications is True

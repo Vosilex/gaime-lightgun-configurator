@@ -33,6 +33,7 @@ STRINGS: dict[str, dict[str, str]] = {
                         "target driver WinUSB → Replace Driver. The program switches automatically."},
     "drv.unknown": {"pl": "nieznany", "en": "unknown"},
     "autostart": {"pl": "Uruchamiaj z Windows", "en": "Start with Windows"},
+    "notifications_off": {"pl": "Wyłącz powiadomienia Windows", "en": "Turn off Windows notifications"},
     "language": {"pl": "Język:", "en": "Language:"},
     "release": {"pl": "Oddaj pistolet Windows", "en": "Give the gun back to Windows"},
     "take": {"pl": "Przejmij pistolet", "en": "Take over the gun"},
