@@ -1,0 +1,115 @@
+"""Raw Input listener that reports key presses coming from the gun's keyboard interface only."""
+import ctypes
+import ctypes.wintypes as wt
+import threading
+from typing import Callable
+
+from gaime.constants import GUN_KEYS
+from gaime.devices import parent_port_id, path_to_instance_id
+
+WM_INPUT = 0x00FF
+WM_QUIT = 0x0012
+RIDEV_INPUTSINK = 0x00000100
+RID_INPUT = 0x10000003
+RIDI_DEVICENAME = 0x20000007
+RIM_TYPEKEYBOARD = 1
+RI_KEY_BREAK = 1
+HWND_MESSAGE = wt.HWND(-3)
+TAG = "VID_2E2C&PID_0631"
+
+LRESULT = ctypes.c_ssize_t
+WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+
+
+class RAWINPUTDEVICE(ctypes.Structure):
+    _fields_ = [("usUsagePage", wt.USHORT), ("usUsage", wt.USHORT), ("dwFlags", wt.DWORD), ("hwndTarget", wt.HWND)]
+
+
+class RAWINPUTHEADER(ctypes.Structure):
+    _fields_ = [("dwType", wt.DWORD), ("dwSize", wt.DWORD), ("hDevice", wt.HANDLE), ("wParam", wt.WPARAM)]
+
+
+class RAWKEYBOARD(ctypes.Structure):
+    _fields_ = [("MakeCode", wt.USHORT), ("Flags", wt.USHORT), ("Reserved", wt.USHORT),
+                ("VKey", wt.USHORT), ("Message", wt.UINT), ("ExtraInformation", wt.ULONG)]
+
+
+class WNDCLASSW(ctypes.Structure):
+    _fields_ = [("style", wt.UINT), ("lpfnWndProc", WNDPROC), ("cbClsExtra", ctypes.c_int),
+                ("cbWndExtra", ctypes.c_int), ("hInstance", wt.HINSTANCE), ("hIcon", wt.HICON),
+                ("hCursor", wt.HANDLE), ("hbrBackground", wt.HBRUSH),
+                ("lpszMenuName", wt.LPCWSTR), ("lpszClassName", wt.LPCWSTR)]
+
+
+class GunKeyListener:
+    def __init__(self, on_key: Callable[[str, str, bool], None]):
+        self._on_key = on_key
+        self._ports: dict[int, str | None] = {}
+        self._thread = threading.Thread(target=self._run, daemon=True, name="GunKeyListener")
+        self._thread_id = None
+        self._wndproc = WNDPROC(self._proc)
+        u = ctypes.WinDLL("user32", use_last_error=True)
+        u.DefWindowProcW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+        u.DefWindowProcW.restype = LRESULT
+        u.GetRawInputData.argtypes = [wt.HANDLE, wt.UINT, ctypes.c_void_p, ctypes.POINTER(wt.UINT), wt.UINT]
+        u.GetRawInputDeviceInfoW.argtypes = [wt.HANDLE, wt.UINT, ctypes.c_void_p, ctypes.POINTER(wt.UINT)]
+        u.CreateWindowExW.restype = wt.HWND
+        u.CreateWindowExW.argtypes = [wt.DWORD, wt.LPCWSTR, wt.LPCWSTR, wt.DWORD, ctypes.c_int, ctypes.c_int,
+                                      ctypes.c_int, ctypes.c_int, wt.HWND, wt.HMENU, wt.HINSTANCE, wt.LPVOID]
+        self._u = u
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        if self._thread_id:
+            self._u.PostThreadMessageW(self._thread_id, WM_QUIT, 0, 0)
+
+    def _port_for(self, handle: int) -> str | None:
+        if handle not in self._ports:
+            n = wt.UINT(0)
+            self._u.GetRawInputDeviceInfoW(handle, RIDI_DEVICENAME, None, ctypes.byref(n))
+            buf = ctypes.create_unicode_buffer(n.value + 1)
+            self._u.GetRawInputDeviceInfoW(handle, RIDI_DEVICENAME, buf, ctypes.byref(n))
+            name = buf.value
+            self._ports[handle] = parent_port_id(path_to_instance_id(name)) if TAG in name.upper() else None
+        return self._ports[handle]
+
+    def _proc(self, hwnd, msg, wparam, lparam):
+        if msg == WM_INPUT:
+            try:
+                self._handle(lparam)
+            except Exception:  # never let an exception escape into the window procedure
+                pass
+        return self._u.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+    def _handle(self, lparam) -> None:
+        hdr_size = ctypes.sizeof(RAWINPUTHEADER)
+        size = wt.UINT(0)
+        self._u.GetRawInputData(lparam, RID_INPUT, None, ctypes.byref(size), hdr_size)
+        buf = ctypes.create_string_buffer(size.value)
+        self._u.GetRawInputData(lparam, RID_INPUT, buf, ctypes.byref(size), hdr_size)
+        hdr = RAWINPUTHEADER.from_buffer_copy(buf)
+        if hdr.dwType != RIM_TYPEKEYBOARD:
+            return
+        kb = RAWKEYBOARD.from_buffer_copy(buf, hdr_size)
+        button = GUN_KEYS.get(kb.VKey)
+        if button is None:
+            return
+        port = self._port_for(hdr.hDevice or 0)
+        if port:
+            self._on_key(port, button, not (kb.Flags & RI_KEY_BREAK))
+
+    def _run(self) -> None:
+        self._thread_id = ctypes.windll.kernel32.GetCurrentThreadId()
+        hinst = ctypes.windll.kernel32.GetModuleHandleW(None)
+        wc = WNDCLASSW(lpfnWndProc=self._wndproc, hInstance=hinst, lpszClassName="GaimeKeyListener")
+        self._u.RegisterClassW(ctypes.byref(wc))
+        hwnd = self._u.CreateWindowExW(0, "GaimeKeyListener", "GaimeKeyListener", 0, 0, 0, 0, 0,
+                                       HWND_MESSAGE, None, hinst, None)
+        dev = RAWINPUTDEVICE(0x01, 0x06, RIDEV_INPUTSINK, hwnd)
+        self._u.RegisterRawInputDevices(ctypes.byref(dev), 1, ctypes.sizeof(RAWINPUTDEVICE))
+        msg = wt.MSG()
+        while self._u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            self._u.TranslateMessage(ctypes.byref(msg))
+            self._u.DispatchMessageW(ctypes.byref(msg))
