@@ -141,6 +141,11 @@ The build lands in `dist\GaimeLightgun\`. Useful read-only tools are in `tools/`
 - `run_engine.py`: engine without the UI
 - `usb_descriptors.py`: dump of the gun's USB descriptors
 
+## License
+
+GAIME Lightgun is free software, licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE).
+You may use, study, share and modify it; if you distribute a modified version, it must stay under GPL-3.0 with its source code available.
+
 ## Disclaimer
 
 This is an independent hobby project. It is not affiliated with, endorsed by, or supported by the makers of the GAIME lightgun or of any game. All trademarks belong to their owners. Use at your own risk.

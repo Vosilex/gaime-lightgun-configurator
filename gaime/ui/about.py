@@ -23,7 +23,8 @@ class AboutDialog(QDialog):
         body = QLabel(t("about.body"))
         body.setWordWrap(True)
         col.addWidget(body)
-        link = QLabel(f"<a href='{GITHUB_URL}'>{GITHUB_URL}</a>")
+        link = QLabel(f"<a href='{GITHUB_URL}'>{GITHUB_URL}</a><br>"
+                      f"<a href='https://www.gnu.org/licenses/gpl-3.0.html'>GNU GPL v3.0</a>")
         link.setOpenExternalLinks(True)
         link.setTextInteractionFlags(Qt.TextBrowserInteraction)
         col.addWidget(link)
