@@ -208,7 +208,8 @@ class SettingsWindow(QWidget):
 
     # helpers ---------------------------------------------------------------------------
     def profile(self):
-        return self.engine.config.profiles.get(self.port) if self.port else None
+        slot = self.engine.config.slot_for_port(self.port) if self.port else None
+        return None if slot is None else self.engine.config.slots[slot]
 
     def _load_profile(self) -> None:
         p = self.profile()
@@ -338,7 +339,7 @@ class SettingsWindow(QWidget):
         def done(h):
             self.cal_window = None
             if h is not None:
-                p = self.engine.config.profiles[port]
+                p = self.engine.config.slots[self.engine.config.slot_for_port(port)]
                 p.calibration, p.monitor = h, mon
                 self._changed()
 
@@ -350,8 +351,8 @@ class SettingsWindow(QWidget):
 
     def refresh(self) -> None:
         port = self.engine.active_port()
-        if port is None and self.engine.config.profiles:
-            port = next(iter(self.engine.config.profiles))
+        if port is None:
+            port = self.engine.config.slots[0].port_id
         if port != self.port:
             self.port = port
             self._load_profile()
@@ -366,7 +367,7 @@ class SettingsWindow(QWidget):
         note = f"<br><span style='color:#888'>{t(self.status_note_key)}</span>" if self.status_note_key else ""
         if self.engine.paused:
             note += f"<br><span style='color:#f9a825'>{t('paused_user', hotkey=self.hotkey_label.text())}</span>"
-        self.status.setText(f"<b>{self.engine.config.profiles[self.port].name}</b> — port {self.port}<br>"
+        self.status.setText(f"<b>{self.profile().name}</b> — port {self.port}<br>"
                             f"{t('state')} <span style='color:{color}'><b>{text}</b></span>{extra}{note}")
         raw = self.engine.last_raw(self.port)
         self.raw_label.setText(f"x={raw.x}  y={raw.y}" if raw else "—")

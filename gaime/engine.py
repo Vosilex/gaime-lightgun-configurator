@@ -117,8 +117,8 @@ class Engine:
                 if self._guns.get(port) is None:
                     self._guns[port] = _Gun(info)
                 self._guns[port].info = info
-                if port not in self.config.profiles:
-                    self.config.profiles[port] = Profile(port)
+                if self.config.slot_for_port(port) is None and self.config.slots[0].port_id is None:
+                    self.config.slots[0].port_id = port  # auto-assign only into an empty slot 0
                     new_profile = True
                 if not self._released and info.touch_instance_id not in self._hidden_ids:
                     to_hide.append(info.touch_instance_id)
@@ -217,6 +217,10 @@ class Engine:
         self.poll_devices()
 
     # profiles ------------------------------------------------------------------
+    def _profile(self, port: str) -> Profile | None:
+        slot = self.config.slot_for_port(port)
+        return None if slot is None else self.config.slots[slot]
+
     def active_port(self) -> str | None:
         with self._lock:
             for port, g in self._guns.items():
@@ -225,10 +229,11 @@ class Engine:
             return next(iter(self._guns), None)
 
     def monitor_for(self, port: str) -> tuple[Monitor, bool]:
-        return resolve_monitor(self.config.profiles[port].monitor, self._monitors())
+        p = self._profile(port)
+        return resolve_monitor(p.monitor if p else None, self._monitors())
 
     def calibration_stale(self, port: str) -> bool:
-        p = self.config.profiles.get(port)
+        p = self._profile(port)
         if p is None or p.calibration is None:
             return False
         return self.monitor_for(port)[1]
@@ -246,7 +251,7 @@ class Engine:
             g = self._guns[port]
             if g.mapper is None:
                 mon, _ = self.monitor_for(port)
-                g.mapper = Mapper(self.config.profiles[port], self.output,
+                g.mapper = Mapper(self._profile(port) or Profile(port), self.output,
                                   begin_offscreen=lambda: setattr(g, "offscreen", True),
                                   end_offscreen=lambda: setattr(g, "offscreen", False),
                                   offscreen_point=(mon.x, mon.y),
@@ -282,7 +287,7 @@ class Engine:
             m.on_input(name, down)
 
     def _to_screen(self, port: str, x: int, y: int) -> tuple[float, float]:
-        p = self.config.profiles[port]
+        p = self._profile(port) or Profile(port)
         mon, stale = self.monitor_for(port)
         if p.calibration and not stale:
             px, py = apply_homography(p.calibration, x, y)

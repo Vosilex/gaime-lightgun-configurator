@@ -17,7 +17,7 @@ def _reset():
 def make_engine(cfg=None, guns=None, spawn=None):
     out, hh = FakeOutput(), FakeHidHide()
     state = {"guns": [GUN] if guns is None else guns}
-    eng = Engine(cfg or Config(profiles={}), hh, out, app_paths=["C:\\app.exe"],
+    eng = Engine(cfg or Config(), hh, out, app_paths=["C:\\app.exe"],
                  find=lambda: state["guns"], reader_factory=FakeReader,
                  monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080),
                  spawn=spawn or (lambda fn: fn()), clock=lambda: 1.0)
@@ -30,11 +30,11 @@ def test_engine_hides_new_gun_and_registers_app():
     assert hh.apps == ["C:\\app.exe"] and hh.cloaked
     assert hh.hidden_ids == [TOUCH_ID]
     assert eng.status() == {PORT: "active"}
-    assert PORT in eng.config.profiles
+    assert eng.config.slots[0].port_id == PORT
 
 
 def test_engine_moves_cursor_through_calibration():
-    cfg = Config(profiles={PORT: Profile(PORT, calibration=SCALE_H, monitor=PRIM)})
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
     eng, out, _, _ = make_engine(cfg)
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
@@ -43,7 +43,7 @@ def test_engine_moves_cursor_through_calibration():
 
 
 def test_engine_clamps_to_monitor_and_clicks_after_move():
-    cfg = Config(profiles={PORT: Profile(PORT, calibration=SCALE_H, monitor=PRIM)})
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
     eng, out, _, _ = make_engine(cfg)
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(True, True, 10500, 5000))
@@ -60,7 +60,7 @@ def test_engine_uncalibrated_maps_raw_linearly_to_monitor():
 def test_engine_drops_samples_during_offscreen():
     p = Profile(PORT, calibration=SCALE_H, monitor=PRIM)
     p.mapping["B"] = Action("offscreen")
-    eng, out, _, _ = make_engine(Config(profiles={PORT: p}), spawn=lambda fn: None)
+    eng, out, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]), spawn=lambda fn: None)
     eng.start()
     eng.mapper_for(PORT)._begin()  # simulate an offscreen shot in progress
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
@@ -73,7 +73,7 @@ def test_engine_drops_samples_during_offscreen():
 def test_engine_key_from_gun_goes_through_mapping():
     p = Profile(PORT)
     p.mapping["A"] = Action("key", "0x1B")
-    eng, out, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng, out, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]))
     eng.start()
     eng.on_key(PORT, "A", True)
     assert out.calls == [("key", 0x1B, True)]
@@ -109,7 +109,7 @@ class SilentReader(FakeReader):
 
 def test_poll_does_not_duplicate_reader_while_connecting():
     out, hh = FakeOutput(), FakeHidHide()
-    eng = Engine(Config(profiles={}), hh, out, find=lambda: [GUN], reader_factory=SilentReader,
+    eng = Engine(Config(), hh, out, find=lambda: [GUN], reader_factory=SilentReader,
                  monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn())
     eng.start()
     eng.poll_devices()
@@ -144,7 +144,7 @@ def test_released_flag_and_resume():
 
 def test_calibration_stale_when_monitor_changed():
     other = PRIM.__class__("\\\\.\\DISPLAY9", 0, 0, 1280, 720, False)
-    cfg = Config(profiles={PORT: Profile(PORT, calibration=SCALE_H, monitor=other)})
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=other), Profile.for_slot(1)])
     eng, _, _, _ = make_engine(cfg)
     eng.start()
     assert eng.calibration_stale(PORT) is True
@@ -163,7 +163,7 @@ class CountingHidHide(FakeHidHide):
 
 def test_poll_hides_each_gun_only_once():
     out, hh = FakeOutput(), CountingHidHide()
-    eng = Engine(Config(profiles={}), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
+    eng = Engine(Config(), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn())
     eng.start()
     eng.poll_devices()
@@ -182,7 +182,7 @@ def test_disconnect_releases_held_trigger():
 def test_release_guns_and_stop_release_held_outputs():
     p = Profile(PORT)
     p.mapping["A"] = Action("key", "0x1B")
-    eng, out, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng, out, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]))
     eng.start()
     eng.on_key(PORT, "A", True)
     eng.release_guns()
@@ -200,7 +200,7 @@ def test_installing_raw_listener_releases_held_outputs():
 def test_key_autorepeat_dispatches_once():
     p = Profile(PORT)
     p.mapping["A"] = Action("key", "0x1B")
-    eng, out, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng, out, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]))
     eng.start()
     for _ in range(5):
         eng.on_key(PORT, "A", True)
@@ -211,7 +211,7 @@ def test_key_autorepeat_dispatches_once():
 def test_stale_calibration_falls_back_to_linear_on_primary():
     gone = PRIM.__class__(r"\\.\DISPLAY9", 1920, 0, 1920, 1080, False)
     right_h = [[0.192, 0.0, 1920.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
-    eng, out, _, _ = make_engine(Config(profiles={PORT: Profile(PORT, calibration=right_h, monitor=gone)}))
+    eng, out, _, _ = make_engine(Config(slots=[Profile(PORT, calibration=right_h, monitor=gone), Profile.for_slot(1)]))
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
     assert out.calls == [("move", 960, 540)]
@@ -219,7 +219,7 @@ def test_stale_calibration_falls_back_to_linear_on_primary():
 
 def test_no_monitors_does_not_crash_sample_path():
     out, hh = FakeOutput(), FakeHidHide()
-    eng = Engine(Config(profiles={}), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
+    eng = Engine(Config(), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn())
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
@@ -297,7 +297,7 @@ class FakeKeyReader:
 def make_engine_with_driver(driver):
     FakeKeyReader.instances.clear()
     out, hh, state = FakeOutput(), FakeHidHide(), {"driver": driver}
-    eng = Engine(Config(profiles={}), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
+    eng = Engine(Config(), hh, out, find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(),
                  key_driver=lambda port: state["driver"], key_reader_factory=FakeKeyReader)
     return eng, out, state
@@ -340,7 +340,7 @@ def test_dead_key_reader_is_restarted():
 def test_mapped_button_toggles_pause_and_can_resume_while_paused():
     p = Profile(PORT)
     p.mapping["COIN"] = Action("pause")
-    eng, out, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng, out, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]))
     eng.start()
     eng.on_key(PORT, "COIN", True)
     eng.on_key(PORT, "COIN", False)
@@ -353,7 +353,7 @@ def test_mapped_button_toggles_pause_and_can_resume_while_paused():
 def test_trigger_mapped_to_pause_works_while_paused():
     p = Profile(PORT)
     p.mapping["TRIGGER"] = Action("pause")
-    eng, _, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng, _, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]))
     eng.start()
     r = FakeReader.instances[-1]
     r.on_sample(TouchSample(True, True, 5000, 5000))
@@ -367,7 +367,7 @@ def test_trigger_mapped_to_pause_works_while_paused():
 def test_button_listener_gets_gun_buttons_regardless_of_mapping():
     p = Profile(PORT)
     p.mapping["A"] = Action("key", "0x1B")
-    eng, out, _, _ = make_engine(Config(profiles={PORT: p}))
+    eng, out, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]))
     eng.start()
     got = []
     eng.set_button_listener(lambda port, b, down: got.append((b, down)))

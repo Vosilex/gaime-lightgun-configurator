@@ -29,7 +29,7 @@ class NoAutostart:
 @pytest.fixture
 def setup(app, monkeypatch):
     monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM, SEC])
-    cfg = Config(profiles={PORT: Profile(PORT, calibration=SCALE_H, monitor=PRIM)})
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
     out = FakeOutput()
     eng = Engine(cfg, FakeHidHide(), out, find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [PRIM, SEC], vdesk=lambda: (0, 0, 3840, 1080), spawn=lambda fn: fn(),
@@ -45,7 +45,7 @@ def test_choosing_game_monitor_moves_gun_there_immediately(setup):
     w, eng, out, saves = setup
     w.monitor_combo.setCurrentIndex(w.monitor_combo.findData(SEC.device))
     w.monitor_chosen()
-    p = eng.config.profiles[PORT]
+    p = eng.config.slots[0]
     assert p.monitor == SEC and saves
     x, y = apply_homography(p.calibration, 5000, 5000)
     assert abs(x - (1920 + 960)) < 1e-6 and abs(y - 540) < 1e-6
@@ -87,7 +87,7 @@ def test_settings_checkbox_disables_notifications(setup):
 def test_apply_hotkey_success_saves_and_updates_label(app, monkeypatch):
     from gaime.hotkey import MOD_ALT
     monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM])
-    eng = Engine(Config(profiles={PORT: Profile(PORT)}), FakeHidHide(), FakeOutput(), find=lambda: [GUN],
+    eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), FakeOutput(), find=lambda: [GUN],
                  reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
     eng.start()
     calls, saves = [], []
@@ -102,7 +102,7 @@ def test_apply_hotkey_success_saves_and_updates_label(app, monkeypatch):
 def test_apply_hotkey_taken_keeps_previous(app, monkeypatch):
     from gaime.hotkey import DEFAULT_HOTKEY, MOD_ALT
     monkeypatch.setattr(sw, "list_monitors", lambda: [PRIM])
-    eng = Engine(Config(profiles={PORT: Profile(PORT)}), FakeHidHide(), FakeOutput(), find=lambda: [GUN],
+    eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), FakeOutput(), find=lambda: [GUN],
                  reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
     eng.start()
     w = sw.SettingsWindow(eng, lambda: None, NoAutostart(), "x", on_hotkey=lambda m, k: False)

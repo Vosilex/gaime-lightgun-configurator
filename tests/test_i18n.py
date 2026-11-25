@@ -39,7 +39,7 @@ def test_labels_follow_language():
 
 def test_config_language_roundtrip_and_validation(tmp_path):
     p = tmp_path / "config.json"
-    save(Config(profiles={}, language="en"), p)
+    save(Config(language="en"), p)
     assert load(p).language == "en"
-    p.write_text('{"profiles": [], "language": "xx"}')
+    p.write_text('{"slots": [], "language": "xx"}')
     assert load(p).language == "pl"
