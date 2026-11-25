@@ -29,6 +29,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 - **Only mapped keys reach Windows**, once the gun's keyboard interface uses the WinUSB driver (optional, see below). The program detects the driver automatically.
 - **Pause shortcut** (default `Ctrl+Shift+Q`, remappable) so the gun stops moving your cursor when you're not playing.
 - **Game monitor switch:** the gun follows the monitor you choose, and the calibration carries over.
+- **Two guns:** Gun 1 drives the mouse cursor, Gun 2 drives a **vJoy** virtual joystick, so a game can see two separate players.
 - Polish and English interface, tray notifications that you can turn off, start with Windows.
 - A read-only preview of the gun's camera stream (diagnostics only, see [Limitations](#limitations)).
 
@@ -37,6 +38,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 - Windows 10 or 11 (64-bit)
 - [HidHide](https://github.com/nefarius/HidHide/releases): hides the gun's touch input from Windows so the program can own it
 - Optional: [Zadig](https://zadig.akeo.ie/), only if you want the gun's buttons to send *only* your mapped keys
+- Optional: [vJoy](https://github.com/jshafer817/vJoy/releases), only for a second gun
 
 ## Setup
 
@@ -102,6 +104,22 @@ GAIME Lightgun notices the change within a second. The settings window shows the
 
 To undo it: in Device Manager, uninstall that device (with "delete the driver"), then replug the gun.
 
+## Two guns
+
+The settings window has a tab per gun: **Gun 1** and **Gun 2**. At the top of each tab, pick which physical gun (USB port) it uses. A gun can belong to only one tab at a time, and each tab has its own calibration, game monitor and button mapping.
+
+| Tab | Output | Buttons by default |
+|---|---|---|
+| Gun 1 | the mouse cursor (trigger = left click) | trigger → left mouse button |
+| Gun 2 | **vJoy Device 1**: aim → X/Y axes (the game monitor maps to the full axis range) | trigger, A, B, Coin, Pause → joystick buttons 1–5 |
+
+To use Gun 2:
+1. Install [vJoy](https://github.com/jshafer817/vJoy/releases). Its default *vJoy Device 1* already has the X/Y axes and 8 buttons it needs.
+2. In the **Gun 2** tab, select the gun. The tab shows the vJoy status, e.g. *ready*, *not installed*, or *used by another program*.
+3. In the emulator, bind Player 2's gun aim to the vJoy X/Y axes and its trigger to button 1. MAME supports lightguns on joystick axes. Emulators that only accept a mouse as a lightgun can't take a second gun, because Windows has just one cursor.
+
+You can test Gun 2 with a single gun: move it to the Gun 2 tab and watch `JoyMonitor.exe` (in the vJoy folder) follow your aim. The mouse cursor stays still.
+
 ## Usage tips
 
 - **Pause shortcut:** press `Ctrl+Shift+Q` (or your own shortcut, set in the settings) whenever the gun gets in the way of your mouse. You can also map a gun button to *Pause / resume gun*.
@@ -124,7 +142,7 @@ The program fits a perspective transform (homography) from 9 calibration shots. 
 
 ## Limitations
 
-- **One gun** in this version. Multiple guns (as virtual joysticks) are planned.
+- **Two guns** at most: Gun 1 is always the cursor and Gun 2 always vJoy.
 - **No rumble** and **no real camera image.** Both would need commands sent to the gun, and this project deliberately sends none. Without commands, the camera only streams a test pattern.
 - The **pedal** from the gun's game system is not a USB device: Windows does not detect it at all. Using it on a PC would need a USB button encoder.
 - Accuracy is about 1–3% of the screen width at 2 m, which is the limit of the gun's own tracking.
