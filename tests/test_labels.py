@@ -25,8 +25,8 @@ def test_port_label():
     assert port_label(r"USB\VID_2E2C&PID_0631&376ABA2D&0&3", "active") == "Port USB 3 — aktywny"
 
 
-def test_joystick_choices_only_for_slot1():
+def test_joystick_choices_only_for_vjoy_outputs():
     from gaime.config import Action
-    assert ("Joystick: przycisk 7", Action("joy", "7")) in CHOICES(1)
-    assert ("Joystick: przycisk 8", Action("joy", "8")) not in CHOICES(1)  # 8 is reserved for the offscreen reload
-    assert not any(a.kind == "joy" for _, a in CHOICES(0))
+    assert ("Joystick: przycisk 7", Action("joy", "7")) in CHOICES("vjoy:1")
+    assert ("Joystick: przycisk 8", Action("joy", "8")) not in CHOICES("vjoy:2")  # 8 is reserved for the offscreen reload
+    assert not any(a.kind == "joy" for _, a in CHOICES("cursor"))

@@ -118,3 +118,47 @@ def test_last_tab_roundtrip(tmp_path):
     assert load(path).last_tab == 2
     path.write_text('{"slots": [], "last_tab": "x"}')
     assert load(path).last_tab == 0
+
+
+# --- per-tab output ---------------------------------------------------------------------------
+def test_missing_output_defaults_by_slot(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"slots": [{"port_id": None, "mapping": {"A": {"kind": "key", "value": "0x1B"}}},
+                                       {"port_id": None}]}))
+    cfg = load(p)
+    assert [s.output for s in cfg.slots] == ["cursor", "vjoy:1"]
+    assert cfg.slots[0].mapping["A"] == Action("key", "0x1B")
+
+
+def test_duplicate_output_gets_first_free(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"slots": [{"output": "cursor"}, {"output": "cursor"}]}))
+    assert [s.output for s in load(p).slots] == ["cursor", "vjoy:1"]
+    p.write_text(json.dumps({"slots": [{"output": "vjoy:1"}, {"output": "vjoy:1"}]}))
+    assert [s.output for s in load(p).slots] == ["vjoy:1", "cursor"]
+
+
+def test_output_roundtrip_and_invalid(tmp_path):
+    path = tmp_path / "config.json"
+    cfg = Config(slots=[Profile.for_slot(0, output="vjoy:3"), Profile.for_slot(1, output="cursor")])
+    save(cfg, path)
+    assert [s.output for s in load(path).slots] == ["vjoy:3", "cursor"]
+    path.write_text(json.dumps({"slots": [{"output": "vjoy:99"}, {"output": "x"}]}))
+    assert [s.output for s in load(path).slots] == ["cursor", "vjoy:1"]
+
+
+def test_joy_actions_follow_output(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"slots": [{"output": "vjoy:2", "mapping": {"A": {"kind": "joy", "value": "3"}}},
+                                       {"output": "cursor", "mapping": {"A": {"kind": "joy", "value": "3"}}}]}))
+    cfg = load(p)
+    assert cfg.slots[0].mapping["A"] == Action("joy", "3") and cfg.slots[1].mapping["A"] == Action("none")
+
+
+def test_output_helpers():
+    from gaime.config import default_mapping, default_output, is_vjoy, vjoy_device
+    assert default_output(0) == "cursor" and default_output(1) == "vjoy:1"
+    assert is_vjoy("vjoy:2") and not is_vjoy("cursor") and vjoy_device("vjoy:2") == 2 and vjoy_device("cursor") is None
+    assert default_mapping("vjoy:4")["TRIGGER"] == Action("joy", "1")
+    assert default_mapping("cursor")["TRIGGER"] == Action("mouse", "left")
+    assert Profile.for_slot(0, output="vjoy:1").mapping["TRIGGER"] == Action("joy", "1")

@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGr
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from gaime.calibration import retarget_homography
-from gaime.config import JOY_SLOT, Action
+from gaime.config import Action, is_vjoy
 from gaime.constants import INPUTS
 from gaime.geometry import list_monitors
 from gaime.i18n import t
@@ -207,7 +207,7 @@ class GunTab(QWidget):
             self.monitor_combo.addItem(f"{m.device}  {m.w}x{m.h}{suffix}", m.device)
         cur, _ = self.engine.monitor_for(self.slot)
         self.monitor_combo.setCurrentIndex(max(self.monitor_combo.findData(cur.device), 0))
-        choices = CHOICES(self.slot)
+        choices = CHOICES(self.profile.output)
         for name, cb in self.combos.items():
             cb.blockSignals(True)
             cb.clear()
@@ -228,7 +228,7 @@ class GunTab(QWidget):
             add_choices(joystick=True)  # joystick buttons last (tab 2 only)
             cb.setMaxVisibleItems(cb.count())  # show every option without scrolling
             cb.blockSignals(False)
-            self.offscreen_hints[name].setVisible(self.slot == JOY_SLOT and a.kind == "offscreen")
+            self.offscreen_hints[name].setVisible(is_vjoy(self.profile.output) and a.kind == "offscreen")
         for spin, val in ((self.hold, state["hold"]), (self.settle, state["settle"])):
             spin.blockSignals(True)
             spin.setValue(val)
@@ -248,7 +248,7 @@ class GunTab(QWidget):
             if dlg.exec() and dlg.vk:
                 mapping[name] = Action("key", f"0x{dlg.vk:02X}")
         elif isinstance(data, int):
-            mapping[name] = CHOICES(self.slot)[data][1]
+            mapping[name] = CHOICES(self.profile.output)[data][1]
         self._set_draft({**state, "mapping": mapping})  # applied only on Save
         self._load_profile()
 
