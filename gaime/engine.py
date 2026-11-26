@@ -243,16 +243,26 @@ class Engine:
         return bool(self._pause_reasons)
 
     def set_paused(self, reason: str, on: bool) -> None:
-        """Pause cursor/click/key output (reading continues). Paused while any reason is set."""
+        """Pause the mouse only (cursor movement, clicks, offscreen click); keys and vJoy keep working
+        so buttons can still be bound in an emulator. Paused while any reason is set."""
         with self._lock:
             was = self.paused
             (self._pause_reasons.add if on else self._pause_reasons.discard)(reason)
             if self.paused and not was:
-                for g in self._guns.values():
-                    held_trigger = g.prev_trigger
-                    self._release_gun(g)
-                    g.prev_trigger = held_trigger  # a trigger held through resume must not click
-                self._release_all_slots()
+                for sl in self._slots:
+                    if sl.mapper is not None:
+                        sl.mapper.release_all("mouse")
+
+    def _moves_cursor(self, slot: int) -> bool:
+        return not is_vjoy(self.config.slots[slot].output)
+
+    def _blocked(self, slot: int, name: str) -> bool:
+        """While paused: no real mouse clicks, and no offscreen shot on the cursor (it is a click too)."""
+        if not self.paused:
+            return False
+        a = self.config.slots[slot].mapping.get(name)
+        kind = a.kind if a else "none"
+        return kind == "mouse" or (kind == "offscreen" and self._moves_cursor(slot))
 
     def toggle_user_pause(self) -> bool:
         """Global hotkey / tray toggle. Returns the new manual-pause state."""
@@ -438,15 +448,8 @@ class Engine:
         slot = self.config.slot_for_port(port)
         if slot is None:
             return
-        if self.paused:
-            edge = s.trigger != g.prev_trigger
-            g.prev_trigger = s.trigger
-            g.buttons["TRIGGER"] = s.trigger
-            if edge and self.mapper_for(slot).is_pause("TRIGGER"):  # the pause button must work while paused
-                self._dispatch(slot, "TRIGGER", s.trigger)
-            return
         sl = self._slots[slot]
-        if not sl.offscreen:
+        if not sl.offscreen and not (self.paused and self._moves_cursor(slot)):
             px, py, mon = self._to_screen(slot, s.x, s.y)
             rect = (mon.x, mon.y, mon.w, mon.h)
             if rect != sl.monitor_rect:
@@ -457,7 +460,8 @@ class Engine:
         if s.trigger != g.prev_trigger:
             g.prev_trigger = s.trigger
             g.buttons["TRIGGER"] = s.trigger
-            self._dispatch(slot, "TRIGGER", s.trigger)
+            if not self._blocked(slot, "TRIGGER"):  # a click blocked by pause stays off after resume
+                self._dispatch(slot, "TRIGGER", s.trigger)
 
     def on_key(self, port: str, button: str, down: bool) -> None:
         g = self._guns.get(port)
@@ -474,7 +478,7 @@ class Engine:
             slot = self.config.slot_for_port(port)
             if slot is None:
                 return
-            if self.paused and not self.mapper_for(slot).is_pause(button):
+            if self._blocked(slot, button):
                 return
             self._dispatch(slot, button, down)
 
