@@ -61,7 +61,7 @@ class SettingsWindow(QWidget):
         for i, tab in enumerate(self.gun_tabs):
             self.tabs.addTab(tab, t("tab.gun_n", n=i + 1))
         from gaime.ui.camera_tab import CameraTab
-        self.camera_tab = CameraTab()
+        self.camera_tab = CameraTab(engine)
         self.tabs.addTab(self.camera_tab, t("tab.camera"))
 
         bottom = QHBoxLayout()

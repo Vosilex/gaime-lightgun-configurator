@@ -240,3 +240,11 @@ def test_cancel_restores_the_saved_mapping_and_timings(setup):
     assert tab.combos["TRIGGER"].currentText() == "Mysz: lewy" and tab.hold.value() == 50
     assert eng.config.slots[0].mapping["TRIGGER"] == Action("mouse", "left")
     assert eng.config.slots[0].offscreen_hold_ms == 50 and not tab.save_button.isEnabled()
+
+
+def test_camera_tab_lists_gun_cameras_with_port_and_player(setup):
+    w, eng, _, _ = setup
+    cam = w.camera_tab
+    cam.populate([(PORT, object()), (r"USB\VID_2E2C&PID_0631\5&376ABA2D&0&4", object())])
+    texts = [cam.camera_combo.itemText(i) for i in range(cam.camera_combo.count())]
+    assert texts == ["Port USB 3 — Pistolet 1", "Port USB 4"]

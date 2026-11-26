@@ -162,6 +162,9 @@ STRINGS: dict[str, dict[str, str]] = {
                        "obraz testowy: przesuwające się poziome pasy.",
                  "en": "Gun camera preview (read-only). Without commands to the gun the camera sends "
                        "a test pattern: scrolling horizontal bands."},
+    "cam.select": {"pl": "Kamera:", "en": "Camera:"},
+    "cam.port": {"pl": "Port USB {n}", "en": "USB port {n}"},
+    "cam.unknown_port": {"pl": "Kamera pistoletu", "en": "Gun camera"},
     "cam.missing": {"pl": "Nie znaleziono kamery pistoletu (Dashine UVC).",
                     "en": "Gun camera not found (Dashine UVC)."},
     "cam.stats": {"pl": "{w}x{h} YUYV · pierwsze wiersze: {rows} · wiersze jednolite: {uniform}",
