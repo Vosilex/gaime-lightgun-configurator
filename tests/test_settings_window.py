@@ -513,3 +513,35 @@ def test_shutdown_disconnects_from_screen_signals(setup):
     assert w._screen_slots  # connected to every screen's geometry signal
     w.shutdown()
     assert w._screen_slots == [] and w._screens_removed_slot is None
+
+
+# --- laptop test fixes ---------------------------------------------------------------------------
+def test_mapping_is_on_the_right_of_the_gun_tab(setup):
+    w = setup[0]
+    tab1 = w.gun_tabs[0]
+    w.show()
+    QApplication.processEvents()
+    mapping = tab1.mapping_group.geometry()
+    live = tab1.live_group.geometry()
+    assert mapping.left() >= live.right() and mapping.top() <= live.bottom()
+    w.hide()
+
+
+def test_needs_replug_without_serial_fix_offers_the_fix(setup, monkeypatch):
+    w, eng, _, _ = setup
+    monkeypatch.setattr("gaime.ui.gun_tab.serial_ignored", lambda: False)
+    FakeReader.instances[-1].on_state("needs_replug")
+    tab1 = w.gun_tabs[0]
+    tab1.refresh()
+    assert not tab1.serial_fix_button.isHidden() and "numer seryjny" in tab1.status.text()
+    monkeypatch.setattr("gaime.ui.gun_tab.serial_ignored", lambda: True)
+    tab1.refresh()
+    assert tab1.serial_fix_button.isHidden()
+
+
+def test_serial_fix_button_runs_the_elevated_command(setup, monkeypatch):
+    w, eng, _, _ = setup
+    calls = []
+    monkeypatch.setattr("gaime.ui.gun_tab.run_elevated", lambda exe, args: calls.append((exe, args)) or True)
+    w.gun_tabs[0].fix_serial()
+    assert calls and "IgnoreHWSerNum2E2C0631" in calls[0][1]

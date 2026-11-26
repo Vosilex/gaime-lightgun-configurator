@@ -1,4 +1,5 @@
 import ctypes
+import winreg
 import re
 from dataclasses import dataclass
 
@@ -109,3 +110,56 @@ def port_address(port_id: str) -> int | None:
                                             ctypes.byref(size), 0) != CR_SUCCESS:
         return None
     return addr.value
+
+
+# The gun reports a new USB serial number on every plug-in, so Windows gives it new device IDs each time and
+# HidHide's hide list stops matching. Telling Windows to ignore the serial for this VID/PID makes the IDs depend
+# only on the USB port. Reading the flag needs no admin rights; setting it does (UAC).
+USB_FLAGS_KEY = r"SYSTEM\CurrentControlSet\Control\UsbFlags"
+SERIAL_FLAG = "IgnoreHWSerNum2E2C0631"
+
+
+def serial_ignored() -> bool:
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, USB_FLAGS_KEY) as k:
+            value, _type = winreg.QueryValueEx(k, SERIAL_FLAG)
+    except OSError:
+        return False
+    return bytes(value[:1]) == b"\x01" if isinstance(value, (bytes, bytearray)) else bool(value)
+
+
+def serial_ignore_command() -> tuple[str, str]:
+    """(exe, arguments) that set the flag; run elevated."""
+    import os
+    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "reg.exe")
+    return exe, f'add "HKLM\{USB_FLAGS_KEY}" /v {SERIAL_FLAG} /t REG_BINARY /d 01 /f'
+
+
+def run_elevated(exe: str, args: str) -> bool:
+    """Start `exe args` with a UAC prompt and wait for it; True if it ran and exited with code 0."""
+    import ctypes.wintypes as wt
+
+    class SHELLEXECUTEINFOW(ctypes.Structure):
+        _fields_ = [("cbSize", wt.DWORD), ("fMask", ctypes.c_ulong), ("hwnd", wt.HWND), ("lpVerb", wt.LPCWSTR),
+                    ("lpFile", wt.LPCWSTR), ("lpParameters", wt.LPCWSTR), ("lpDirectory", wt.LPCWSTR),
+                    ("nShow", ctypes.c_int), ("hInstApp", wt.HINSTANCE), ("lpIDList", ctypes.c_void_p),
+                    ("lpClass", wt.LPCWSTR), ("hkeyClass", wt.HKEY), ("dwHotKey", wt.DWORD),
+                    ("hIconOrMonitor", wt.HANDLE), ("hProcess", wt.HANDLE)]
+
+    SEE_MASK_NOCLOSEPROCESS, SW_HIDE = 0x40, 0
+    info = SHELLEXECUTEINFOW(cbSize=ctypes.sizeof(SHELLEXECUTEINFOW), fMask=SEE_MASK_NOCLOSEPROCESS,
+                             lpVerb="runas", lpFile=exe, lpParameters=args, nShow=SW_HIDE)
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(SHELLEXECUTEINFOW)]
+    shell32.ShellExecuteExW.restype = wt.BOOL
+    if not shell32.ShellExecuteExW(ctypes.byref(info)) or not info.hProcess:
+        return False  # UAC declined or failed
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
+    k32.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD)]
+    k32.CloseHandle.argtypes = [wt.HANDLE]
+    k32.WaitForSingleObject(info.hProcess, 15000)
+    code = wt.DWORD(1)
+    k32.GetExitCodeProcess(info.hProcess, ctypes.byref(code))
+    k32.CloseHandle(info.hProcess)
+    return code.value == 0

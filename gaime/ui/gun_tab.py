@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGr
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from gaime.config import Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device
+from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
 from gaime.output_vjoy import existing_devices
 from gaime.constants import INPUTS
 from gaime.i18n import t
@@ -56,7 +57,11 @@ class GunTab(QWidget):
         self.status_note_key = ""
         self._loaded_for: object = object()  # forces the first _load_profile
         self._ports_shown: tuple = ()
-        lay = QVBoxLayout(self)
+        columns = QHBoxLayout(self)  # left: gun, state, live view, calibration — right: button mapping
+        lay = QVBoxLayout()
+        columns.addLayout(lay, 1)
+        right = QVBoxLayout()
+        columns.addLayout(right, 1)
 
         top = QFormLayout()
         self.port_combo = QComboBox()
@@ -73,8 +78,12 @@ class GunTab(QWidget):
         self.status = QLabel()
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        self.serial_fix_button = QPushButton(t("serial.fix"))
+        self.serial_fix_button.clicked.connect(self.fix_serial)
+        self.serial_fix_button.setVisible(False)
+        lay.addWidget(self.serial_fix_button)
 
-        live = QGroupBox(t("live"))
+        live = self.live_group = QGroupBox(t("live"))
         g = QGridLayout(live)
         self.raw_label, self.screen_label = QLabel("—"), QLabel("—")
         g.addWidget(QLabel(t("raw_pos")), 0, 0)
@@ -96,7 +105,7 @@ class GunTab(QWidget):
         row.addWidget(self.cal_button, 0, Qt.AlignVCenter)
         lay.addWidget(cal)
 
-        mp = QGroupBox(t("mapping"))
+        mp = self.mapping_group = QGroupBox(t("mapping"))
         f = QFormLayout(mp)
         self.combos: dict[str, QComboBox] = {}
         self.offscreen_hints: dict[str, QLabel] = {}
@@ -130,7 +139,8 @@ class GunTab(QWidget):
         self.driver_info.setWordWrap(True)
         self.driver_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
         f.addRow(self.driver_info)
-        lay.addWidget(mp)
+        right.addWidget(mp)
+        right.addStretch(1)
         self._draft: dict | None = None  # unsaved mapping edits (mapping / hold / settle)
         lay.addStretch(1)
         self.refresh()
@@ -265,6 +275,11 @@ class GunTab(QWidget):
     def timings_changed(self) -> None:
         self._set_draft({**self._mapping_state(), "hold": self.hold.value(), "settle": self.settle.value()})
 
+    def fix_serial(self) -> None:
+        """Set Windows' 'ignore serial number' flag for this gun model (UAC prompt); the gun must then be replugged."""
+        exe, args = serial_ignore_command()
+        self._serial_fix_result = "serial.fixed" if run_elevated(exe, args) else "serial.fix_failed"
+
     def start_calibration(self) -> None:
         if self.cal_window is not None or not self.port or self.engine.calibrating:
             return
@@ -305,6 +320,7 @@ class GunTab(QWidget):
         has_gun = self.port is not None
         self.cal_button.setEnabled(has_gun and not self.engine.calibrating)
         if not has_gun:
+            self.serial_fix_button.setVisible(False)
             self.status.setText(t("gun.unassigned"))
             for w in (self.raw_label, self.screen_label):
                 w.setText("—")
@@ -318,6 +334,13 @@ class GunTab(QWidget):
                 if self.engine.hidhide_error else ""
             note = f"<br><span style='color:#888'>{t(self.status_note_key)}</span>" if self.status_note_key else ""
             note += self._note()
+            needs_fix = state == "needs_replug" and not serial_ignored()
+            self.serial_fix_button.setVisible(needs_fix)
+            if needs_fix:
+                note += f"<br><span style='color:#c62828'>{t('serial.missing')}</span>"
+            result = getattr(self, "_serial_fix_result", None)
+            if result:
+                note += f"<br><span style='color:#888'>{t(result)}</span>"
             self.status.setText(f"<b>{self.profile.name}</b> — {port_label(self.port, state)}"
                                 f"<br>{t('state')} <span style='color:{color}'><b>{t('state.' + state)}</b></span>"
                                 f"{extra}{note}")
