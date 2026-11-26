@@ -26,10 +26,10 @@ def test_valid_hotkey_needs_a_modifier_and_a_real_key():
 
 def test_config_roundtrip_and_fallback(tmp_path):
     path = tmp_path / "config.json"
-    assert Config(profiles={}).pause_hotkey == list(DEFAULT_HOTKEY)
-    save(Config(profiles={}, pause_hotkey=[MOD_ALT, 0x50]), path)
+    assert Config().pause_hotkey == list(DEFAULT_HOTKEY)
+    save(Config(pause_hotkey=[MOD_ALT, 0x50]), path)
     assert load(path).pause_hotkey == [MOD_ALT, 0x50]
-    path.write_text('{"profiles": [], "pause_hotkey": [0, 80]}')
+    path.write_text('{"slots": [], "pause_hotkey": [0, 80]}')
     assert load(path).pause_hotkey == list(DEFAULT_HOTKEY)
 
 

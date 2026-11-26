@@ -62,7 +62,9 @@ def main() -> int:
         except OSError:
             pass  # unwritable APPDATA must not crash the app; settings stay in memory
 
-    engine = Engine(cfg, hidhide, CursorOutput(), app_paths=_whitelist_paths(), on_config_changed=save)
+    from gaime.output_vjoy import VJoyOutput
+    engine = Engine(cfg, hidhide, [CursorOutput(), VJoyOutput(1)], app_paths=_whitelist_paths(),
+                    on_config_changed=save)
     keys = GunKeyListener(engine.on_key)
     keys.start()
     engine.start()
@@ -113,7 +115,7 @@ def main() -> int:
     holder["hotkey"] = GlobalHotkey(engine.toggle_user_pause, *cfg.pause_hotkey)
     if not holder["hotkey"].start():
         tray.notify(i18n.t("hotkey.taken", hotkey=hotkey_text(*cfg.pause_hotkey)), important=True)
-    if not cfg.profiles or all(p.calibration is None for p in cfg.profiles.values()):
+    if all(p.calibration is None for p in cfg.slots):
         tray.show_settings()
     else:
         tray.notify(i18n.t("tray.started"))

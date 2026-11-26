@@ -1,5 +1,5 @@
-from gaime.config import Action
-from gaime.i18n import t
+from gaime.config import JOY_BUTTONS, JOY_SLOT, Action
+from gaime.i18n import STRINGS, t
 
 _CHOICE_KEYS: list[tuple[str, Action]] = [
     ("act.none", Action("none")),
@@ -15,8 +15,18 @@ _NAMED = {0x08: "Backspace", 0x09: "Tab", 0x0D: "Enter", 0x10: "Shift", 0x11: "C
           0x25: "←", 0x26: "↑", 0x27: "→", 0x28: "↓", 0x2D: "Insert", 0x2E: "Delete"}
 
 
-def CHOICES() -> list[tuple[str, Action]]:  # noqa: N802 - kept name, now language-aware
-    return [(t(k), a) for k, a in _CHOICE_KEYS]
+def CHOICES(slot: int = 0) -> list[tuple[str, Action]]:  # noqa: N802 - kept name, now language-aware
+    out = [(t(k), a) for k, a in _CHOICE_KEYS]
+    if slot == JOY_SLOT:
+        out += [(t("act.joy", n=n), Action("joy", str(n))) for n in range(1, JOY_BUTTONS)]  # 8 = reload
+    return out
+
+
+def port_label(port_id: str, state: str) -> str:
+    """'Port USB 3 — aktywny': the port number is the last '&' field of the composite device ID."""
+    number = port_id.rsplit("&", 1)[-1]
+    key = f"state.{state}"
+    return t("gun.port", n=number, state=t(key) if key in STRINGS else state)
 
 
 def key_choice() -> str:
@@ -44,6 +54,8 @@ def key_name(vk: int) -> str:
 def action_label(a: Action) -> str:
     if a.kind == "key":
         return t("act.key", name=key_name(int(a.value, 16)))
+    if a.kind == "joy":
+        return t("act.joy", n=a.value)
     for label, choice in CHOICES():
         if choice == a:
             return label

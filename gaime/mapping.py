@@ -9,6 +9,9 @@ class Output(Protocol):
     def move(self, px: float, py: float) -> None: ...
     def mouse(self, button: str, down: bool) -> None: ...
     def key(self, vk: int, down: bool) -> None: ...
+    def joy_button(self, n: int, down: bool) -> None: ...
+    def offscreen_fire(self, down: bool) -> None: ...
+    def set_monitor(self, rect: tuple[int, int, int, int]) -> None: ...
 
 
 class Mapper:
@@ -44,9 +47,14 @@ class Mapper:
                 self._held.discard(out)
             else:
                 return  # already released (e.g. by release_all)
+        self._emit(out, down)
+
+    def _emit(self, out: tuple[str, str | int], down: bool) -> None:
         kind, value = out
         if kind == "mouse":
             self.output.mouse(value, down)
+        elif kind == "joy":
+            self.output.joy_button(value, down)
         else:
             self.output.key(value, down)
 
@@ -58,6 +66,8 @@ class Mapper:
             self._press(("mouse", a.value), down)
         elif a.kind == "key":
             self._press(("key", int(a.value, 16)), down)
+        elif a.kind == "joy":
+            self._press(("joy", int(a.value)), down)
         elif a.kind == "pause":
             if down:
                 self._toggle_pause()
@@ -71,19 +81,17 @@ class Mapper:
     def release_all(self) -> None:
         with self._held_lock:
             held, self._held = self._held, set()
-        for kind, value in held:
-            if kind == "mouse":
-                self.output.mouse(value, False)
-            else:
-                self.output.key(value, False)
+        for out in held:
+            self._emit(out, False)
 
     def _offscreen_shot(self) -> None:
         self._begin()
         try:
-            self.output.move(*self.offscreen_point)
-            self.output.mouse("left", True)
+            if getattr(self.output, "offscreen_needs_move", True):  # cursor: click outside; joystick: reload button
+                self.output.move(*self.offscreen_point)
+            self.output.offscreen_fire(True)
             self._sleep(self.profile.offscreen_hold_ms / 1000)
-            self.output.mouse("left", False)
+            self.output.offscreen_fire(False)
             self._sleep(self.profile.offscreen_settle_ms / 1000)
         finally:
             self._end()

@@ -58,6 +58,15 @@ class CursorOutput:
         inp.u.mi = MOUSEINPUT(0, 0, 0, flags, 0, 0)
         self._emit(inp)
 
+    def joy_button(self, n: int, down: bool) -> None:
+        pass  # the cursor output has no joystick
+
+    def offscreen_fire(self, down: bool) -> None:
+        self.mouse("left", down)
+
+    def set_monitor(self, rect: tuple[int, int, int, int]) -> None:
+        pass  # SendInput works on the whole virtual desktop
+
     def key(self, vk: int, down: bool) -> None:
         inp = INPUT(type=INPUT_KEYBOARD)
         inp.u.ki = KEYBDINPUT(vk, self._map_vk(vk, 0), 0 if down else KEYEVENTF_KEYUP, 0, 0)

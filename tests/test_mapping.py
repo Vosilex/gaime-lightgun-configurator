@@ -32,7 +32,7 @@ def test_offscreen_shot_sequence():
     m.on_input("B", True)
     m.on_input("B", False)
     assert events == ["begin", ("sleep", 0.05), ("sleep", 0.03), "end"]
-    assert out.calls == [("move", 0, 0), ("mouse", "left", True), ("mouse", "left", False)]
+    assert out.calls == [("move", 0, 0), ("fire", True), ("fire", False)]
 
 
 def test_offscreen_uses_profile_timings():
@@ -81,3 +81,39 @@ def test_pause_action_toggles_on_press_only():
     m.on_input("PAUSE", True)
     m.on_input("PAUSE", False)
     assert toggles == [1]
+
+
+# --- joystick buttons (two guns / vJoy) --------------------------------------------------
+def test_joy_action_presses_and_releases():
+    p = Profile.for_slot(1)
+    out = FakeOutput()
+    m = Mapper(p, out)
+    m.on_input("A", True)
+    m.on_input("A", False)
+    assert out.calls == [("joy", 2, True), ("joy", 2, False)]
+
+
+def test_release_all_releases_joy():
+    out = FakeOutput()
+    m = Mapper(Profile.for_slot(1), out)
+    m.on_input("TRIGGER", True)
+    m.release_all()
+    assert out.calls == [("joy", 1, True), ("joy", 1, False)]
+
+
+def test_offscreen_uses_offscreen_fire():
+    p = Profile.for_slot(1)
+    p.mapping["B"] = Action("offscreen")
+    out = FakeOutput()
+    Mapper(p, out, sleep=lambda s: None, offscreen_point=(0, 0)).on_input("B", True)
+    assert out.calls == [("move", 0, 0), ("fire", True), ("fire", False)]
+
+
+def test_offscreen_without_move_for_outputs_that_reload_by_button():
+    class ReloadOutput(FakeOutput):
+        offscreen_needs_move = False
+    p = Profile.for_slot(1)
+    p.mapping["B"] = Action("offscreen")
+    out = ReloadOutput()
+    Mapper(p, out, sleep=lambda s: None, offscreen_point=(0, 0)).on_input("B", True)
+    assert out.calls == [("fire", True), ("fire", False)]

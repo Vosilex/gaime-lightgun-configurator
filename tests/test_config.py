@@ -1,66 +1,111 @@
+import json
+
 from gaime.config import Action, Config, Profile, load, save
 from gaime.geometry import Monitor
 
+PORT = "USB\\VID_2E2C&PID_0631\\5&376ABA2D&0&3"
+
 
 def test_profile_default_mapping():
-    p = Profile("port")
+    p = Profile.for_slot(0)
+    assert p.port_id is None and p.name == "Pistolet 1"
     assert p.mapping["TRIGGER"] == Action("mouse", "left")
     assert all(p.mapping[k] == Action("none") for k in ("A", "B", "COIN", "PAUSE"))
     assert (p.offscreen_hold_ms, p.offscreen_settle_ms) == (50, 30)
 
 
-def test_config_roundtrip(tmp_path):
-    p = Profile("USB\\VID_2E2C&PID_0631\\5&376ABA2D&0&3", name="Gun",
-                calibration=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-                monitor=Monitor("\\\\.\\DISPLAY1", 0, 0, 1920, 1080, True))
+def test_new_config_has_two_slots_with_defaults():
+    cfg = Config()
+    assert len(cfg.slots) == 2 and all(s.port_id is None for s in cfg.slots)
+    assert cfg.slots[0].mapping["TRIGGER"] == Action("mouse", "left")
+    assert cfg.slots[1].name == "Pistolet 2"
+    assert [cfg.slots[1].mapping[k] for k in ("TRIGGER", "A", "B", "COIN", "PAUSE")] == \
+        [Action("joy", str(n)) for n in range(1, 6)]
+
+
+def test_slots_roundtrip_and_slot_for_port(tmp_path):
+    p = Profile.for_slot(1, port_id=PORT, calibration=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                         monitor=Monitor("\\\\.\\DISPLAY1", 0, 0, 1920, 1080, True))
     p.mapping["A"] = Action("key", "0x1B")
     p.mapping["B"] = Action("offscreen")
-    cfg = Config(profiles={p.port_id: p}, autostart=True)
+    cfg = Config(slots=[Profile.for_slot(0), p], autostart=True)
     path = tmp_path / "config.json"
     save(cfg, path)
-    assert load(path) == cfg
+    loaded = load(path)
+    assert loaded == cfg
+    assert loaded.slot_for_port(PORT) == 1 and loaded.slot_for_port("nope") is None
+
+
+def test_migrates_old_profiles_to_slot0(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"profiles": [{"port_id": "USB\\X", "calibration": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                                           "mapping": {"A": {"kind": "key", "value": "0x1B"}}}]}))
+    cfg = load(p)
+    assert cfg.slots[0].port_id == "USB\\X" and cfg.slots[0].calibration is not None
+    assert cfg.slots[0].mapping["A"] == Action("key", "0x1B")
+    assert cfg.slots[0].mapping["TRIGGER"] == Action("mouse", "left")
+    assert cfg.slots[1].port_id is None and cfg.slots[1].mapping["TRIGGER"] == Action("joy", "1")
+
+
+def test_joy_validation(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"slots": [
+        {"port_id": None, "mapping": {"A": {"kind": "joy", "value": "2"}}},
+        {"port_id": None, "mapping": {"A": {"kind": "joy", "value": "3"}, "B": {"kind": "joy", "value": "9"}}},
+    ]}))
+    cfg = load(p)
+    assert cfg.slots[0].mapping["A"] == Action("none")
+    assert cfg.slots[1].mapping["A"] == Action("joy", "3") and cfg.slots[1].mapping["B"] == Action("none")
 
 
 def test_load_missing_returns_defaults(tmp_path):
-    assert load(tmp_path / "nope.json") == Config(profiles={})
+    assert load(tmp_path / "nope.json") == Config()
 
 
 def test_load_corrupt_config_backs_up_and_defaults(tmp_path):
     p = tmp_path / "config.json"
     p.write_text("{not json")
-    cfg = load(p)
-    assert cfg.profiles == {} and (tmp_path / "config.json.bad").exists()
+    assert load(p) == Config() and (tmp_path / "config.json.bad").exists()
 
 
 def test_load_non_object_json_backs_up_and_defaults(tmp_path):
     p = tmp_path / "config.json"
     p.write_text("[]")
-    assert load(p).profiles == {} and (tmp_path / "config.json.bad").exists()
+    assert load(p) == Config() and (tmp_path / "config.json.bad").exists()
 
 
 def test_load_drops_invalid_values(tmp_path):
-    import json
     p = tmp_path / "config.json"
     p.write_text(json.dumps({"profiles": [{"port_id": "x", "calibration": [[1, 2]],
                                            "mapping": {"A": {"kind": "mouse", "value": "foo"},
                                                        "B": {"kind": "key", "value": "zz"},
                                                        "COIN": {"kind": "key", "value": "0x1B"}}}]}))
-    prof = load(p).profiles["x"]
+    prof = load(p).slots[0]
     assert prof.calibration is None
     assert prof.mapping["A"] == Action("none") and prof.mapping["B"] == Action("none")
     assert prof.mapping["COIN"] == Action("key", "0x1B")
 
 
 def test_pause_action_roundtrip(tmp_path):
-    p = Profile("x")
-    p.mapping["PAUSE"] = Action("pause")
+    cfg = Config()
+    cfg.slots[0].mapping["PAUSE"] = Action("pause")
     path = tmp_path / "config.json"
-    save(Config(profiles={"x": p}), path)
-    assert load(path).profiles["x"].mapping["PAUSE"] == Action("pause")
+    save(cfg, path)
+    assert load(path).slots[0].mapping["PAUSE"] == Action("pause")
 
 
 def test_notifications_flag_roundtrip(tmp_path):
     path = tmp_path / "config.json"
-    assert Config(profiles={}).notifications is True
-    save(Config(profiles={}, notifications=False), path)
+    assert Config().notifications is True
+    save(Config(notifications=False), path)
     assert load(path).notifications is False
+
+
+def test_migration_prefers_the_calibrated_profile(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"profiles": [{"port_id": r"USB\OLD"},
+                                          {"port_id": r"USB\CAL", "calibration": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]},
+                                          {"port_id": r"USB\LAST"}]}))
+    assert load(p).slots[0].port_id == r"USB\CAL"
+    p.write_text(json.dumps({"profiles": [{"port_id": r"USB\A"}, {"port_id": r"USB\B"}]}))
+    assert load(p).slots[0].port_id == r"USB\B"
