@@ -471,3 +471,45 @@ def test_monitor_list_refreshes_when_the_dropdown_opens(setup, monkeypatch):
     assert w.monitor_combo.findData(third.device) >= 0
     assert w.monitor_combo.currentData() == PRIM.device  # current choice kept
     w.monitor_combo.hidePopup()
+
+
+# --- monitors plugged / unplugged ---------------------------------------------------------------
+SEC_H = [[0.192, 0.0, 1920.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
+
+
+def test_game_monitor_gone_switches_to_the_remaining_one_with_its_calibration(setup, monkeypatch):
+    w, eng, _, saves = setup
+    store_calibration(eng.config.slots[0], SEC, SEC_H)
+    eng.config.game_monitor = PRIM
+    sec_now_primary = Monitor(SEC.device, 0, 0, 1920, 1080, True)  # Windows moves the last monitor to 0,0
+    monkeypatch.setattr("gaime.ui.settings_window.list_monitors", lambda: [sec_now_primary])
+    eng._monitors = lambda: [sec_now_primary]
+    saves.clear()
+    w.sync_game_monitor()
+    p = eng.config.slots[0]
+    assert eng.config.game_monitor == sec_now_primary and saves
+    assert not eng.calibration_stale(0) and not p.calibration_transferred
+    assert w.monitor_combo.count() == 1 and w.monitor_combo.currentData() == SEC.device
+
+
+def test_same_monitor_with_new_resolution_stays_the_game_monitor(setup, monkeypatch):
+    w, eng, _, _ = setup
+    prim_hd = Monitor(PRIM.device, 0, 0, 1280, 720, True)
+    monkeypatch.setattr("gaime.ui.settings_window.list_monitors", lambda: [prim_hd, SEC])
+    eng._monitors = lambda: [prim_hd, SEC]
+    w.sync_game_monitor()
+    assert eng.config.game_monitor == prim_hd and eng.config.slots[0].calibration_transferred
+
+
+def test_nothing_changes_when_the_game_monitor_is_still_there(setup):
+    w, eng, _, saves = setup
+    saves.clear()
+    w.sync_game_monitor()
+    assert eng.config.game_monitor == PRIM and saves == []
+
+
+def test_shutdown_disconnects_from_screen_signals(setup):
+    w = setup[0]
+    assert w._screen_slots  # connected to every screen's geometry signal
+    w.shutdown()
+    assert w._screen_slots == [] and w._screens_removed_slot is None

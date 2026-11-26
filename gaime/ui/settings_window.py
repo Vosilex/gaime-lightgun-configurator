@@ -1,6 +1,7 @@
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QTabWidget, QVBoxLayout, QWidget)
 
@@ -86,6 +87,7 @@ class SettingsWindow(QWidget):
         mon_row.addWidget(self.monitor_combo, 1)
         root.addLayout(mon_row)
         self._fill_monitors()
+        self._watch_monitors()
         bottom2 = QHBoxLayout()
         bottom2.addWidget(QLabel(t("language")))
         self.lang_combo = QComboBox()
@@ -134,6 +136,62 @@ class SettingsWindow(QWidget):
         cur, _ = self.engine.monitor_for(0)
         self.monitor_combo.setCurrentIndex(max(self.monitor_combo.findData(cur.device), 0))
         self.monitor_combo.blockSignals(False)
+
+    def _watch_monitors(self) -> None:
+        """React to monitors being plugged in / out or changing resolution, even while the window is hidden."""
+        app = QGuiApplication.instance()
+        self._monitor_timer = QTimer(self, singleShot=True, interval=700, timeout=self.sync_game_monitor)
+        self._screen_slots: list = []  # (screen, slot) pairs, disconnected in shutdown()
+        self._screens_removed_slot = None
+        self._watching = False
+        if app is None:
+            return
+        app.screenAdded.connect(self._screen_added)
+        self._watching = True
+        self._screens_removed_slot = lambda _s: self._monitor_timer.start()
+        app.screenRemoved.connect(self._screens_removed_slot)
+        for screen in app.screens():
+            self._screen_added(screen, start=False)
+
+    def _screen_added(self, screen, start: bool = True) -> None:
+        slot = lambda _g: self._monitor_timer.start()  # noqa: E731
+        screen.geometryChanged.connect(slot)
+        self._screen_slots.append((screen, slot))
+        if start:
+            self._monitor_timer.start()  # debounced: Windows reports the new layout a moment later
+
+    def _unwatch_monitors(self) -> None:
+        if not self._watching:
+            return  # already disconnected (shutdown can run twice)
+        self._watching = False
+        app = QGuiApplication.instance()
+        for screen, slot in self._screen_slots:
+            try:
+                screen.geometryChanged.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass  # screen already gone
+        self._screen_slots = []
+        if app is not None:
+            for signal, slot in ((app.screenAdded, self._screen_added), (app.screenRemoved, self._screens_removed_slot)):
+                try:
+                    if slot is not None:
+                        signal.disconnect(slot)
+                except (RuntimeError, TypeError):
+                    pass
+        self._screens_removed_slot = None
+        self._monitor_timer.stop()
+
+    def sync_game_monitor(self) -> None:
+        """If the game monitor is gone or changed, switch to the same screen's new mode, else to the primary."""
+        monitors = list_monitors()
+        gm = self.engine.config.game_monitor
+        if monitors and gm is not None and gm not in monitors:
+            new = next((m for m in monitors if m.device == gm.device), None)                 or next((m for m in monitors if m.primary), monitors[0])
+            apply_game_monitor(self.engine.config, new)
+            for i in range(len(self.gun_tabs)):
+                self.engine.profile_changed(i)
+            self.save_config()
+        self._fill_monitors()
 
     def game_monitor_chosen(self) -> None:
         """One game monitor for all tabs: each tab switches to its calibration for it (or moves its newest one)."""
@@ -220,6 +278,7 @@ class SettingsWindow(QWidget):
 
     def shutdown(self) -> None:
         self._timer.stop()
+        self._unwatch_monitors()
         self.camera_tab.stop()
 
     def refresh(self) -> None:
