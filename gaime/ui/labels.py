@@ -1,4 +1,5 @@
-from gaime.config import JOY_BUTTONS, Action, is_vjoy
+from gaime.config import Action, is_vjoy
+from gaime.constants import INPUTS
 from gaime.i18n import STRINGS, t
 
 _CHOICE_KEYS: list[tuple[str, Action]] = [
@@ -18,7 +19,7 @@ _NAMED = {0x08: "Backspace", 0x09: "Tab", 0x0D: "Enter", 0x10: "Shift", 0x11: "C
 def CHOICES(output: str = "cursor") -> list[tuple[str, Action]]:  # noqa: N802 - kept name, language-aware
     out = [(t(k), a) for k, a in _CHOICE_KEYS]
     if is_vjoy(output):
-        out += [(t("act.joy", n=n), Action("joy", str(n))) for n in range(1, JOY_BUTTONS)]  # 8 = reload
+        out += [(t("act.joy", n=n), Action("joy", str(n))) for n in range(1, len(INPUTS) + 1)]  # one per gun button; 8 = reload
     return out
 
 
