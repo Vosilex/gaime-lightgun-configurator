@@ -57,6 +57,7 @@ class Config:
     autostart: bool = False
     language: str = "pl"
     notifications: bool = True
+    last_tab: int = 0  # settings window tab shown last
     pause_hotkey: list[int] = field(default_factory=lambda: list(DEFAULT_HOTKEY))  # [modifiers, vk]
 
     def slot_for_port(self, port: str) -> int | None:
@@ -145,6 +146,7 @@ def load(path: Path) -> Config:
         return Config(slots=slots, autostart=bool(d.get("autostart", False)),
                       language=lang if lang in LANGUAGES else "pl",
                       notifications=bool(d.get("notifications", True)),
+                      last_tab=d["last_tab"] if isinstance(d.get("last_tab"), int) else 0,
                       pause_hotkey=_valid_hotkey_value(d.get("pause_hotkey")))
     except (ValueError, KeyError, TypeError, AttributeError):
         os.replace(path, path.with_name(path.name + ".bad"))
@@ -154,6 +156,7 @@ def load(path: Path) -> Config:
 def save(cfg: Config, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {"autostart": cfg.autostart, "language": cfg.language, "notifications": cfg.notifications,
+            "last_tab": cfg.last_tab,
             "pause_hotkey": list(cfg.pause_hotkey),
             "slots": [asdict(p) for p in cfg.slots]}
     tmp = path.with_name(path.name + ".tmp")

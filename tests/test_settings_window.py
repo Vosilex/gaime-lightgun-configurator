@@ -248,3 +248,37 @@ def test_camera_tab_lists_gun_cameras_with_port_and_player(setup):
     cam.populate([(PORT, object()), (r"USB\VID_2E2C&PID_0631\5&376ABA2D&0&4", object())])
     texts = [cam.camera_combo.itemText(i) for i in range(cam.camera_combo.count())]
     assert texts == ["Port USB 3 — Pistolet 1", "Port USB 4"]
+
+
+# --- fixes-ui ----------------------------------------------------------------------------------
+def test_hidden_window_does_not_refresh_gun_tabs(setup, monkeypatch):
+    w = setup[0]
+    calls = []
+    for tab in w.gun_tabs:
+        monkeypatch.setattr(tab, "refresh", lambda tab=tab: calls.append(tab.slot))
+    w.hide()
+    w.refresh()
+    assert calls == []
+
+
+def test_active_tab_is_remembered_in_config(setup):
+    w, eng, _, saves = setup
+    w.tabs.setCurrentIndex(1)
+    assert eng.config.last_tab == 1 and saves
+    w2 = sw.SettingsWindow(eng, lambda: None, NoAutostart(), "x")
+    assert w2.tabs.currentIndex() == 1
+    w2.shutdown()
+
+
+def test_other_calibrate_buttons_disabled_while_calibrating(setup):
+    w, eng, _, _ = setup
+    tab1, tab2 = w.gun_tabs
+    eng.assign(1, r"USB\VID_2E2C&PID_0631\5&376ABA2D&0&4")  # a second (absent) gun in tab 2
+    eng.set_raw_listener(lambda *a: None, port=PORT)  # tab 1 is calibrating
+    tab1.refresh()
+    tab2.refresh()
+    assert not tab1.cal_button.isEnabled() and not tab2.cal_button.isEnabled()
+    assert eng.calibrating is True
+    eng.set_raw_listener(None)
+    tab2.refresh()
+    assert tab2.cal_button.isEnabled() and eng.calibrating is False

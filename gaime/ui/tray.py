@@ -60,17 +60,19 @@ class Tray(QSystemTrayIcon):
         self.engine.set_paused("user", not self.engine.is_paused_by("user"))
         self.refresh()
 
-    def show_settings(self) -> None:
-        self.settings.show()
-        self.settings.raise_()
-        self.settings.activateWindow()
-
     def show_about(self) -> None:
         from gaime.ui.about import AboutDialog
         self._about = AboutDialog()
         self._about.show()
         self._about.raise_()
         self._about.activateWindow()
+
+    def show_settings(self) -> None:
+        self.settings.show()
+        self.settings.raise_()
+        self.settings.activateWindow()
+        for tab in self.settings.gun_tabs:
+            tab.refresh()
 
     def calibrate(self, slot: int = 0) -> None:
         self.settings.gun_tabs[slot].refresh()
@@ -88,7 +90,7 @@ class Tray(QSystemTrayIcon):
         tip = f"{APP_NAME.split()[0]} — " + " · ".join(parts)
         self.setToolTip(f"{tip} ({t('tray.paused').split(': ')[-1]})" if paused else tip)
         for act, s in zip(self._calibrate_actions, states):
-            act.setEnabled(s != "unassigned")
+            act.setEnabled(s != "unassigned" and not self.engine.calibrating)
         self.pause_action.setText(t("tray.resume" if user_pause else "tray.pause", hotkey=self.hotkey()))
         status = "warn" if paused or state in ("connecting", "needs_replug") else "ok" if state == "active" else "off"
         self.setIcon(status_icon(status))
