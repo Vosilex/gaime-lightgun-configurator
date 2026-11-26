@@ -228,7 +228,7 @@ def test_no_monitors_does_not_crash_sample_path():
 
 
 # --- pause (owner request: pause while settings are open, manual toggle) --------------
-def test_paused_engine_moves_and_clicks_nothing_but_keeps_reading():
+def test_paused_engine_does_not_move_the_cursor_but_buttons_work():
     p = Profile(PORT)
     p.mapping["A"] = Action("mouse", "right")
     eng, out, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]))
@@ -236,32 +236,24 @@ def test_paused_engine_moves_and_clicks_nothing_but_keeps_reading():
     eng.set_paused("settings", True)
     FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
     eng.on_key(PORT, "A", True)
-    assert out.calls == []
+    assert out.calls == [("mouse", "left", True), ("mouse", "right", True)]
     assert eng.last_raw(PORT).x == 5000 and eng.buttons(PORT)["TRIGGER"] is True
     assert eng.paused is True
 
 
-def test_pause_releases_held_outputs_and_resume_needs_all_reasons_cleared():
+def test_pause_keeps_held_trigger_and_resume_needs_all_reasons_cleared():
     eng, out, _, _ = make_engine()
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
     eng.set_paused("user", True)
+    assert out.calls[-1] == ("mouse", "left", True)
+    FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
     assert out.calls[-1] == ("mouse", "left", False)
     eng.set_paused("settings", True)
     eng.set_paused("user", False)
     assert eng.paused is True
     eng.set_paused("settings", False)
     assert eng.paused is False
-
-
-def test_trigger_held_through_resume_does_not_click():
-    eng, out, _, _ = make_engine()
-    eng.start()
-    eng.set_paused("settings", True)
-    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
-    eng.set_paused("settings", False)
-    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
-    assert ("mouse", "left", True) not in out.calls
 
 
 def test_calibration_listener_works_while_paused():
@@ -487,8 +479,8 @@ def test_poll_calls_output_poll_only_for_assigned_slot_and_close_on_unassign():
     assert out1.closed == 1 and eng.slot_state(1) == "unassigned"
 
 
-def test_pause_stops_only_the_mouse():
-    """Owner request: pause blocks the cursor and mouse clicks only, so buttons can be bound in an emulator."""
+def test_pause_stops_only_cursor_movement():
+    """Owner request: pause only stops the cursor moving, so buttons can be bound in an emulator."""
     eng, out0, out1, _ = two_gun_engine(guns=(GUN, GUN_B))
     eng.start()
     eng.assign(1, PORT_B)
@@ -501,10 +493,11 @@ def test_pause_stops_only_the_mouse():
     reader_for(PORT).on_sample(TouchSample(True, True, 5000, 5000))
     eng.on_key(PORT, "A", True)
     eng.on_key(PORT, "B", True)
-    assert out0.calls == [("key", 0x20, True)]  # cursor gun: no move, click or offscreen shot; keys still work
+    # cursor gun: no move and no offscreen shot (it moves the cursor); trigger and keys work
+    assert out0.calls == [("mouse", "left", True), ("key", 0x20, True)]
     reader_for(PORT_B).on_sample(TouchSample(True, True, 5000, 5000))
     eng.on_key(PORT_B, "B", True)
-    assert out1.calls == [("move", 960, 540), ("joy", 1, True)]  # vJoy gun keeps working, but no real mouse click
+    assert out1.calls == [("move", 960, 540), ("joy", 1, True), ("mouse", "right", True)]  # vJoy gun unaffected
 
 
 def test_pause_keeps_held_joystick_and_keys_and_releases_them_later():
@@ -556,16 +549,12 @@ def test_new_port_does_not_steal_slot0_while_its_gun_is_present():
     assert [s.port_id for s in eng.config.slots] == [PORT, None]
 
 
-def test_pause_and_stop_release_a_slot_that_lost_its_gun():
+def test_stop_releases_a_slot_that_lost_its_gun():
     eng, out0, _, _ = two_gun_engine()
     eng.start()
     eng.assign(1, PORT)
     eng._dispatch(0, "TRIGGER", True)  # stale sample that raced the reassignment
     assert ("mouse", "left", True) in out0.calls
-    eng.set_paused("user", True)
-    assert out0.calls[-1] == ("mouse", "left", False)
-    eng.set_paused("user", False)
-    eng._dispatch(0, "TRIGGER", True)
     eng.stop()
     assert out0.calls[-1] == ("mouse", "left", False)
 

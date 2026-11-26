@@ -78,11 +78,9 @@ class Mapper:
                 finally:
                     self._shot_lock.release()
 
-    def release_all(self, kind: str | None = None) -> None:
-        """Send 'up' for everything held, or only for outputs of one kind ("mouse", "key", "joy")."""
+    def release_all(self) -> None:
         with self._held_lock:
-            held = {o for o in self._held if kind is None or o[0] == kind}
-            self._held -= held
+            held, self._held = self._held, set()
         for out in held:
             self._emit(out, False)
 

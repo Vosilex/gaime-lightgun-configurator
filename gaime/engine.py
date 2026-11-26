@@ -243,26 +243,20 @@ class Engine:
         return bool(self._pause_reasons)
 
     def set_paused(self, reason: str, on: bool) -> None:
-        """Pause the mouse only (cursor movement, clicks, offscreen click); keys and vJoy keep working
-        so buttons can still be bound in an emulator. Paused while any reason is set."""
+        """Pause cursor movement only; buttons and vJoy keep working so they can still be bound
+        in an emulator. Paused while any reason is set."""
         with self._lock:
-            was = self.paused
             (self._pause_reasons.add if on else self._pause_reasons.discard)(reason)
-            if self.paused and not was:
-                for sl in self._slots:
-                    if sl.mapper is not None:
-                        sl.mapper.release_all("mouse")
 
     def _moves_cursor(self, slot: int) -> bool:
         return not is_vjoy(self.config.slots[slot].output)
 
     def _blocked(self, slot: int, name: str) -> bool:
-        """While paused: no real mouse clicks, and no offscreen shot on the cursor (it is a click too)."""
-        if not self.paused:
+        """While paused: no offscreen shot on the cursor (it moves the cursor off the screen)."""
+        if not (self.paused and self._moves_cursor(slot)):
             return False
         a = self.config.slots[slot].mapping.get(name)
-        kind = a.kind if a else "none"
-        return kind == "mouse" or (kind == "offscreen" and self._moves_cursor(slot))
+        return a is not None and a.kind == "offscreen"
 
     def toggle_user_pause(self) -> bool:
         """Global hotkey / tray toggle. Returns the new manual-pause state."""
@@ -460,7 +454,7 @@ class Engine:
         if s.trigger != g.prev_trigger:
             g.prev_trigger = s.trigger
             g.buttons["TRIGGER"] = s.trigger
-            if not self._blocked(slot, "TRIGGER"):  # a click blocked by pause stays off after resume
+            if not self._blocked(slot, "TRIGGER"):
                 self._dispatch(slot, "TRIGGER", s.trigger)
 
     def on_key(self, port: str, button: str, down: bool) -> None:
