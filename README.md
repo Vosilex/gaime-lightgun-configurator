@@ -29,7 +29,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 - **Only mapped keys reach Windows**, once the gun's keyboard interface uses the WinUSB driver (optional, see below). The program detects the driver automatically.
 - **Pause shortcut** (default `Ctrl+Shift+Q`, remappable) so the gun stops moving your cursor when you're not playing.
 - **Game monitor switch:** the gun follows the monitor you choose, and the calibration carries over.
-- **Two guns:** Gun 1 drives the mouse cursor, Gun 2 drives a **vJoy** virtual joystick, so a game can see two separate players.
+- **Two guns, output per gun:** each gun drives either the mouse cursor or its own **vJoy** virtual joystick, so a game can see separate players.
 - Polish and English interface, tray notifications that you can turn off, start with Windows.
 - A read-only preview of the gun's camera stream (diagnostics only, see [Limitations](#limitations)).
 
@@ -106,19 +106,25 @@ To undo it: in Device Manager, uninstall that device (with "delete the driver"),
 
 ## Two guns
 
-The settings window has a tab per gun: **Gun 1** and **Gun 2**. At the top of each tab, pick which physical gun (USB port) it uses. A gun can belong to only one tab at a time, and each tab has its own calibration, game monitor and button mapping.
+The settings window has a tab per gun: **Gun 1** and **Gun 2**. In each tab you choose:
+- **Gun:** which physical gun (USB port) the tab uses.
+- **Output:** how the gun reaches the game:
+  - **Mouse cursor:** works in every emulator and game, but only one tab can have it, because Windows has a single cursor.
+  - **vJoy Device N:** a virtual joystick (aim → X/Y axes, buttons → joystick buttons), so games see a separate player. Every tab can use vJoy, each with its own device number.
 
-| Tab | Output | Buttons by default |
+A gun and an output each belong to one tab at a time. Picking an output that the other tab uses **swaps** the two tabs' outputs. Each tab has its own calibration, game monitor and button mapping. By default, Gun 1 uses the cursor and Gun 2 uses vJoy Device 1.
+
+| Output | Buttons by default | Offscreen shot |
 |---|---|---|
-| Gun 1 | the mouse cursor (trigger = left click) | trigger → left mouse button |
-| Gun 2 | **vJoy Device 1**: aim → X/Y axes (the game monitor maps to the full axis range) | trigger, A, B, Coin, Pause → joystick buttons 1–5 |
+| Mouse cursor | trigger → left mouse button | clicks the game monitor's top-left corner |
+| vJoy Device N | trigger, A, B, Coin, Pause → joystick buttons 1–5 | presses the reserved **button 8**; bind it to the emulator's *Reload* input |
 
-To use Gun 2:
-1. Install [vJoy](https://github.com/jshafer817/vJoy/releases). Its default *vJoy Device 1* already has the X/Y axes and 8 buttons it needs.
-2. In the **Gun 2** tab, select the gun. The tab shows the vJoy status, e.g. *ready*, *not installed*, or *used by another program*.
-3. In the emulator, bind Player 2's gun aim to the vJoy X/Y axes and its trigger to button 1. **Offscreen shot** on Gun 2 presses the reserved **button 8**: a joystick can't point outside the screen, so bind button 8 to the emulator's *Reload* input (Flycast and MAME have one). MAME supports lightguns on joystick axes. Emulators that only accept a mouse as a lightgun can't take a second gun, because Windows has just one cursor.
+To use vJoy:
+1. Install [vJoy](https://github.com/jshafer817/vJoy/releases). Its default *vJoy Device 1* already has the X/Y axes and 8 buttons it needs. To put **both guns on vJoy**, also enable **Device 2** in *Configure vJoy*.
+2. In the gun's tab, choose the vJoy device under **Output**. The tab shows the vJoy status: *ready*, *not installed*, *used by another program*, or *device does not exist*.
+3. In the emulator, bind that player's gun aim to the device's X/Y axes, the trigger to button 1, and *Reload* to button 8. MAME and Flycast support lightguns on joystick axes. Emulators that only accept a mouse as a lightgun need the cursor output.
 
-You can test Gun 2 with a single gun: move it to the Gun 2 tab and watch `JoyMonitor.exe` (in the vJoy folder) follow your aim. The mouse cursor stays still.
+You can test vJoy with a single gun: set its tab's output to vJoy and watch `JoyMonitor.exe` (in the vJoy folder) follow your aim. The mouse cursor stays still.
 
 ## Usage tips
 
@@ -142,7 +148,7 @@ The program fits a perspective transform (homography) from 9 calibration shots. 
 
 ## Limitations
 
-- **Two guns** at most: Gun 1 is always the cursor and Gun 2 always vJoy.
+- **Two guns** at most, and only one of them can use the mouse cursor.
 - **No rumble** and **no real camera image.** Both would need commands sent to the gun, and this project deliberately sends none. Without commands, the camera only streams a test pattern.
 - The **pedal** from the gun's game system is not a USB device: Windows does not detect it at all. Using it on a PC would need a USB button encoder.
 - Accuracy is about 1–3% of the screen width at 2 m, which is the limit of the gun's own tracking.

@@ -40,7 +40,6 @@ def main() -> int:
     from gaime.hidhide import HidHide
     from gaime.hotkey import hotkey_text
     from gaime.keys import GlobalHotkey, GunKeyListener
-    from gaime.output_cursor import CursorOutput
     from gaime.ui.settings_window import SettingsWindow
     from gaime.ui.tray import Tray
 
@@ -62,9 +61,7 @@ def main() -> int:
         except OSError:
             pass  # unwritable APPDATA must not crash the app; settings stay in memory
 
-    from gaime.output_vjoy import VJoyOutput
-    engine = Engine(cfg, hidhide, [CursorOutput(), VJoyOutput(1)], app_paths=_whitelist_paths(),
-                    on_config_changed=save)
+    engine = Engine(cfg, hidhide, app_paths=_whitelist_paths(), on_config_changed=save)
     keys = GunKeyListener(engine.on_key)
     keys.start()
     engine.start()

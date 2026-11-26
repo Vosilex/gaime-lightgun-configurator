@@ -161,3 +161,15 @@ def test_load_vjoy_returns_none_for_dll_without_exports(tmp_path, monkeypatch):
 
     monkeypatch.setattr(ov.ctypes, "WinDLL", lambda path: NoExports())
     assert ov.load_vjoy(str(fake)) is None
+
+
+def test_existing_devices():
+    from gaime.output_vjoy import existing_devices
+
+    class Dll(FakeVJoyDll):
+        def GetVJDStatus(self, dev):
+            return 1 if dev in (1, 3) else 3
+
+    assert existing_devices(dll=Dll()) == [1, 3]
+    assert existing_devices(dll=FakeVJoyDll(enabled=False)) == []
+    assert existing_devices(loader=lambda: None) == []

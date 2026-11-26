@@ -6,7 +6,8 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGr
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from gaime.calibration import retarget_homography
-from gaime.config import JOY_SLOT, Action
+from gaime.config import Action, is_vjoy, vjoy_device
+from gaime.output_vjoy import existing_devices
 from gaime.constants import INPUTS
 from gaime.geometry import list_monitors
 from gaime.i18n import t
@@ -63,9 +64,12 @@ class GunTab(QWidget):
         self.port_combo = QComboBox()
         self.port_combo.activated.connect(lambda _i: self.port_chosen())
         top.addRow(t("gun.select"), self.port_combo)
-        self.output_label = QLabel()
-        self.output_label.setWordWrap(True)
-        top.addRow(t("gun.output"), self.output_label)
+        self.output_combo = QComboBox()
+        self.output_combo.activated.connect(lambda _i: self.output_chosen())
+        top.addRow(t("gun.output"), self.output_combo)
+        self.output_status = QLabel()
+        self.output_status.setWordWrap(True)
+        top.addRow("", self.output_status)
         lay.addLayout(top)
 
         self.status = QLabel()
@@ -196,7 +200,28 @@ class GunTab(QWidget):
         self._set_draft(self._mapping_state())
         self._load_profile()
 
+    def _fill_outputs(self) -> None:
+        devices = sorted(set(existing_devices() or [1]) | ({vjoy_device(self.profile.output)} - {None}))
+        self.output_combo.blockSignals(True)
+        self.output_combo.clear()
+        self.output_combo.addItem(t("gun.output.cursor"), "cursor")
+        for n in devices:
+            self.output_combo.addItem(t("gun.output.vjoy_n", n=n), f"vjoy:{n}")
+        self.output_combo.setCurrentIndex(max(self.output_combo.findData(self.profile.output), 0))
+        self.output_combo.blockSignals(False)
+
+    def output_chosen(self) -> None:
+        """Immediate: swaps with the other tab if it had this output; unsaved mapping edits are dropped."""
+        spec = self.output_combo.currentData()
+        if spec is None or spec == self.profile.output:
+            return
+        self._draft = None
+        self.engine.set_output(self.slot, spec)
+        self.save_config()
+        self._load_profile()
+
     def _load_profile(self) -> None:
+        self._fill_outputs()
         state = self._mapping_state()
         self.save_button.setEnabled(self._draft is not None)
         self.cancel_button.setEnabled(self._draft is not None)
@@ -207,7 +232,7 @@ class GunTab(QWidget):
             self.monitor_combo.addItem(f"{m.device}  {m.w}x{m.h}{suffix}", m.device)
         cur, _ = self.engine.monitor_for(self.slot)
         self.monitor_combo.setCurrentIndex(max(self.monitor_combo.findData(cur.device), 0))
-        choices = CHOICES(self.slot)
+        choices = CHOICES(self.profile.output)
         for name, cb in self.combos.items():
             cb.blockSignals(True)
             cb.clear()
@@ -228,7 +253,7 @@ class GunTab(QWidget):
             add_choices(joystick=True)  # joystick buttons last (tab 2 only)
             cb.setMaxVisibleItems(cb.count())  # show every option without scrolling
             cb.blockSignals(False)
-            self.offscreen_hints[name].setVisible(self.slot == JOY_SLOT and a.kind == "offscreen")
+            self.offscreen_hints[name].setVisible(is_vjoy(self.profile.output) and a.kind == "offscreen")
         for spin, val in ((self.hold, state["hold"]), (self.settle, state["settle"])):
             spin.blockSignals(True)
             spin.setValue(val)
@@ -248,7 +273,7 @@ class GunTab(QWidget):
             if dlg.exec() and dlg.vk:
                 mapping[name] = Action("key", f"0x{dlg.vk:02X}")
         elif isinstance(data, int):
-            mapping[name] = CHOICES(self.slot)[data][1]
+            mapping[name] = CHOICES(self.profile.output)[data][1]
         self._set_draft({**state, "mapping": mapping})  # applied only on Save
         self._load_profile()
 
@@ -290,15 +315,19 @@ class GunTab(QWidget):
     # periodic -----------------------------------------------------------------------------
     def _output_text(self) -> str:
         out = self.engine.output(self.slot)
-        if hasattr(out, "status"):
+        if is_vjoy(self.profile.output) and hasattr(out, "status"):
             st = out.status()
             color = "#2e7d32" if st == "ok" else "#757575" if st == "free" else "#c62828"
-            return f"<span style='color:{color}'>{t('gun.output.vjoy', status=t('vjoy.' + st))}</span>"
-        return t("gun.output.cursor")
+            return f"<span style='color:{color}'>vJoy: {t('vjoy.' + st, n=vjoy_device(self.profile.output))}</span>"
+        return ""
+
 
     def refresh(self) -> None:
         self._refresh_ports()
-        self.output_label.setText(self._output_text())
+        if self.output_combo.currentData() != self.profile.output:  # changed from the other tab (swap)
+            self._draft = None  # the engine re-mapped this tab for its new output; old edits no longer apply
+            self._loaded_for = object()
+        self.output_status.setText(self._output_text())
         if self._loaded_for != self.port:
             self._loaded_for = self.port
             self._load_profile()

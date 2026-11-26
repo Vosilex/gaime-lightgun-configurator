@@ -558,3 +558,74 @@ def test_output_poll_error_does_not_stop_the_guns():
                  vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(), key_driver=lambda p: None)
     eng.start()
     assert eng.status() == {PORT: "active"}
+
+
+# --- per-tab output select -------------------------------------------------------------------
+class RecordingFactory:
+    def __init__(self):
+        self.made = []
+
+    def __call__(self, spec):
+        out = PollingOutput()
+        out.spec = spec
+        self.made.append(out)
+        return out
+
+
+def engine_with_factory(cfg=None, guns=(GUN,)):
+    fac = RecordingFactory()
+    eng = Engine(cfg or Config(), FakeHidHide(), output_factory=fac, find=lambda: list(guns),
+                 reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080),
+                 spawn=lambda fn: fn(), key_driver=lambda p: None)
+    return eng, fac
+
+
+def test_outputs_built_from_config_by_factory():
+    eng, fac = engine_with_factory()
+    assert [o.spec for o in fac.made] == ["cursor", "vjoy:1"]
+    assert eng.output(0).spec == "cursor" and eng.output(1).spec == "vjoy:1"
+
+
+def test_set_output_moves_cursor_and_swaps():
+    eng, fac = engine_with_factory()
+    eng.start()
+    eng.set_output(1, "cursor")
+    assert [s.output for s in eng.config.slots] == ["vjoy:1", "cursor"]
+    assert eng.output(0).spec == "vjoy:1" and eng.output(1).spec == "cursor"
+
+
+def test_swap_releases_and_closes():
+    eng, fac = engine_with_factory()
+    eng.start()
+    old_cursor, old_vjoy = eng.output(0), eng.output(1)
+    reader_for(PORT).on_sample(TouchSample(True, True, 5000, 5000))  # slot 0 holds the left button
+    eng.set_output(1, "cursor")
+    assert ("mouse", "left", False) in old_cursor.calls
+    assert old_vjoy.closed == 1 and old_cursor.closed == 1
+
+
+def test_default_mapping_follows_output():
+    eng, _ = engine_with_factory()
+    eng.start()
+    eng.set_output(0, "vjoy:2")
+    assert eng.config.slots[0].mapping["TRIGGER"] == Action("joy", "1")
+    eng.set_output(0, "cursor")
+    assert eng.config.slots[0].mapping["TRIGGER"] == Action("mouse", "left")
+
+
+def test_custom_mapping_kept_joy_dropped_on_cursor():
+    eng, _ = engine_with_factory()
+    eng.start()
+    m = eng.config.slots[1].mapping
+    m["A"] = Action("key", "0x1B")  # customised -> not the vJoy default any more
+    eng.set_output(1, "cursor")
+    m = eng.config.slots[1].mapping
+    assert m["A"] == Action("key", "0x1B") and m["TRIGGER"] == Action("none") and m["B"] == Action("none")
+
+
+def test_both_slots_on_vjoy():
+    eng, fac = engine_with_factory()
+    eng.start()
+    eng.set_output(0, "vjoy:2")
+    assert [s.output for s in eng.config.slots] == ["vjoy:2", "vjoy:1"]
+    assert not any(o.spec == "cursor" for o in (eng.output(0), eng.output(1)))

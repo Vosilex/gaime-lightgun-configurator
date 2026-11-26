@@ -7,3 +7,5 @@ def _no_real_hardware(monkeypatch):
     import gaime.devices
     monkeypatch.setattr(gaime.devices, "kbd_interface_service", lambda port_id: None)
     monkeypatch.setattr(gaime.devices, "port_address", lambda port_id: None)
+    import gaime.output_vjoy
+    monkeypatch.setattr(gaime.output_vjoy, "load_vjoy", lambda *a, **k: None)  # never the real vJoy
