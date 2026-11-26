@@ -460,3 +460,14 @@ def test_calibration_info_and_button_share_one_row(setup):
     assert info.top() < button.bottom() and button.top() < info.bottom()  # vertically overlapping = same row
     assert info.right() <= button.left()
     w.hide()
+
+
+def test_monitor_list_refreshes_when_the_dropdown_opens(setup, monkeypatch):
+    w = setup[0]
+    third = Monitor(r"\.\DISPLAY7", 3840, 0, 1280, 1024, False)
+    monkeypatch.setattr("gaime.ui.settings_window.list_monitors", lambda: [PRIM, SEC, third])
+    assert w.monitor_combo.findData(third.device) < 0
+    w.monitor_combo.showPopup()
+    assert w.monitor_combo.findData(third.device) >= 0
+    assert w.monitor_combo.currentData() == PRIM.device  # current choice kept
+    w.monitor_combo.hidePopup()

@@ -10,6 +10,7 @@ from gaime.hotkey import DEFAULT_HOTKEY, hotkey_text, valid_hotkey, win_mods_fro
 from gaime.i18n import LANGUAGE_NAMES, LANGUAGES, current, t
 from gaime.ui.assets import app_icon
 from gaime.ui.gun_tab import GunTab
+from gaime.ui.widgets import RefreshingComboBox
 
 
 class HotkeyDialog(QDialog):
@@ -80,7 +81,7 @@ class SettingsWindow(QWidget):
         root.addLayout(bottom)
         mon_row = QHBoxLayout()
         mon_row.addWidget(QLabel(t("game_monitor")))
-        self.monitor_combo = QComboBox()
+        self.monitor_combo = RefreshingComboBox(on_open=self._fill_monitors)  # re-read monitors when opened
         self.monitor_combo.activated.connect(lambda _i: self.game_monitor_chosen())
         mon_row.addWidget(self.monitor_combo, 1)
         root.addLayout(mon_row)
