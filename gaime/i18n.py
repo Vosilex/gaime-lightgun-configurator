@@ -39,6 +39,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "game_monitor": {"pl": "Monitor gry:", "en": "Game monitor:"},
     "primary": {"pl": "(główny)", "en": "(primary)"},
     "calibrate": {"pl": "Kalibruj", "en": "Calibrate"},
+    "mapping.save": {"pl": "Zapisz", "en": "Save"},
+    "mapping.cancel": {"pl": "Anuluj", "en": "Cancel"},
     "mapping": {"pl": "Mapowanie przycisków", "en": "Button mapping"},
     "offscreen_hold": {"pl": "Strzał poza ekran — przytrzymanie:", "en": "Offscreen shot — hold:"},
     "offscreen_settle": {"pl": "Strzał poza ekran — odczekanie:", "en": "Offscreen shot — settle:"},

@@ -204,3 +204,39 @@ def test_offscreen_hint_under_the_select_only_in_tab2(setup):
     assert all(h.isHidden() for h in tab1.offscreen_hints.values())
     # the vJoy status line no longer mentions the reload button
     assert "przycisk 8" not in sw.t("vjoy.ok") and "button 8" not in sw.t("vjoy.ok")
+
+
+# --- mapping changes need Save (owner: too easy to change by accident) ---------------------
+def choose(tab, name, text):
+    cb = tab.combos[name]
+    cb.setCurrentIndex([cb.itemText(i) for i in range(cb.count())].index(text))
+    tab.mapping_chosen(name)
+
+
+def test_mapping_change_is_a_draft_until_saved(setup):
+    from gaime.config import Action
+    w, eng, out, saves = setup
+    tab = w.gun_tabs[0]
+    assert not tab.save_button.isEnabled() and not tab.cancel_button.isEnabled()
+    saves.clear()
+    choose(tab, "A", "Mysz: prawy")
+    assert eng.config.slots[0].mapping["A"] == Action("none") and saves == []
+    assert tab.save_button.isEnabled() and tab.cancel_button.isEnabled()
+    eng.on_key(PORT, "A", True)
+    assert ("mouse", "right", True) not in out.calls  # the gun still uses the saved mapping
+    tab.save_mapping()
+    assert eng.config.slots[0].mapping["A"] == Action("mouse", "right") and saves
+    assert not tab.save_button.isEnabled()
+
+
+def test_cancel_restores_the_saved_mapping_and_timings(setup):
+    from gaime.config import Action
+    w, eng, _, _ = setup
+    tab = w.gun_tabs[0]
+    choose(tab, "TRIGGER", "Brak")
+    tab.hold.setValue(200)
+    assert tab.save_button.isEnabled()
+    tab.cancel_mapping()
+    assert tab.combos["TRIGGER"].currentText() == "Mysz: lewy" and tab.hold.value() == 50
+    assert eng.config.slots[0].mapping["TRIGGER"] == Action("mouse", "left")
+    assert eng.config.slots[0].offscreen_hold_ms == 50 and not tab.save_button.isEnabled()

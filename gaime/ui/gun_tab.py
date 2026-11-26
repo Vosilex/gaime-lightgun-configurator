@@ -121,11 +121,21 @@ class GunTab(QWidget):
         self.settle.valueChanged.connect(self.timings_changed)
         f.addRow(t("offscreen_hold"), self.hold)
         f.addRow(t("offscreen_settle"), self.settle)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        self.cancel_button = QPushButton(t("mapping.cancel"))
+        self.cancel_button.clicked.connect(self.cancel_mapping)
+        buttons.addWidget(self.cancel_button)
+        self.save_button = QPushButton(t("mapping.save"))
+        self.save_button.clicked.connect(self.save_mapping)
+        buttons.addWidget(self.save_button)
+        f.addRow(buttons)
         self.driver_info = QLabel()
         self.driver_info.setWordWrap(True)
         self.driver_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
         f.addRow(self.driver_info)
         lay.addWidget(mp)
+        self._draft: dict | None = None  # unsaved mapping edits (mapping / hold / settle)
         lay.addStretch(1)
         self.refresh()
 
@@ -157,8 +167,39 @@ class GunTab(QWidget):
         self.port_combo.setCurrentIndex(max(self.port_combo.findData(self.port), 0))
         self.port_combo.blockSignals(False)
 
-    def _load_profile(self) -> None:
+    def _mapping_state(self) -> dict:
+        """The mapping shown in the tab: the unsaved draft if there is one, else the saved profile."""
+        if self._draft is not None:
+            return self._draft
         p = self.profile
+        return {"mapping": dict(p.mapping), "hold": p.offscreen_hold_ms, "settle": p.offscreen_settle_ms}
+
+    def _set_draft(self, draft: dict) -> None:
+        p = self.profile
+        saved = {"mapping": dict(p.mapping), "hold": p.offscreen_hold_ms, "settle": p.offscreen_settle_ms}
+        self._draft = None if draft == saved else draft
+        dirty = self._draft is not None
+        self.save_button.setEnabled(dirty)
+        self.cancel_button.setEnabled(dirty)
+
+    def save_mapping(self) -> None:
+        if self._draft is None:
+            return
+        p = self.profile
+        p.mapping = dict(self._draft["mapping"])
+        p.offscreen_hold_ms, p.offscreen_settle_ms = self._draft["hold"], self._draft["settle"]
+        self._set_draft(self._mapping_state())
+        self._changed()
+
+    def cancel_mapping(self) -> None:
+        self._draft = None
+        self._set_draft(self._mapping_state())
+        self._load_profile()
+
+    def _load_profile(self) -> None:
+        state = self._mapping_state()
+        self.save_button.setEnabled(self._draft is not None)
+        self.cancel_button.setEnabled(self._draft is not None)
         self.monitor_combo.clear()
         self._monitors = list_monitors()
         for m in self._monitors:
@@ -170,7 +211,7 @@ class GunTab(QWidget):
         for name, cb in self.combos.items():
             cb.blockSignals(True)
             cb.clear()
-            a = p.mapping[name]
+            a = state["mapping"][name]
 
             def add_choices(joystick: bool) -> None:
                 for i, (label, choice) in enumerate(choices):
@@ -188,7 +229,7 @@ class GunTab(QWidget):
             cb.setMaxVisibleItems(cb.count())  # show every option without scrolling
             cb.blockSignals(False)
             self.offscreen_hints[name].setVisible(self.slot == JOY_SLOT and a.kind == "offscreen")
-        for spin, val in ((self.hold, p.offscreen_hold_ms), (self.settle, p.offscreen_settle_ms)):
+        for spin, val in ((self.hold, state["hold"]), (self.settle, state["settle"])):
             spin.blockSignals(True)
             spin.setValue(val)
             spin.blockSignals(False)
@@ -200,14 +241,15 @@ class GunTab(QWidget):
         self._ports_shown = ()
 
     def mapping_chosen(self, name: str) -> None:
-        p, data = self.profile, self.combos[name].currentData()
+        state = self._mapping_state()
+        mapping, data = dict(state["mapping"]), self.combos[name].currentData()
         if data == "capture":
             dlg = KeyCaptureDialog(self)
             if dlg.exec() and dlg.vk:
-                p.mapping[name] = Action("key", f"0x{dlg.vk:02X}")
+                mapping[name] = Action("key", f"0x{dlg.vk:02X}")
         elif isinstance(data, int):
-            p.mapping[name] = CHOICES(self.slot)[data][1]
-        self._changed()
+            mapping[name] = CHOICES(self.slot)[data][1]
+        self._set_draft({**state, "mapping": mapping})  # applied only on Save
         self._load_profile()
 
     def monitor_chosen(self) -> None:
@@ -227,9 +269,7 @@ class GunTab(QWidget):
         self._changed()
 
     def timings_changed(self) -> None:
-        p = self.profile
-        p.offscreen_hold_ms, p.offscreen_settle_ms = self.hold.value(), self.settle.value()
-        self._changed()
+        self._set_draft({**self._mapping_state(), "hold": self.hold.value(), "settle": self.settle.value()})
 
     def start_calibration(self) -> None:
         if self.cal_window is not None or not self.port:
