@@ -56,6 +56,8 @@ powershell -ExecutionPolicy Bypass -File tools\ignore-serial.ps1
 
 Run it in an **administrator** PowerShell, then unplug the gun and plug it back in. The script changes one registry value; the command to undo it is inside the script.
 
+You can also skip the script: if this setting is missing, the gun tab says so and offers a **Fix** button. The button adds the same registry value after a Windows administrator (UAC) prompt.
+
 ### 3. Run GAIME Lightgun
 
 **Prebuilt:** run `GaimeLightgun.exe` from the release folder. Keep the whole `GaimeLightgun` folder together.
@@ -70,7 +72,7 @@ python -m venv .venv
 .venv\Scripts\python run_gaime.pyw
 ```
 
-The program registers itself with HidHide on start. The **first time** you run it, the settings window may say *"unplug and replug the gun"*: Windows was already holding the device. Replug it once, on the same port.
+The program registers itself with HidHide on start. The **first time** you run it, the settings window may say *"unplug and replug the gun"*: Windows was already holding the device. **Unplug and replug the gun.** If the tab still says *"unplug and replug"*, do it **once more**: on the first plug-in after the serial-number change, the program is only adding the gun's new, now stable ID to HidHide. Use the same USB port each time.
 
 The program lives in the tray (look under the `^` arrow next to the clock). Double-click the icon to open the settings.
 

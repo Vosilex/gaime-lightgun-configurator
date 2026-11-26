@@ -68,6 +68,16 @@ STRINGS: dict[str, dict[str, str]] = {
                       "en": "Gun given back to Windows. Unplug and replug it to use it as a plain touch device."},
     "note.recalibrate_size": {"pl": "Monitor gry ma inne wymiary niż ten z kalibracji — dla najlepszej dokładności skalibruj ponownie.",
                               "en": "The game monitor has a different size than the calibrated one — calibrate again for best accuracy."},
+    "serial.missing": {"pl": "Windows nie ma ustawienia „ignoruj numer seryjny” dla tego pistoletu — przy każdym podłączeniu "
+                             "dostaje on nowy identyfikator i program nie może go przejąć. Kliknij „Napraw”, potem odłącz i podłącz pistolet.",
+                       "en": "Windows lacks the “ignore serial number” setting for this gun — it gets a new ID on every plug-in, "
+                             "so the program cannot take it over. Click “Fix”, then unplug and replug the gun."},
+    "serial.fix": {"pl": "Napraw (wymaga uprawnień administratora)", "en": "Fix (needs administrator rights)"},
+    "serial.fixed": {"pl": "Ustawienie dodane — odłącz i podłącz pistolet.", "en": "Setting added — unplug and replug the gun."},
+    "serial.fix_failed": {"pl": "Nie udało się dodać ustawienia (anulowano okno administratora?). Możesz też uruchomić "
+                                "tools\\ignore-serial.ps1 jako administrator.",
+                          "en": "Could not add the setting (administrator prompt cancelled?). You can also run "
+                                "tools\\ignore-serial.ps1 as administrator."},
     "no_gun": {"pl": "Nie wykryto pistoletu GAIME. Podłącz go do USB.",
                "en": "No GAIME gun detected. Plug it into USB."},
     "state": {"pl": "Stan:", "en": "State:"},
