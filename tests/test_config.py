@@ -162,3 +162,11 @@ def test_output_helpers():
     assert default_mapping("vjoy:4")["TRIGGER"] == Action("joy", "1")
     assert default_mapping("cursor")["TRIGGER"] == Action("mouse", "left")
     assert Profile.for_slot(0, output="vjoy:1").mapping["TRIGGER"] == Action("joy", "1")
+
+
+def test_dedupe_moves_the_default_mapping_with_the_output(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"slots": [{"output": "cursor"}, {"output": "cursor"}]}))
+    assert load(p).slots[1].mapping["TRIGGER"] == Action("joy", "1")
+    p.write_text(json.dumps({"slots": [{"output": "vjoy:1"}, {"output": "vjoy:1"}]}))
+    assert load(p).slots[1].mapping["TRIGGER"] == Action("mouse", "left")

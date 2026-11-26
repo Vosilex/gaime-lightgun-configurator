@@ -318,13 +318,14 @@ class GunTab(QWidget):
         if is_vjoy(self.profile.output) and hasattr(out, "status"):
             st = out.status()
             color = "#2e7d32" if st == "ok" else "#757575" if st == "free" else "#c62828"
-            return f"<span style='color:{color}'>vJoy: {t('vjoy.' + st)}</span>"
+            return f"<span style='color:{color}'>vJoy: {t('vjoy.' + st, n=vjoy_device(self.profile.output))}</span>"
         return ""
 
 
     def refresh(self) -> None:
         self._refresh_ports()
         if self.output_combo.currentData() != self.profile.output:  # changed from the other tab (swap)
+            self._draft = None  # the engine re-mapped this tab for its new output; old edits no longer apply
             self._loaded_for = object()
         self.output_status.setText(self._output_text())
         if self._loaded_for != self.port:

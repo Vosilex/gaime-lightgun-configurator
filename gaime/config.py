@@ -149,14 +149,23 @@ def _profile_from(d: dict, slot: int) -> Profile:
     )
 
 
+def mapping_for_output(mapping: dict, old: str, new: str) -> dict:
+    """Default mapping follows the output; a customised one is kept (joystick buttons dropped for the cursor)."""
+    if mapping == default_mapping(old):
+        return default_mapping(new)
+    if is_vjoy(new):
+        return dict(mapping)
+    return {k: (Action("none") if a.kind == "joy" else a) for k, a in mapping.items()}
+
+
 def _dedupe_outputs(slots: list[Profile]) -> None:
-    """Each output belongs to one slot: a later duplicate gets the first free output."""
+    """Each output belongs to one slot: a later duplicate gets the first free output (mapping follows it)."""
     used: set[str] = set()
     for s in slots:
         if s.output in used:
-            s.output = next(o for o in all_outputs() if o not in used and o not in {x.output for x in slots})
-            s.mapping = {k: (a if a.kind != "joy" or is_vjoy(s.output) else Action("none"))
-                         for k, a in s.mapping.items()}
+            new = next(o for o in all_outputs() if o not in used and o not in {x.output for x in slots})
+            s.mapping = mapping_for_output(s.mapping, s.output, new)
+            s.output = new
         used.add(s.output)
 
 

@@ -4,7 +4,7 @@ import time
 from typing import Callable
 
 from gaime.calibration import apply_homography
-from gaime.config import Action, Config, Profile, default_mapping, is_vjoy, vjoy_device
+from gaime.config import Config, Profile, is_vjoy, mapping_for_output, vjoy_device
 from gaime.constants import INPUTS, RAW_MAX
 from gaime.devices import GunInfo, find_guns
 from gaime.geometry import Monitor, list_monitors, resolve_monitor, virtual_desktop
@@ -28,15 +28,6 @@ def default_output_factory(spec: str) -> Output:
         return VJoyOutput(vjoy_device(spec))
     from gaime.output_cursor import CursorOutput
     return CursorOutput()
-
-
-def _mapping_for_output(mapping: dict, old: str, new: str) -> dict:
-    """Default mapping follows the output; a customised one is kept (joystick buttons dropped for the cursor)."""
-    if mapping == default_mapping(old):
-        return default_mapping(new)
-    if is_vjoy(new):
-        return dict(mapping)
-    return {k: (Action("none") if a.kind == "joy" else a) for k, a in mapping.items()}
 
 
 class _Gun:
@@ -329,7 +320,7 @@ class Engine:
                 sl, p = self._slots[i], self.config.slots[i]
                 if hasattr(sl.output, "close"):
                     sl.output.close()  # e.g. give the vJoy device back
-                p.mapping = _mapping_for_output(p.mapping, p.output, new)
+                p.mapping = mapping_for_output(p.mapping, p.output, new)
                 p.output = new
                 sl.output = self._output_factory(new)
         self._poll_outputs()

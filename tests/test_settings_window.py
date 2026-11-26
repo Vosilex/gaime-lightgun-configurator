@@ -333,3 +333,28 @@ def test_vjoy_device_list_and_missing_status(setup, monkeypatch):
     assert "Configure vJoy" in tab1.output_status.text()
     w.gun_tabs[1].refresh()
     assert "Configure vJoy" not in w.gun_tabs[1].output_status.text()  # tab 2 keeps its own vJoy device
+
+
+# --- output-select review fixes -------------------------------------------------------------
+def test_swap_from_the_other_tab_discards_this_tabs_draft(setup):
+    from gaime.config import Action
+    w, eng, _, _ = setup
+    tab1, tab2 = w.gun_tabs
+    choose(tab1, "A", "Mysz: prawy")  # unsaved draft in tab 1 (cursor)
+    assert tab1.save_button.isEnabled()
+    tab2._load_profile()
+    tab2.output_combo.setCurrentIndex(tab2.output_combo.findData("cursor"))
+    tab2.output_chosen()  # tab 1 becomes vjoy:1
+    tab1.refresh()
+    assert not tab1.save_button.isEnabled()
+    assert tab1.combos["TRIGGER"].currentText() == "Joystick: przycisk 1"
+    assert eng.config.slots[0].mapping["TRIGGER"] == Action("joy", "1")
+
+
+def test_missing_vjoy_status_names_the_right_device(setup):
+    w, eng, _, _ = setup
+    eng.set_output(0, "vjoy:2")
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    tab1.refresh()
+    assert "urządzenie 2" in tab1.output_status.text() and "urządzenie 1" not in tab1.output_status.text()
