@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from gaime.config import Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device
+from gaime.config import SLOT_COUNT, Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device
 from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
 from gaime.output_vjoy import existing_devices
 from gaime.constants import INPUTS
@@ -203,7 +203,8 @@ class GunTab(QWidget):
         self._load_profile()
 
     def _fill_outputs(self) -> None:
-        devices = sorted(set(existing_devices() or [1]) | ({vjoy_device(self.profile.output)} - {None}))
+        per_tab = set(range(1, SLOT_COUNT + 1))  # always offer one device per tab; a disabled one shows "missing"
+        devices = sorted(per_tab | set(existing_devices()) | ({vjoy_device(self.profile.output)} - {None}))
         self.output_combo.blockSignals(True)
         self.output_combo.clear()
         self.output_combo.addItem(t("gun.output.cursor"), "cursor")

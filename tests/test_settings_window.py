@@ -304,6 +304,18 @@ def test_output_select_lists_cursor_and_vjoy_devices(setup, monkeypatch):
     assert items == ["Kursor myszy", "vJoy Device 1", "vJoy Device 2"] and tab1.output_combo.currentData() == "cursor"
 
 
+def test_output_select_always_lists_one_vjoy_device_per_tab(setup, monkeypatch):
+    monkeypatch.setattr("gaime.ui.gun_tab.existing_devices", lambda: [1])  # only device 1 enabled in vJoy
+    w, eng, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    items = [tab1.output_combo.itemText(i) for i in range(tab1.output_combo.count())]
+    assert items == ["Kursor myszy", "vJoy Device 1", "vJoy Device 2"]
+    tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("vjoy:2"))
+    tab1.output_chosen()
+    assert [s.output for s in eng.config.slots] == ["vjoy:2", "vjoy:1"]  # both guns on vJoy, cursor unused
+
+
 def test_choosing_cursor_in_tab2_swaps_with_tab1(setup):
     w, eng, _, saves = setup
     tab2 = w.gun_tabs[1]

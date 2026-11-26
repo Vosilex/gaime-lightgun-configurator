@@ -27,6 +27,7 @@ def test_port_label():
 
 def test_joystick_choices_only_for_vjoy_outputs():
     from gaime.config import Action
-    assert ("Joystick: przycisk 7", Action("joy", "7")) in CHOICES("vjoy:1")
+    joy = [a.value for _, a in CHOICES("vjoy:1") if a.kind == "joy"]
+    assert joy == ["1", "2", "3", "4", "5"]  # one joystick button per gun button
     assert ("Joystick: przycisk 8", Action("joy", "8")) not in CHOICES("vjoy:2")  # 8 is reserved for the offscreen reload
     assert not any(a.kind == "joy" for _, a in CHOICES("cursor"))
