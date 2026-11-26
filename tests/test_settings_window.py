@@ -188,3 +188,19 @@ def test_mapping_list_shows_every_option_and_key_capture_before_joystick(setup):
     texts = [cb.itemText(i) for i in range(cb.count())]
     assert cb.maxVisibleItems() >= cb.count()
     assert texts.index("Klawisz…") < texts.index("Joystick: przycisk 1")
+
+
+def test_offscreen_hint_under_the_select_only_in_tab2(setup):
+    from gaime.config import Action
+    w, eng, _, _ = setup
+    eng.assign(1, PORT)
+    eng.config.slots[1].mapping["B"] = Action("offscreen")
+    eng.config.slots[0].mapping["B"] = Action("offscreen")
+    tab1, tab2 = w.gun_tabs
+    for tab in (tab1, tab2):
+        tab._load_profile()
+    assert not tab2.offscreen_hints["B"].isHidden() and tab2.offscreen_hints["A"].isHidden()
+    assert "przeładowania" in tab2.offscreen_hints["B"].text() and "8" not in tab2.offscreen_hints["B"].text()
+    assert all(h.isHidden() for h in tab1.offscreen_hints.values())
+    # the vJoy status line no longer mentions the reload button
+    assert "przycisk 8" not in sw.t("vjoy.ok") and "button 8" not in sw.t("vjoy.ok")

@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGr
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from gaime.calibration import retarget_homography
-from gaime.config import Action
+from gaime.config import JOY_SLOT, Action
 from gaime.constants import INPUTS
 from gaime.geometry import list_monitors
 from gaime.i18n import t
@@ -103,11 +103,18 @@ class GunTab(QWidget):
         mp = QGroupBox(t("mapping"))
         f = QFormLayout(mp)
         self.combos: dict[str, QComboBox] = {}
+        self.offscreen_hints: dict[str, QLabel] = {}
         for name in INPUTS:
             cb = QComboBox()
             cb.activated.connect(lambda _i, n=name: self.mapping_chosen(n))
             self.combos[name] = cb
             f.addRow(input_label(name) + ":", cb)
+            hint = QLabel(t("offscreen.vjoy_hint"))  # gun 2: offscreen shot is a joystick button
+            hint.setWordWrap(True)
+            hint.setStyleSheet("color:#888;")
+            hint.setVisible(False)
+            self.offscreen_hints[name] = hint
+            f.addRow("", hint)
         self.hold = QSpinBox(minimum=10, maximum=500, suffix=" ms")
         self.settle = QSpinBox(minimum=0, maximum=500, suffix=" ms")
         self.hold.valueChanged.connect(self.timings_changed)
@@ -180,6 +187,7 @@ class GunTab(QWidget):
             add_choices(joystick=True)  # joystick buttons last (tab 2 only)
             cb.setMaxVisibleItems(cb.count())  # show every option without scrolling
             cb.blockSignals(False)
+            self.offscreen_hints[name].setVisible(self.slot == JOY_SLOT and a.kind == "offscreen")
         for spin, val in ((self.hold, p.offscreen_hold_ms), (self.settle, p.offscreen_settle_ms)):
             spin.blockSignals(True)
             spin.setValue(val)
