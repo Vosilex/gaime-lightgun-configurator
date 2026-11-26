@@ -14,7 +14,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "gun.port": {"pl": "Port USB {n} — {state}", "en": "USB port {n} — {state}"},
     "gun.output": {"pl": "Wyjście:", "en": "Output:"},
     "gun.output.cursor": {"pl": "Kursor myszy", "en": "Mouse cursor"},
-    "gun.output.vjoy": {"pl": "vJoy Device 1 — {status}", "en": "vJoy Device 1 — {status}"},
+    "gun.output.vjoy_n": {"pl": "vJoy Device {n}", "en": "vJoy Device {n}"},
     "gun.unassigned": {"pl": "Ta zakładka nie ma przypisanego pistoletu — wybierz go z listy powyżej.",
                        "en": "No gun is assigned to this tab — pick one in the list above."},
     "vjoy.ok": {"pl": "gotowy", "en": "ready"},

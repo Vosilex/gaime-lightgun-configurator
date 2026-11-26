@@ -37,12 +37,24 @@ def load_vjoy(path: str = VJOY_DLL):
     return dll
 
 
+def existing_devices(dll=None, loader=None) -> list[int]:
+    """vJoy devices 1..16 that exist in vJoy's configuration; [] when vJoy is not installed."""
+    if dll is None:
+        dll = (loader or load_vjoy)()
+    try:
+        if dll is None or not dll.vJoyEnabled():
+            return []
+        return [n for n in range(1, 17) if dll.GetVJDStatus(n) != VJD_MISSING]
+    except OSError:
+        return []
+
+
 class VJoyOutput:
     offscreen_needs_move = False  # the axes cover exactly the screen: offscreen = a dedicated button
-    def __init__(self, device_id: int = 1, dll=None, send=None, loader=load_vjoy):
+    def __init__(self, device_id: int = 1, dll=None, send=None, loader=None):
         self.device_id = device_id
         self._dll = dll
-        self._loader = loader if dll is None else None
+        self._loader = (loader or (lambda: load_vjoy())) if dll is None else None
         self._send = send
         self._status = "free"  # not used yet (slot without a gun) — poll() decides the real status
         self._acquired = False

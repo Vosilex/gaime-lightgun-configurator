@@ -32,6 +32,14 @@ class StatusOutput(FakeOutput):
         pass
 
 
+def fake_output_factory(spec):
+    if spec == "cursor":
+        return FakeOutput()
+    out = StatusOutput()
+    out.vjoy_status = "missing" if spec == "vjoy:2" else "ok"
+    return out
+
+
 class NoAutostart:
     def is_enabled(self):
         return False
@@ -42,7 +50,8 @@ def setup(app, monkeypatch):
     monkeypatch.setattr("gaime.ui.gun_tab.list_monitors", lambda: [PRIM, SEC])
     cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
     out = FakeOutput()
-    eng = Engine(cfg, FakeHidHide(), [out, StatusOutput()], find=lambda: [GUN], reader_factory=FakeReader,
+    eng = Engine(cfg, FakeHidHide(), [out, StatusOutput()], output_factory=fake_output_factory,
+                 find=lambda: [GUN], reader_factory=FakeReader,
                  monitors=lambda: [PRIM, SEC], vdesk=lambda: (0, 0, 3840, 1080), spawn=lambda fn: fn(),
                  key_driver=lambda p: None)
     eng.start()
@@ -163,8 +172,8 @@ def test_tab2_lists_joystick_buttons_tab1_does_not(setup):
 def test_vjoy_status_text_shown_in_tab2(setup):
     w = setup[0]
     w.gun_tabs[1].refresh()
-    assert "vJoy" in w.gun_tabs[1].output_label.text() and "jshafer817" in w.gun_tabs[1].output_label.text()
-    assert "vJoy" not in w.gun_tabs[0].output_label.text()
+    assert "vJoy" in w.gun_tabs[1].output_status.text() and "jshafer817" in w.gun_tabs[1].output_status.text()
+    assert "vJoy" not in w.gun_tabs[0].output_status.text()
 
 
 def test_tray_shows_both_slots_and_calibrate_submenu(setup):
@@ -282,3 +291,45 @@ def test_other_calibrate_buttons_disabled_while_calibrating(setup):
     eng.set_raw_listener(None)
     tab2.refresh()
     assert tab2.cal_button.isEnabled() and eng.calibrating is False
+
+
+# --- output select ---------------------------------------------------------------------------
+def test_output_select_lists_cursor_and_vjoy_devices(setup, monkeypatch):
+    monkeypatch.setattr("gaime.ui.gun_tab.existing_devices", lambda: [1, 2])
+    w = setup[0]
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    items = [tab1.output_combo.itemText(i) for i in range(tab1.output_combo.count())]
+    assert items == ["Kursor myszy", "vJoy Device 1", "vJoy Device 2"] and tab1.output_combo.currentData() == "cursor"
+
+
+def test_choosing_cursor_in_tab2_swaps_with_tab1(setup):
+    w, eng, _, saves = setup
+    tab2 = w.gun_tabs[1]
+    tab2._load_profile()
+    tab2.output_combo.setCurrentIndex(tab2.output_combo.findData("cursor"))
+    tab2.output_chosen()
+    assert [s.output for s in eng.config.slots] == ["vjoy:1", "cursor"] and saves
+
+
+def test_joystick_choices_follow_output_not_tab(setup):
+    w, eng, _, _ = setup
+    eng.set_output(1, "cursor")
+    tab1, tab2 = w.gun_tabs
+    for tab in (tab1, tab2):
+        tab._load_profile()
+    items = lambda tab: [tab.combos["A"].itemText(i) for i in range(tab.combos["A"].count())]
+    assert "Joystick: przycisk 2" in items(tab1) and not any(x.startswith("Joystick") for x in items(tab2))
+
+
+def test_vjoy_device_list_and_missing_status(setup, monkeypatch):
+    monkeypatch.setattr("gaime.ui.gun_tab.existing_devices", lambda: [1])
+    w, eng, _, _ = setup
+    eng.set_output(0, "vjoy:2")
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    tab1.refresh()
+    assert tab1.output_combo.currentData() == "vjoy:2"  # current output listed even if not configured
+    assert "Configure vJoy" in tab1.output_status.text()
+    w.gun_tabs[1].refresh()
+    assert "Configure vJoy" not in w.gun_tabs[1].output_status.text()  # tab 2 keeps its own vJoy device
