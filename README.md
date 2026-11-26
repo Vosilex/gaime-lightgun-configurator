@@ -27,7 +27,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
   - an **offscreen shot** (for reloading in Time Crisis-style games)
   - **pause / resume the gun**
 - **Only mapped keys reach Windows**, once the gun's keyboard interface uses the WinUSB driver (optional, see below). The program detects the driver automatically.
-- **Pause shortcut** (default `Ctrl+Shift+Q`, remappable) so the gun stops moving your cursor when you're not playing.
+- **Pause shortcut** (default `Ctrl+Shift+Q`, remappable) so the gun stops moving your cursor when you're not playing. Pause affects only the mouse (cursor movement and clicks): keys and vJoy keep working, so you can still bind the gun's buttons in an emulator.
 - **One game monitor for both guns,** with a calibration **remembered per monitor**: switching back to a monitor restores the calibration made on it.
 - **Two guns, output per gun:** each gun drives either the mouse cursor or its own **vJoy** virtual joystick, so a game can see separate players.
 - Polish and English interface, tray notifications that you can turn off, start with Windows.

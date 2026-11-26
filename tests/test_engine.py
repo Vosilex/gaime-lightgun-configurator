@@ -229,7 +229,9 @@ def test_no_monitors_does_not_crash_sample_path():
 
 # --- pause (owner request: pause while settings are open, manual toggle) --------------
 def test_paused_engine_moves_and_clicks_nothing_but_keeps_reading():
-    eng, out, _, _ = make_engine()
+    p = Profile(PORT)
+    p.mapping["A"] = Action("mouse", "right")
+    eng, out, _, _ = make_engine(Config(slots=[p, Profile.for_slot(1)]))
     eng.start()
     eng.set_paused("settings", True)
     FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
@@ -485,14 +487,35 @@ def test_poll_calls_output_poll_only_for_assigned_slot_and_close_on_unassign():
     assert out1.closed == 1 and eng.slot_state(1) == "unassigned"
 
 
-def test_pause_applies_to_both_slots():
+def test_pause_stops_only_the_mouse():
+    """Owner request: pause blocks the cursor and mouse clicks only, so buttons can be bound in an emulator."""
     eng, out0, out1, _ = two_gun_engine(guns=(GUN, GUN_B))
     eng.start()
     eng.assign(1, PORT_B)
+    eng.config.slots[0].mapping["A"] = Action("key", "0x20")
+    eng.config.slots[0].mapping["B"] = Action("offscreen")
+    eng.config.slots[1].mapping["B"] = Action("mouse", "right")
+    eng.profile_changed(0)
+    eng.profile_changed(1)
     eng.set_paused("user", True)
     reader_for(PORT).on_sample(TouchSample(True, True, 5000, 5000))
+    eng.on_key(PORT, "A", True)
+    eng.on_key(PORT, "B", True)
+    assert out0.calls == [("key", 0x20, True)]  # cursor gun: no move, click or offscreen shot; keys still work
     reader_for(PORT_B).on_sample(TouchSample(True, True, 5000, 5000))
-    assert out0.calls == [] and out1.calls == []
+    eng.on_key(PORT_B, "B", True)
+    assert out1.calls == [("move", 960, 540), ("joy", 1, True)]  # vJoy gun keeps working, but no real mouse click
+
+
+def test_pause_keeps_held_joystick_and_keys_and_releases_them_later():
+    eng, out0, out1, _ = two_gun_engine(guns=(GUN, GUN_B))
+    eng.start()
+    eng.assign(1, PORT_B)
+    eng.on_key(PORT_B, "A", True)
+    eng.set_paused("user", True)
+    assert ("joy", 2, False) not in out1.calls
+    eng.on_key(PORT_B, "A", False)
+    assert out1.calls[-1] == ("joy", 2, False)
 
 
 def test_unassigned_gun_produces_nothing():
