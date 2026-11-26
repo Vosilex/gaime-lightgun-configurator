@@ -144,7 +144,7 @@ def test_released_flag_and_resume():
 
 def test_calibration_stale_when_monitor_changed():
     other = PRIM.__class__("\\\\.\\DISPLAY9", 0, 0, 1280, 720, False)
-    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=other), Profile.for_slot(1)])
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=other), Profile.for_slot(1)], game_monitor=other)
     eng, _, _, _ = make_engine(cfg)
     eng.start()
     assert eng.calibration_stale(0) is True
@@ -211,7 +211,8 @@ def test_key_autorepeat_dispatches_once():
 def test_stale_calibration_falls_back_to_linear_on_primary():
     gone = PRIM.__class__(r"\\.\DISPLAY9", 1920, 0, 1920, 1080, False)
     right_h = [[0.192, 0.0, 1920.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
-    eng, out, _, _ = make_engine(Config(slots=[Profile(PORT, calibration=right_h, monitor=gone), Profile.for_slot(1)]))
+    eng, out, _, _ = make_engine(Config(slots=[Profile(PORT, calibration=right_h, monitor=gone), Profile.for_slot(1)],
+                                        game_monitor=gone))
     eng.start()
     FakeReader.instances[-1].on_sample(TouchSample(False, True, 5000, 5000))
     assert out.calls == [("move", 960, 540)]
@@ -629,3 +630,16 @@ def test_both_slots_on_vjoy():
     eng.set_output(0, "vjoy:2")
     assert [s.output for s in eng.config.slots] == ["vjoy:2", "vjoy:1"]
     assert not any(o.spec == "cursor" for o in (eng.output(0), eng.output(1)))
+
+
+def test_monitor_for_uses_game_monitor():
+    sec = PRIM.__class__(r"\.\DISPLAY9", 1920, 0, 1920, 1080, False)
+    cfg = Config(game_monitor=sec)
+    out0, out1 = FakeOutput(), FakeOutput()
+    eng = Engine(cfg, FakeHidHide(), [out0, out1], find=lambda: [GUN], reader_factory=FakeReader,
+                 monitors=lambda: [PRIM, sec], vdesk=lambda: (0, 0, 3840, 1080), spawn=lambda fn: fn(),
+                 key_driver=lambda p: None)
+    eng.start()
+    assert eng.monitor_for(0) == (sec, False) and eng.monitor_for(1) == (sec, False)
+    reader_for(PORT).on_sample(TouchSample(False, True, 5000, 5000))
+    assert out0.calls == [("move", 2880, 540)]
