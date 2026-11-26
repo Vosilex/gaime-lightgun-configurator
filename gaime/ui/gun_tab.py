@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from gaime.config import Action, is_vjoy, store_calibration, vjoy_device
+from gaime.config import Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device
 from gaime.output_vjoy import existing_devices
 from gaime.constants import INPUTS
 from gaime.i18n import t
@@ -280,7 +280,11 @@ class GunTab(QWidget):
         if h is not None:
             mon = getattr(self, "_cal_monitor", None) or self.engine.monitor_for(self.slot)[0]
             store_calibration(self.profile, mon, h)
-            self._changed()
+            # the monitor we calibrated on is the game monitor now (covers unset / changed / unplugged ones)
+            apply_game_monitor(self.engine.config, mon)
+            for i in range(len(self.engine.config.slots)):
+                self.engine.profile_changed(i)
+            self.save_config()
 
     # periodic -----------------------------------------------------------------------------
     def _output_text(self) -> str:

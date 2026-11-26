@@ -225,6 +225,7 @@ class SettingsWindow(QWidget):
         self.release_button.setText(t("take") if self.engine.released else t("release"))
         if not self.isVisible():
             return  # the window lives all the time in the tray app: no work while hidden
+        self.monitor_combo.setEnabled(not self.engine.calibrating)  # no monitor change mid-calibration
         current_tab = self.tabs.currentWidget()
         for tab in self.gun_tabs:
             if tab is current_tab:

@@ -137,12 +137,15 @@ def _valid_calibration(c) -> list[list[float]] | None:
 
 def active_calibration(entries: list[CalibrationEntry], monitor: Monitor) -> tuple[list[list[float]] | None, bool]:
     """The calibration made on `monitor` (False), else the newest one moved onto it (True), else (None, False)."""
+    from gaime.calibration import retarget_homography
     for e in entries:
         if _same_monitor(e.monitor, monitor):
-            return e.h, False
+            if (e.monitor.x, e.monitor.y) == (monitor.x, monitor.y):
+                return e.h, False
+            m = e.monitor  # same screen moved on the desktop: shift the calibration with it (still exact)
+            return retarget_homography(e.h, (m.x, m.y, m.w, m.h), (monitor.x, monitor.y, monitor.w, monitor.h)), False
     if not entries:
         return None, False
-    from gaime.calibration import retarget_homography
     src = entries[-1].monitor
     return retarget_homography(entries[-1].h, (src.x, src.y, src.w, src.h),
                                (monitor.x, monitor.y, monitor.w, monitor.h)), True
@@ -255,8 +258,10 @@ def load(path: Path) -> Config:
         slots = [_profile_from(raw[i], i) if i < len(raw) else Profile.for_slot(i) for i in range(SLOT_COUNT)]
         _dedupe_outputs(slots)
         gm = d.get("game_monitor")
-        game_monitor = Monitor(**gm) if isinstance(gm, dict) else next(
-            (s.calibrations[-1].monitor for s in slots if s.calibrations), None)
+        raw_monitors = [r.get("monitor") for r in raw if isinstance(r, dict)]
+        game_monitor = Monitor(**gm) if isinstance(gm, dict) else next(  # migration: tab 1's monitor, then tab 2's
+            (Monitor(**m) for m in raw_monitors if isinstance(m, dict)),
+            next((s.calibrations[-1].monitor for s in slots if s.calibrations), None))
         lang = d.get("language", "pl")
         cfg = Config(slots=slots, autostart=bool(d.get("autostart", False)),
                       language=lang if lang in LANGUAGES else "pl",

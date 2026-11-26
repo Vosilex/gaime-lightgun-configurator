@@ -413,3 +413,39 @@ def test_calibration_is_stored_for_the_game_monitor(setup):
     tab1._calibration_done([[0.2, 0.0, 1920.0], [0.0, 0.1, 0.0], [0.0, 0.0, 1.0]])
     entries = [e.monitor.device for e in eng.config.slots[0].calibrations]
     assert entries == [PRIM.device, SEC.device] and not eng.config.slots[0].calibration_transferred
+
+
+# --- global-monitor review fixes --------------------------------------------------------------
+NEW_H = [[0.2, 0.0, 1920.0], [0.0, 0.1, 0.0], [0.0, 0.0, 1.0]]
+
+
+def test_calibrating_after_the_game_monitor_changed_clears_stale(setup):
+    w, eng, _, _ = setup
+    eng.config.game_monitor = Monitor(SEC.device, SEC.x, SEC.y, 2560, 1440, False)  # resolution changed since
+    assert eng.calibration_stale(0)
+    tab1 = w.gun_tabs[0]
+    tab1._cal_monitor = eng.monitor_for(0)[0]
+    tab1._calibration_done(NEW_H)
+    assert eng.config.game_monitor == eng.monitor_for(0)[0] and not eng.calibration_stale(0)
+    assert eng.config.slots[0].calibration == NEW_H and not eng.config.slots[0].calibration_transferred
+
+
+def test_fresh_install_calibration_sets_the_game_monitor(setup):
+    w, eng, _, _ = setup
+    eng.config.game_monitor = None
+    tab1 = w.gun_tabs[0]
+    tab1._cal_monitor = eng.monitor_for(0)[0]
+    tab1._calibration_done(SCALE_H)
+    assert eng.config.game_monitor == PRIM
+
+
+def test_monitor_select_disabled_while_calibrating(setup):
+    w, eng, _, _ = setup
+    eng.set_raw_listener(lambda *a: None, port=PORT)
+    w.show()
+    w.refresh()
+    assert not w.monitor_combo.isEnabled()
+    eng.set_raw_listener(None)
+    w.refresh()
+    assert w.monitor_combo.isEnabled()
+    w.hide()

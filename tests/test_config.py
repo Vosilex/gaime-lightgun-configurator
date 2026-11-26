@@ -235,3 +235,21 @@ def test_calibrations_roundtrip(tmp_path):
     loaded = load(path)
     assert loaded.game_monitor == MON2 and loaded.slots[0].calibrations == cfg.slots[0].calibrations
     assert loaded.slots[0].calibration == H2
+
+
+def test_moved_monitor_reuses_its_calibration_shifted():
+    from gaime.calibration import apply_homography
+    at_right = Monitor(r"\.\DISPLAY9", 1920, 0, 1920, 1080, False)
+    at_left = Monitor(r"\.\DISPLAY9", -1920, 0, 1920, 1080, False)
+    h = [[0.192, 0.0, 1920.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
+    moved, transferred = active_calibration([CalibrationEntry(at_right, h)], at_left)
+    x, y = apply_homography(moved, 5000, 5000)
+    assert not transferred and abs(x - (-1920 + 960)) < 1e-6 and abs(y - 540) < 1e-6
+
+
+def test_migration_game_monitor_from_slot0_even_without_calibration(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"slots": [
+        {"output": "cursor", "calibration": None, "monitor": MON2.__dict__},
+        {"output": "vjoy:1", "calibration": H1, "monitor": MON1.__dict__}]}))
+    assert load(p).game_monitor == MON2
