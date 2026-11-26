@@ -28,7 +28,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
   - **pause / resume the gun**
 - **Only mapped keys reach Windows**, once the gun's keyboard interface uses the WinUSB driver (optional, see below). The program detects the driver automatically.
 - **Pause shortcut** (default `Ctrl+Shift+Q`, remappable) so the gun stops moving your cursor when you're not playing.
-- **Game monitor switch:** the gun follows the monitor you choose, and the calibration carries over.
+- **One game monitor for both guns,** with a calibration **remembered per monitor**: switching back to a monitor restores the calibration made on it.
 - **Two guns, output per gun:** each gun drives either the mouse cursor or its own **vJoy** virtual joystick, so a game can see separate players.
 - Polish and English interface, tray notifications that you can turn off, start with Windows.
 - A read-only preview of the gun's camera stream (diagnostics only, see [Limitations](#limitations)).
@@ -78,7 +78,7 @@ The program lives in the tray (look under the `^` arrow next to the clock). Doub
 
 1. **Stand about 2 m or more from the screen.** From closer, the gun's camera does not see the whole screen and accuracy drops a lot.
 2. **Keep only the game monitor lit.** A second bright monitor next to it confuses the gun's camera.
-3. In settings, choose the **Game monitor** and press **Calibrate**.
+3. Below the tabs, choose the **Game monitor**, then press **Calibrate** in the gun's tab.
 4. Shoot the 9 targets. Then shoot the grey check targets: an error of up to about 3% of the screen width is normal for this gun.
 
 You never need the keyboard during calibration:
@@ -127,6 +127,8 @@ To use vJoy:
 You can test vJoy with a single gun: set its tab's output to vJoy and watch `JoyMonitor.exe` (in the vJoy folder) follow your aim. The mouse cursor stays still.
 
 ## Usage tips
+
+- **Game monitor:** choose it once, below the tabs; both guns use it. Each gun tab keeps a separate calibration for every monitor you calibrated on. Switching the game monitor restores the calibration made on that monitor. If there is none yet, the newest calibration is moved over proportionally, and the tab suggests calibrating on the new monitor. Monitors are recognised by name and resolution.
 
 - **Pause shortcut:** press `Ctrl+Shift+Q` (or your own shortcut, set in the settings) whenever the gun gets in the way of your mouse. You can also map a gun button to *Pause / resume gun*.
 - **Offscreen shot:** map a button to it for games that reload by shooting outside the screen. It clicks the top-left corner of the game monitor, then returns.
