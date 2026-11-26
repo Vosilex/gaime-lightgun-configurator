@@ -6,7 +6,7 @@ import pytest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from gaime.calibration import apply_homography  # noqa: E402
-from gaime.config import Config, Profile  # noqa: E402
+from gaime.config import Config, Profile, store_calibration  # noqa: E402
 from gaime.engine import Engine  # noqa: E402
 from gaime.geometry import Monitor  # noqa: E402
 from gaime.ui import settings_window as sw  # noqa: E402
@@ -47,8 +47,10 @@ class NoAutostart:
 
 @pytest.fixture
 def setup(app, monkeypatch):
-    monkeypatch.setattr("gaime.ui.gun_tab.list_monitors", lambda: [PRIM, SEC])
-    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
+    monkeypatch.setattr("gaime.ui.settings_window.list_monitors", lambda: [PRIM, SEC])
+    p0 = Profile(PORT)
+    store_calibration(p0, PRIM, SCALE_H)
+    cfg = Config(slots=[p0, Profile.for_slot(1)], game_monitor=PRIM)
     out = FakeOutput()
     eng = Engine(cfg, FakeHidHide(), [out, StatusOutput()], output_factory=fake_output_factory,
                  find=lambda: [GUN], reader_factory=FakeReader,
@@ -63,11 +65,10 @@ def setup(app, monkeypatch):
 
 def test_choosing_game_monitor_moves_gun_there_immediately(setup):
     w, eng, out, saves = setup
-    tab = w.gun_tabs[0]
-    tab.monitor_combo.setCurrentIndex(tab.monitor_combo.findData(SEC.device))
-    tab.monitor_chosen()
+    w.monitor_combo.setCurrentIndex(w.monitor_combo.findData(SEC.device))
+    w.game_monitor_chosen()
     p = eng.config.slots[0]
-    assert p.monitor == SEC and saves
+    assert eng.config.game_monitor == SEC and p.monitor == SEC and saves
     x, y = apply_homography(p.calibration, 5000, 5000)
     assert abs(x - (1920 + 960)) < 1e-6 and abs(y - 540) < 1e-6
     FakeReader.instances[-1].on_sample(__import__("gaime.report", fromlist=["TouchSample"]).TouchSample(False, True, 5000, 5000))
@@ -107,7 +108,7 @@ def test_settings_checkbox_disables_notifications(setup):
 # --- remappable pause shortcut + about ---------------------------------------------------------
 def test_apply_hotkey_success_saves_and_updates_label(app, monkeypatch):
     from gaime.hotkey import MOD_ALT
-    monkeypatch.setattr("gaime.ui.gun_tab.list_monitors", lambda: [PRIM])
+    monkeypatch.setattr("gaime.ui.settings_window.list_monitors", lambda: [PRIM])
     eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), [FakeOutput(), FakeOutput()], find=lambda: [GUN],
                  reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
     eng.start()
@@ -122,7 +123,7 @@ def test_apply_hotkey_success_saves_and_updates_label(app, monkeypatch):
 
 def test_apply_hotkey_taken_keeps_previous(app, monkeypatch):
     from gaime.hotkey import DEFAULT_HOTKEY, MOD_ALT
-    monkeypatch.setattr("gaime.ui.gun_tab.list_monitors", lambda: [PRIM])
+    monkeypatch.setattr("gaime.ui.settings_window.list_monitors", lambda: [PRIM])
     eng = Engine(Config(slots=[Profile(PORT), Profile.for_slot(1)]), FakeHidHide(), [FakeOutput(), FakeOutput()], find=lambda: [GUN],
                  reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080))
     eng.start()
@@ -373,3 +374,42 @@ def test_vjoy_list_refreshes_when_a_gun_tab_is_shown(setup, monkeypatch):
     w.hide()
     w.show()
     assert w.gun_tabs[0].output_combo.findData("vjoy:3") >= 0
+
+
+# --- shared game monitor -----------------------------------------------------------------------
+def test_game_monitor_select_is_shared_not_per_tab(setup):
+    w = setup[0]
+    assert w.monitor_combo.count() == 2 and w.monitor_combo.currentData() == PRIM.device
+    assert not any(hasattr(tab, "monitor_combo") for tab in w.gun_tabs)
+
+
+def test_game_monitor_change_releases_and_recomputes(setup):
+    from gaime.report import TouchSample
+    w, eng, out, _ = setup
+    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))  # trigger held on the cursor
+    w.monitor_combo.setCurrentIndex(w.monitor_combo.findData(SEC.device))
+    w.game_monitor_chosen()
+    assert ("mouse", "left", False) in out.calls
+    assert eng.config.slots[0].calibration_transferred is True
+    w.monitor_combo.setCurrentIndex(w.monitor_combo.findData(PRIM.device))
+    w.game_monitor_chosen()
+    assert eng.config.slots[0].calibration == SCALE_H and not eng.config.slots[0].calibration_transferred
+
+
+def test_transferred_calibration_hint(setup):
+    w, eng, _, _ = setup
+    w.monitor_combo.setCurrentIndex(w.monitor_combo.findData(SEC.device))
+    w.game_monitor_chosen()
+    tab1 = w.gun_tabs[0]
+    tab1.refresh()
+    assert "przeniesiona" in tab1.cal_info.text()
+
+
+def test_calibration_is_stored_for_the_game_monitor(setup):
+    w, eng, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    w.monitor_combo.setCurrentIndex(w.monitor_combo.findData(SEC.device))
+    w.game_monitor_chosen()
+    tab1._calibration_done([[0.2, 0.0, 1920.0], [0.0, 0.1, 0.0], [0.0, 0.0, 1.0]])
+    entries = [e.monitor.device for e in eng.config.slots[0].calibrations]
+    assert entries == [PRIM.device, SEC.device] and not eng.config.slots[0].calibration_transferred

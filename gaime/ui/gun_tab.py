@@ -5,11 +5,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from gaime.calibration import retarget_homography
-from gaime.config import Action, is_vjoy, vjoy_device
+from gaime.config import Action, is_vjoy, store_calibration, vjoy_device
 from gaime.output_vjoy import existing_devices
 from gaime.constants import INPUTS
-from gaime.geometry import list_monitors
 from gaime.i18n import t
 from gaime.ui.calibration_window import CalibrationWindow
 from gaime.ui.labels import CHOICES, action_label, input_label, key_choice, port_label
@@ -91,10 +89,7 @@ class GunTab(QWidget):
         cal = QGroupBox(t("calibration"))
         c = QVBoxLayout(cal)
         row = QHBoxLayout()
-        self.monitor_combo = QComboBox()
-        self.monitor_combo.activated.connect(lambda _i: self.monitor_chosen())
-        row.addWidget(QLabel(t("game_monitor")))
-        row.addWidget(self.monitor_combo, 1)
+        row.addStretch(1)
         self.cal_button = QPushButton(t("calibrate"))
         self.cal_button.clicked.connect(self.start_calibration)
         row.addWidget(self.cal_button)
@@ -225,13 +220,6 @@ class GunTab(QWidget):
         state = self._mapping_state()
         self.save_button.setEnabled(self._draft is not None)
         self.cancel_button.setEnabled(self._draft is not None)
-        self.monitor_combo.clear()
-        self._monitors = list_monitors()
-        for m in self._monitors:
-            suffix = f"  {t('primary')}" if m.primary else ""
-            self.monitor_combo.addItem(f"{m.device}  {m.w}x{m.h}{suffix}", m.device)
-        cur, _ = self.engine.monitor_for(self.slot)
-        self.monitor_combo.setCurrentIndex(max(self.monitor_combo.findData(cur.device), 0))
         choices = CHOICES(self.profile.output)
         for name, cb in self.combos.items():
             cb.blockSignals(True)
@@ -277,40 +265,22 @@ class GunTab(QWidget):
         self._set_draft({**state, "mapping": mapping})  # applied only on Save
         self._load_profile()
 
-    def monitor_chosen(self) -> None:
-        """Game monitor changed: move the gun there now, carrying the calibration over as screen fractions."""
-        p = self.profile
-        new = next((m for m in self._monitors if m.device == self.monitor_combo.currentData()), None)
-        if new is None:
-            return
-        old = p.monitor or self.engine.monitor_for(self.slot)[0]
-        if new == old:
-            return
-        if p.calibration:
-            p.calibration = retarget_homography(p.calibration, (old.x, old.y, old.w, old.h),
-                                                (new.x, new.y, new.w, new.h))
-            self.status_note_key = "note.recalibrate_size" if (old.w, old.h) != (new.w, new.h) else ""
-        p.monitor = new
-        self._changed()
-
     def timings_changed(self) -> None:
         self._set_draft({**self._mapping_state(), "hold": self.hold.value(), "settle": self.settle.value()})
 
     def start_calibration(self) -> None:
         if self.cal_window is not None or not self.port or self.engine.calibrating:
             return
-        dev = self.monitor_combo.currentData()
-        mon = next((m for m in self._monitors if m.device == dev), self._monitors[0])
-        slot = self.slot
+        self._cal_monitor, _ = self.engine.monitor_for(self.slot)  # always the shared game monitor
+        self.cal_window = CalibrationWindow(self.engine, self.port, self._cal_monitor, self._calibration_done)
 
-        def done(h):
-            self.cal_window = None
-            if h is not None:
-                p = self.engine.config.slots[slot]
-                p.calibration, p.monitor = h, mon
-                self._changed()
-
-        self.cal_window = CalibrationWindow(self.engine, self.port, mon, done)
+    def _calibration_done(self, h) -> None:
+        """Remember the calibration for the game monitor (replacing an older one for it)."""
+        self.cal_window = None
+        if h is not None:
+            mon = getattr(self, "_cal_monitor", None) or self.engine.monitor_for(self.slot)[0]
+            store_calibration(self.profile, mon, h)
+            self._changed()
 
     # periodic -----------------------------------------------------------------------------
     def _output_text(self) -> str:
@@ -369,5 +339,7 @@ class GunTab(QWidget):
             self.cal_info.setText(t("cal.none"))
         elif self.engine.calibration_stale(self.slot):
             self.cal_info.setText(f"<span style='color:#c62828'>{t('cal.stale')}</span>")
+        elif p.calibration_transferred:
+            self.cal_info.setText(f"<span style='color:#f9a825'>{t('cal.transferred')}</span>")
         else:
             self.cal_info.setText(t("cal.ok", device=p.monitor.device, w=p.monitor.w, h=p.monitor.h))

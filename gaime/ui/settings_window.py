@@ -4,7 +4,8 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from gaime.config import SLOT_COUNT
+from gaime.config import SLOT_COUNT, apply_game_monitor
+from gaime.geometry import list_monitors
 from gaime.hotkey import DEFAULT_HOTKEY, hotkey_text, valid_hotkey, win_mods_from_qt
 from gaime.i18n import LANGUAGE_NAMES, LANGUAGES, current, t
 from gaime.ui.assets import app_icon
@@ -77,6 +78,13 @@ class SettingsWindow(QWidget):
         bottom.addWidget(self.notify_box)
         bottom.addStretch(1)
         root.addLayout(bottom)
+        mon_row = QHBoxLayout()
+        mon_row.addWidget(QLabel(t("game_monitor")))
+        self.monitor_combo = QComboBox()
+        self.monitor_combo.activated.connect(lambda _i: self.game_monitor_chosen())
+        mon_row.addWidget(self.monitor_combo, 1)
+        root.addLayout(mon_row)
+        self._fill_monitors()
         bottom2 = QHBoxLayout()
         bottom2.addWidget(QLabel(t("language")))
         self.lang_combo = QComboBox()
@@ -115,6 +123,27 @@ class SettingsWindow(QWidget):
         self._timer.start()
         self.refresh()
 
+    def _fill_monitors(self) -> None:
+        self._monitors = list_monitors()
+        self.monitor_combo.blockSignals(True)
+        self.monitor_combo.clear()
+        for m in self._monitors:
+            suffix = f"  {t('primary')}" if m.primary else ""
+            self.monitor_combo.addItem(f"{m.device}  {m.w}x{m.h}{suffix}", m.device)
+        cur, _ = self.engine.monitor_for(0)
+        self.monitor_combo.setCurrentIndex(max(self.monitor_combo.findData(cur.device), 0))
+        self.monitor_combo.blockSignals(False)
+
+    def game_monitor_chosen(self) -> None:
+        """One game monitor for all tabs: each tab switches to its calibration for it (or moves its newest one)."""
+        new = next((m for m in self._monitors if m.device == self.monitor_combo.currentData()), None)
+        if new is None or new == self.engine.config.game_monitor:
+            return
+        apply_game_monitor(self.engine.config, new)
+        for i in range(len(self.gun_tabs)):
+            self.engine.profile_changed(i)  # releases held outputs, rebuilds mappers for the new monitor
+        self.save_config()
+
     def _tab_changed(self, index: int) -> None:
         self.engine.config.last_tab = index
         self.save_config()
@@ -128,6 +157,7 @@ class SettingsWindow(QWidget):
 
     def showEvent(self, e) -> None:
         super().showEvent(e)
+        self._fill_monitors()
         self._refresh_outputs()
 
     # shared ----------------------------------------------------------------------------------

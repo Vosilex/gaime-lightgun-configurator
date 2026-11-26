@@ -78,6 +78,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "state.released": {"pl": "oddany Windows (program go nie używa)", "en": "given back to Windows (not used)"},
     "cal.none": {"pl": "Brak kalibracji — pozycja liczona w przybliżeniu. Skalibruj pistolet.",
                  "en": "Not calibrated — position is approximate. Calibrate the gun."},
+    "cal.transferred": {"pl": "Kalibracja przeniesiona z innego monitora — skalibruj na tym monitorze, żeby była dokładna.",
+                        "en": "Calibration moved from another monitor — calibrate on this monitor for accuracy."},
     "cal.stale": {"pl": "Monitor zmienił się od kalibracji — skalibruj ponownie.",
                   "en": "The monitor changed since calibration — calibrate again."},
     "cal.ok": {"pl": "Skalibrowany do {device} ({w}x{h}).", "en": "Calibrated to {device} ({w}x{h})."},
