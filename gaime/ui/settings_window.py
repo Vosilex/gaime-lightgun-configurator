@@ -1,14 +1,17 @@
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from gaime.config import SLOT_COUNT
+from gaime.config import SLOT_COUNT, apply_game_monitor
+from gaime.geometry import list_monitors
 from gaime.hotkey import DEFAULT_HOTKEY, hotkey_text, valid_hotkey, win_mods_from_qt
 from gaime.i18n import LANGUAGE_NAMES, LANGUAGES, current, t
 from gaime.ui.assets import app_icon
 from gaime.ui.gun_tab import GunTab
+from gaime.ui.widgets import RefreshingComboBox
 
 
 class HotkeyDialog(QDialog):
@@ -77,6 +80,14 @@ class SettingsWindow(QWidget):
         bottom.addWidget(self.notify_box)
         bottom.addStretch(1)
         root.addLayout(bottom)
+        mon_row = QHBoxLayout()
+        mon_row.addWidget(QLabel(t("game_monitor")))
+        self.monitor_combo = RefreshingComboBox(on_open=self._fill_monitors)  # re-read monitors when opened
+        self.monitor_combo.activated.connect(lambda _i: self.game_monitor_chosen())
+        mon_row.addWidget(self.monitor_combo, 1)
+        root.addLayout(mon_row)
+        self._fill_monitors()
+        self._watch_monitors()
         bottom2 = QHBoxLayout()
         bottom2.addWidget(QLabel(t("language")))
         self.lang_combo = QComboBox()
@@ -115,6 +126,83 @@ class SettingsWindow(QWidget):
         self._timer.start()
         self.refresh()
 
+    def _fill_monitors(self) -> None:
+        self._monitors = list_monitors()
+        self.monitor_combo.blockSignals(True)
+        self.monitor_combo.clear()
+        for m in self._monitors:
+            suffix = f"  {t('primary')}" if m.primary else ""
+            self.monitor_combo.addItem(f"{m.device}  {m.w}x{m.h}{suffix}", m.device)
+        cur, _ = self.engine.monitor_for(0)
+        self.monitor_combo.setCurrentIndex(max(self.monitor_combo.findData(cur.device), 0))
+        self.monitor_combo.blockSignals(False)
+
+    def _watch_monitors(self) -> None:
+        """React to monitors being plugged in / out or changing resolution, even while the window is hidden."""
+        app = QGuiApplication.instance()
+        self._monitor_timer = QTimer(self, singleShot=True, interval=700, timeout=self.sync_game_monitor)
+        self._screen_slots: list = []  # (screen, slot) pairs, disconnected in shutdown()
+        self._screens_removed_slot = None
+        self._watching = False
+        if app is None:
+            return
+        app.screenAdded.connect(self._screen_added)
+        self._watching = True
+        self._screens_removed_slot = lambda _s: self._monitor_timer.start()
+        app.screenRemoved.connect(self._screens_removed_slot)
+        for screen in app.screens():
+            self._screen_added(screen, start=False)
+
+    def _screen_added(self, screen, start: bool = True) -> None:
+        slot = lambda _g: self._monitor_timer.start()  # noqa: E731
+        screen.geometryChanged.connect(slot)
+        self._screen_slots.append((screen, slot))
+        if start:
+            self._monitor_timer.start()  # debounced: Windows reports the new layout a moment later
+
+    def _unwatch_monitors(self) -> None:
+        if not self._watching:
+            return  # already disconnected (shutdown can run twice)
+        self._watching = False
+        app = QGuiApplication.instance()
+        for screen, slot in self._screen_slots:
+            try:
+                screen.geometryChanged.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass  # screen already gone
+        self._screen_slots = []
+        if app is not None:
+            for signal, slot in ((app.screenAdded, self._screen_added), (app.screenRemoved, self._screens_removed_slot)):
+                try:
+                    if slot is not None:
+                        signal.disconnect(slot)
+                except (RuntimeError, TypeError):
+                    pass
+        self._screens_removed_slot = None
+        self._monitor_timer.stop()
+
+    def sync_game_monitor(self) -> None:
+        """If the game monitor is gone or changed, switch to the same screen's new mode, else to the primary."""
+        monitors = list_monitors()
+        gm = self.engine.config.game_monitor
+        if monitors and gm is not None and gm not in monitors:
+            new = next((m for m in monitors if m.device == gm.device), None)                 or next((m for m in monitors if m.primary), monitors[0])
+            apply_game_monitor(self.engine.config, new)
+            for i in range(len(self.gun_tabs)):
+                self.engine.profile_changed(i)
+            self.save_config()
+        self._fill_monitors()
+
+    def game_monitor_chosen(self) -> None:
+        """One game monitor for all tabs: each tab switches to its calibration for it (or moves its newest one)."""
+        new = next((m for m in self._monitors if m.device == self.monitor_combo.currentData()), None)
+        if new is None or new == self.engine.config.game_monitor:
+            return
+        apply_game_monitor(self.engine.config, new)
+        for i in range(len(self.gun_tabs)):
+            self.engine.profile_changed(i)  # releases held outputs, rebuilds mappers for the new monitor
+        self.save_config()
+
     def _tab_changed(self, index: int) -> None:
         self.engine.config.last_tab = index
         self.save_config()
@@ -128,6 +216,7 @@ class SettingsWindow(QWidget):
 
     def showEvent(self, e) -> None:
         super().showEvent(e)
+        self._fill_monitors()
         self._refresh_outputs()
 
     # shared ----------------------------------------------------------------------------------
@@ -189,12 +278,14 @@ class SettingsWindow(QWidget):
 
     def shutdown(self) -> None:
         self._timer.stop()
+        self._unwatch_monitors()
         self.camera_tab.stop()
 
     def refresh(self) -> None:
         self.release_button.setText(t("take") if self.engine.released else t("release"))
         if not self.isVisible():
             return  # the window lives all the time in the tray app: no work while hidden
+        self.monitor_combo.setEnabled(not self.engine.calibrating)  # no monitor change mid-calibration
         current_tab = self.tabs.currentWidget()
         for tab in self.gun_tabs:
             if tab is current_tab:

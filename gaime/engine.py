@@ -341,7 +341,8 @@ class Engine:
         return g.state if g else "disconnected"
 
     def monitor_for(self, slot: int) -> tuple[Monitor, bool]:
-        return resolve_monitor(self.config.slots[slot].monitor, self._monitors())
+        """The shared game monitor (all tabs), falling back to the primary if it is gone or changed."""
+        return resolve_monitor(self.config.game_monitor, self._monitors())
 
     def calibration_stale(self, slot: int) -> bool:
         if self.config.slots[slot].calibration is None:

@@ -51,6 +51,17 @@ def default_mapping(output: str = "cursor") -> dict[str, Action]:
 
 
 @dataclass
+class CalibrationEntry:
+    """A calibration made on one monitor (identified by device name and resolution)."""
+    monitor: Monitor
+    h: list[list[float]]
+
+
+def _same_monitor(a: Monitor | None, b: Monitor | None) -> bool:
+    return a is not None and b is not None and a.device == b.device and (a.w, a.h) == (b.w, b.h)
+
+
+@dataclass
 class Profile:
     """Settings of one gun tab (slot). `port_id` is the physical gun assigned to it, or None."""
     port_id: str | None = None
@@ -61,6 +72,8 @@ class Profile:
     offscreen_hold_ms: int = 50
     offscreen_settle_ms: int = 30
     output: str = "cursor"  # "cursor" or "vjoy:N"
+    calibrations: list[CalibrationEntry] = field(default_factory=list)  # one per monitor, newest last
+    calibration_transferred: bool = field(default=False, compare=False)  # active one moved from another monitor
 
     @classmethod
     def for_slot(cls, slot: int, **kw) -> "Profile":
@@ -81,6 +94,7 @@ class Config:
     language: str = "pl"
     notifications: bool = True
     last_tab: int = 0  # settings window tab shown last
+    game_monitor: Monitor | None = None  # shared by all gun tabs; None = the primary monitor
     pause_hotkey: list[int] = field(default_factory=lambda: list(DEFAULT_HOTKEY))  # [modifiers, vk]
 
     def slot_for_port(self, port: str) -> int | None:
@@ -121,6 +135,60 @@ def _valid_calibration(c) -> list[list[float]] | None:
     return rows if len(rows) == 3 and all(len(r) == 3 for r in rows) else None
 
 
+def active_calibration(entries: list[CalibrationEntry], monitor: Monitor) -> tuple[list[list[float]] | None, bool]:
+    """The calibration made on `monitor` (False), else the newest one moved onto it (True), else (None, False)."""
+    from gaime.calibration import retarget_homography
+    for e in entries:
+        if _same_monitor(e.monitor, monitor):
+            if (e.monitor.x, e.monitor.y) == (monitor.x, monitor.y):
+                return e.h, False
+            m = e.monitor  # same screen moved on the desktop: shift the calibration with it (still exact)
+            return retarget_homography(e.h, (m.x, m.y, m.w, m.h), (monitor.x, monitor.y, monitor.w, monitor.h)), False
+    if not entries:
+        return None, False
+    src = entries[-1].monitor
+    return retarget_homography(entries[-1].h, (src.x, src.y, src.w, src.h),
+                               (monitor.x, monitor.y, monitor.w, monitor.h)), True
+
+
+def apply_game_monitor(cfg: "Config", monitor: Monitor | None = None) -> None:
+    """Set the shared game monitor (if given) and recompute every tab's active calibration for it."""
+    if monitor is not None:
+        cfg.game_monitor = monitor
+    gm = cfg.game_monitor
+    for p in cfg.slots:
+        if gm is None:  # unknown yet: keep the newest calibration as it was made
+            newest = p.calibrations[-1] if p.calibrations else None
+            p.calibration, p.monitor = (newest.h, newest.monitor) if newest else (None, None)
+            p.calibration_transferred = False
+        else:
+            p.calibration, p.calibration_transferred = active_calibration(p.calibrations, gm)
+            p.monitor = gm if p.calibration is not None else None
+
+
+def store_calibration(p: Profile, monitor: Monitor, h: list[list[float]]) -> None:
+    """Remember a new calibration for `monitor` (replacing the old one for it) and make it active."""
+    p.calibrations = [e for e in p.calibrations if not _same_monitor(e.monitor, monitor)]
+    p.calibrations.append(CalibrationEntry(monitor, h))
+    p.calibration, p.monitor, p.calibration_transferred = h, monitor, False
+
+
+def _calibrations_from(d: dict) -> list[CalibrationEntry]:
+    out = []
+    for e in d.get("calibrations") or []:
+        try:
+            h = _valid_calibration(e.get("h"))
+            if h is not None:
+                out.append(CalibrationEntry(Monitor(**e["monitor"]), h))
+        except (TypeError, KeyError, AttributeError):
+            continue
+    if not out:  # old format: the single active calibration with its monitor
+        h, mon = _valid_calibration(d.get("calibration")), d.get("monitor")
+        if h is not None and isinstance(mon, dict):
+            out.append(CalibrationEntry(Monitor(**mon), h))
+    return out
+
+
 def _valid_hotkey_value(v) -> list[int]:
     try:
         mods, vk = int(v[0]), int(v[1])
@@ -146,6 +214,7 @@ def _profile_from(d: dict, slot: int) -> Profile:
         offscreen_hold_ms=int(d.get("offscreen_hold_ms", 50)),
         offscreen_settle_ms=int(d.get("offscreen_settle_ms", 30)),
         output=output,
+        calibrations=_calibrations_from(d),
     )
 
 
@@ -188,12 +257,20 @@ def load(path: Path) -> Config:
         raw = d["slots"] if "slots" in d else _migrated_profile(d.get("profiles", []))
         slots = [_profile_from(raw[i], i) if i < len(raw) else Profile.for_slot(i) for i in range(SLOT_COUNT)]
         _dedupe_outputs(slots)
+        gm = d.get("game_monitor")
+        raw_monitors = [r.get("monitor") for r in raw if isinstance(r, dict)]
+        game_monitor = Monitor(**gm) if isinstance(gm, dict) else next(  # migration: tab 1's monitor, then tab 2's
+            (Monitor(**m) for m in raw_monitors if isinstance(m, dict)),
+            next((s.calibrations[-1].monitor for s in slots if s.calibrations), None))
         lang = d.get("language", "pl")
-        return Config(slots=slots, autostart=bool(d.get("autostart", False)),
+        cfg = Config(slots=slots, autostart=bool(d.get("autostart", False)),
                       language=lang if lang in LANGUAGES else "pl",
                       notifications=bool(d.get("notifications", True)),
                       last_tab=d["last_tab"] if isinstance(d.get("last_tab"), int) else 0,
-                      pause_hotkey=_valid_hotkey_value(d.get("pause_hotkey")))
+                      pause_hotkey=_valid_hotkey_value(d.get("pause_hotkey")),
+                      game_monitor=game_monitor)
+        apply_game_monitor(cfg)
+        return cfg
     except (ValueError, KeyError, TypeError, AttributeError):
         os.replace(path, path.with_name(path.name + ".bad"))
         return Config()
@@ -204,7 +281,8 @@ def save(cfg: Config, path: Path) -> None:
     data = {"autostart": cfg.autostart, "language": cfg.language, "notifications": cfg.notifications,
             "last_tab": cfg.last_tab,
             "pause_hotkey": list(cfg.pause_hotkey),
-            "slots": [asdict(p) for p in cfg.slots]}
+            "game_monitor": asdict(cfg.game_monitor) if cfg.game_monitor else None,
+            "slots": [{k: v for k, v in asdict(p).items() if k != "calibration_transferred"} for p in cfg.slots]}
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, path)

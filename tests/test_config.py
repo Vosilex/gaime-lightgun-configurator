@@ -24,11 +24,13 @@ def test_new_config_has_two_slots_with_defaults():
 
 
 def test_slots_roundtrip_and_slot_for_port(tmp_path):
-    p = Profile.for_slot(1, port_id=PORT, calibration=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-                         monitor=Monitor("\\\\.\\DISPLAY1", 0, 0, 1920, 1080, True))
+    mon = Monitor("\\\\.\\DISPLAY1", 0, 0, 1920, 1080, True)
+    p = Profile.for_slot(1, port_id=PORT)
+    store_calibration(p, mon, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
     p.mapping["A"] = Action("key", "0x1B")
     p.mapping["B"] = Action("offscreen")
     cfg = Config(slots=[Profile.for_slot(0), p], autostart=True)
+    apply_game_monitor(cfg, mon)
     path = tmp_path / "config.json"
     save(cfg, path)
     loaded = load(path)
@@ -39,6 +41,8 @@ def test_slots_roundtrip_and_slot_for_port(tmp_path):
 def test_migrates_old_profiles_to_slot0(tmp_path):
     p = tmp_path / "config.json"
     p.write_text(json.dumps({"profiles": [{"port_id": "USB\\X", "calibration": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                                           "monitor": {"device": "D1", "x": 0, "y": 0, "w": 1920, "h": 1080,
+                                                       "primary": True},
                                            "mapping": {"A": {"kind": "key", "value": "0x1B"}}}]}))
     cfg = load(p)
     assert cfg.slots[0].port_id == "USB\\X" and cfg.slots[0].calibration is not None
@@ -170,3 +174,82 @@ def test_dedupe_moves_the_default_mapping_with_the_output(tmp_path):
     assert load(p).slots[1].mapping["TRIGGER"] == Action("joy", "1")
     p.write_text(json.dumps({"slots": [{"output": "vjoy:1"}, {"output": "vjoy:1"}]}))
     assert load(p).slots[1].mapping["TRIGGER"] == Action("mouse", "left")
+
+
+# --- shared game monitor + per-monitor calibrations ---------------------------------------------
+from gaime.config import CalibrationEntry, active_calibration, apply_game_monitor, store_calibration  # noqa: E402
+
+MON1 = Monitor(r"\.\DISPLAY1", 0, 0, 1920, 1080, True)
+MON2 = Monitor(r"\.\DISPLAY2", 1920, 0, 2560, 1440, False)
+H1 = [[0.192, 0.0, 0.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
+H2 = [[0.256, 0.0, 1920.0], [0.0, 0.144, 0.0], [0.0, 0.0, 1.0]]
+
+
+def test_migration_builds_entries_and_game_monitor(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"slots": [
+        {"output": "cursor", "calibration": H1, "monitor": MON1.__dict__},
+        {"output": "vjoy:1", "calibration": H2, "monitor": MON2.__dict__}]}))
+    cfg = load(p)
+    assert cfg.game_monitor == MON1
+    assert cfg.slots[0].calibrations == [CalibrationEntry(MON1, H1)] and cfg.slots[0].calibration == H1
+    assert cfg.slots[1].calibrations == [CalibrationEntry(MON2, H2)]
+    assert cfg.slots[1].calibration_transferred and cfg.slots[1].monitor == MON1
+
+
+def test_switching_back_restores_exact_calibration():
+    cfg = Config()
+    p = cfg.slots[0]
+    apply_game_monitor(cfg, MON1)
+    store_calibration(p, MON1, H1)
+    apply_game_monitor(cfg, MON2)
+    store_calibration(p, MON2, H2)
+    apply_game_monitor(cfg, MON1)
+    assert p.calibration == H1 and p.monitor == MON1 and not p.calibration_transferred
+
+
+def test_resolution_change_means_no_match():
+    entries = [CalibrationEntry(MON1, H1)]
+    bigger = Monitor(MON1.device, 0, 0, 2560, 1440, True)
+    h, transferred = active_calibration(entries, bigger)
+    assert transferred and h != H1
+    assert active_calibration(entries, MON1) == (H1, False)
+    assert active_calibration([], MON1) == (None, False)
+
+
+def test_store_calibration_replaces_entry_for_monitor():
+    p = Config().slots[0]
+    store_calibration(p, MON1, H1)
+    store_calibration(p, MON2, H2)
+    store_calibration(p, MON1, H2)
+    assert [e.monitor for e in p.calibrations] == [MON2, MON1] and p.calibrations[-1].h == H2
+
+
+def test_calibrations_roundtrip(tmp_path):
+    path = tmp_path / "config.json"
+    cfg = Config()
+    store_calibration(cfg.slots[0], MON1, H1)
+    store_calibration(cfg.slots[0], MON2, H2)
+    apply_game_monitor(cfg, MON2)
+    save(cfg, path)
+    loaded = load(path)
+    assert loaded.game_monitor == MON2 and loaded.slots[0].calibrations == cfg.slots[0].calibrations
+    assert loaded.slots[0].calibration == H2
+
+
+def test_moved_monitor_reuses_its_calibration_shifted():
+    from gaime.calibration import apply_homography
+    at_right = Monitor(r"\.\DISPLAY9", 1920, 0, 1920, 1080, False)
+    at_left = Monitor(r"\.\DISPLAY9", -1920, 0, 1920, 1080, False)
+    h = [[0.192, 0.0, 1920.0], [0.0, 0.108, 0.0], [0.0, 0.0, 1.0]]
+    moved, transferred = active_calibration([CalibrationEntry(at_right, h)], at_left)
+    x, y = apply_homography(moved, 5000, 5000)
+    assert not transferred and abs(x - (-1920 + 960)) < 1e-6 and abs(y - 540) < 1e-6
+
+
+def test_migration_game_monitor_from_slot0_even_without_calibration(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_text(json.dumps({"slots": [
+        {"output": "cursor", "calibration": None, "monitor": MON2.__dict__},
+        {"output": "vjoy:1", "calibration": H1, "monitor": MON1.__dict__}]}))
+    assert load(p).game_monitor == MON2
