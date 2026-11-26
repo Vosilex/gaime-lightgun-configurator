@@ -13,6 +13,7 @@ AXIS_X, AXIS_Y = 0x30, 0x31
 AXIS_MAX = 32767
 AXIS_CENTRE = 16384
 MIN_BUTTONS = 5
+RELOAD_BUTTON = 8  # "offscreen shot" on a joystick: bind it to the emulator's Reload input
 VJD_OWN, VJD_FREE, VJD_BUSY, VJD_MISSING = 0, 1, 2, 3
 
 
@@ -37,6 +38,7 @@ def load_vjoy(path: str = VJOY_DLL):
 
 
 class VJoyOutput:
+    offscreen_needs_move = False  # the axes cover exactly the screen: offscreen = a dedicated button
     def __init__(self, device_id: int = 1, dll=None, send=None, loader=load_vjoy):
         self.device_id = device_id
         self._dll = dll
@@ -106,7 +108,7 @@ class VJoyOutput:
         self._dll.SetBtn(down, self.device_id, n)
 
     def offscreen_fire(self, down: bool) -> None:
-        self.joy_button(1, down)
+        self.joy_button(RELOAD_BUTTON, down)
 
     def _sender(self):
         if self._send is None:

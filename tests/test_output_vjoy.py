@@ -96,7 +96,8 @@ def test_buttons_and_offscreen_fire():
     o.joy_button(3, True)
     o.offscreen_fire(True)
     o.offscreen_fire(False)
-    assert dll.calls == [("btn", 3, True), ("btn", 1, True), ("btn", 1, False)]
+    assert dll.calls == [("btn", 3, True), ("btn", 8, True), ("btn", 8, False)]  # 8 = reserved reload button
+    assert o.offscreen_needs_move is False  # a joystick cannot aim off the screen: no axis move
 
 
 def test_mouse_and_keys_go_to_sendinput():

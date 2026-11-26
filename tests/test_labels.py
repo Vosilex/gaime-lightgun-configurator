@@ -27,5 +27,6 @@ def test_port_label():
 
 def test_joystick_choices_only_for_slot1():
     from gaime.config import Action
-    assert ("Joystick: przycisk 8", Action("joy", "8")) in CHOICES(1)
+    assert ("Joystick: przycisk 7", Action("joy", "7")) in CHOICES(1)
+    assert ("Joystick: przycisk 8", Action("joy", "8")) not in CHOICES(1)  # 8 is reserved for the offscreen reload
     assert not any(a.kind == "joy" for _, a in CHOICES(0))

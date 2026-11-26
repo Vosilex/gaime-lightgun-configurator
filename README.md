@@ -116,7 +116,7 @@ The settings window has a tab per gun: **Gun 1** and **Gun 2**. At the top of ea
 To use Gun 2:
 1. Install [vJoy](https://github.com/jshafer817/vJoy/releases). Its default *vJoy Device 1* already has the X/Y axes and 8 buttons it needs.
 2. In the **Gun 2** tab, select the gun. The tab shows the vJoy status, e.g. *ready*, *not installed*, or *used by another program*.
-3. In the emulator, bind Player 2's gun aim to the vJoy X/Y axes and its trigger to button 1. MAME supports lightguns on joystick axes. Emulators that only accept a mouse as a lightgun can't take a second gun, because Windows has just one cursor.
+3. In the emulator, bind Player 2's gun aim to the vJoy X/Y axes and its trigger to button 1. **Offscreen shot** on Gun 2 presses the reserved **button 8**: a joystick can't point outside the screen, so bind button 8 to the emulator's *Reload* input (Flycast and MAME have one). MAME supports lightguns on joystick axes. Emulators that only accept a mouse as a lightgun can't take a second gun, because Windows has just one cursor.
 
 You can test Gun 2 with a single gun: move it to the Gun 2 tab and watch `JoyMonitor.exe` (in the vJoy folder) follow your aim. The mouse cursor stays still.
 

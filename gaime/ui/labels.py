@@ -18,7 +18,7 @@ _NAMED = {0x08: "Backspace", 0x09: "Tab", 0x0D: "Enter", 0x10: "Shift", 0x11: "C
 def CHOICES(slot: int = 0) -> list[tuple[str, Action]]:  # noqa: N802 - kept name, now language-aware
     out = [(t(k), a) for k, a in _CHOICE_KEYS]
     if slot == JOY_SLOT:
-        out += [(t("act.joy", n=n), Action("joy", str(n))) for n in range(1, JOY_BUTTONS + 1)]
+        out += [(t("act.joy", n=n), Action("joy", str(n))) for n in range(1, JOY_BUTTONS)]  # 8 = reload
     return out
 
 

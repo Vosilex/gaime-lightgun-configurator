@@ -87,7 +87,8 @@ class Mapper:
     def _offscreen_shot(self) -> None:
         self._begin()
         try:
-            self.output.move(*self.offscreen_point)
+            if getattr(self.output, "offscreen_needs_move", True):  # cursor: click outside; joystick: reload button
+                self.output.move(*self.offscreen_point)
             self.output.offscreen_fire(True)
             self._sleep(self.profile.offscreen_hold_ms / 1000)
             self.output.offscreen_fire(False)
