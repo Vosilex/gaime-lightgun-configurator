@@ -118,6 +118,17 @@ class SettingsWindow(QWidget):
     def _tab_changed(self, index: int) -> None:
         self.engine.config.last_tab = index
         self.save_config()
+        self._refresh_outputs()
+
+    def _refresh_outputs(self) -> None:
+        """Re-read the vJoy device list for the shown gun tab (a device may have been enabled meanwhile)."""
+        tab = self.tabs.currentWidget()
+        if tab in self.gun_tabs:
+            tab._fill_outputs()
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self._refresh_outputs()
 
     # shared ----------------------------------------------------------------------------------
     def _shared_note(self) -> str:

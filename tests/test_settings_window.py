@@ -358,3 +358,18 @@ def test_missing_vjoy_status_names_the_right_device(setup):
     tab1._load_profile()
     tab1.refresh()
     assert "urządzenie 2" in tab1.output_status.text() and "urządzenie 1" not in tab1.output_status.text()
+
+
+def test_vjoy_list_refreshes_when_a_gun_tab_is_shown(setup, monkeypatch):
+    w = setup[0]
+    devices = [[1]]
+    monkeypatch.setattr("gaime.ui.gun_tab.existing_devices", lambda: devices[0])
+    w.tabs.setCurrentIndex(2)  # camera tab
+    devices[0] = [1, 2]  # device 2 enabled in Configure vJoy meanwhile
+    w.tabs.setCurrentIndex(0)
+    tab1 = w.gun_tabs[0]
+    assert tab1.output_combo.findData("vjoy:2") >= 0
+    devices[0] = [1, 2, 3]
+    w.hide()
+    w.show()
+    assert w.gun_tabs[0].output_combo.findData("vjoy:3") >= 0
