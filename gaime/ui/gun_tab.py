@@ -87,16 +87,13 @@ class GunTab(QWidget):
         lay.addWidget(live)
 
         cal = QGroupBox(t("calibration"))
-        c = QVBoxLayout(cal)
-        row = QHBoxLayout()
-        row.addStretch(1)
-        self.cal_button = QPushButton(t("calibrate"))
-        self.cal_button.clicked.connect(self.start_calibration)
-        row.addWidget(self.cal_button)
-        c.addLayout(row)
+        row = QHBoxLayout(cal)  # one line: calibration status on the left, the button on the right
         self.cal_info = QLabel()
         self.cal_info.setWordWrap(True)
-        c.addWidget(self.cal_info)
+        row.addWidget(self.cal_info, 1)
+        self.cal_button = QPushButton(t("calibrate"))
+        self.cal_button.clicked.connect(self.start_calibration)
+        row.addWidget(self.cal_button, 0, Qt.AlignVCenter)
         lay.addWidget(cal)
 
         mp = QGroupBox(t("mapping"))

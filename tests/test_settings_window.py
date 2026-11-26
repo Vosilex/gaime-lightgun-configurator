@@ -449,3 +449,14 @@ def test_monitor_select_disabled_while_calibrating(setup):
     w.refresh()
     assert w.monitor_combo.isEnabled()
     w.hide()
+
+
+def test_calibration_info_and_button_share_one_row(setup):
+    w = setup[0]
+    tab1 = w.gun_tabs[0]
+    w.show()
+    QApplication.processEvents()
+    info, button = tab1.cal_info.geometry(), tab1.cal_button.geometry()
+    assert info.top() < button.bottom() and button.top() < info.bottom()  # vertically overlapping = same row
+    assert info.right() <= button.left()
+    w.hide()
