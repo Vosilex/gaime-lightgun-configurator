@@ -4,7 +4,7 @@ import time
 from typing import Callable
 
 from gaime.calibration import apply_homography
-from gaime.config import Config, Profile
+from gaime.config import Action, Config, Profile, default_mapping, is_vjoy, vjoy_device
 from gaime.constants import INPUTS, RAW_MAX
 from gaime.devices import GunInfo, find_guns
 from gaime.geometry import Monitor, list_monitors, resolve_monitor, virtual_desktop
@@ -20,6 +20,23 @@ ButtonListener = Callable[[str, str, bool], None]
 
 def _spawn_thread(fn: Callable[[], None]) -> None:
     threading.Thread(target=fn, daemon=True).start()
+
+
+def default_output_factory(spec: str) -> Output:
+    if is_vjoy(spec):
+        from gaime.output_vjoy import VJoyOutput
+        return VJoyOutput(vjoy_device(spec))
+    from gaime.output_cursor import CursorOutput
+    return CursorOutput()
+
+
+def _mapping_for_output(mapping: dict, old: str, new: str) -> dict:
+    """Default mapping follows the output; a customised one is kept (joystick buttons dropped for the cursor)."""
+    if mapping == default_mapping(old):
+        return default_mapping(new)
+    if is_vjoy(new):
+        return dict(mapping)
+    return {k: (Action("none") if a.kind == "joy" else a) for k, a in mapping.items()}
 
 
 class _Gun:
@@ -48,10 +65,11 @@ class _Slot:
 
 
 class Engine:
-    def __init__(self, config: Config, hidhide, outputs: list[Output], app_paths: list[str] = (),
+    def __init__(self, config: Config, hidhide, outputs: list[Output] | None = None, app_paths: list[str] = (),
                  find=find_guns, reader_factory=None, monitors=list_monitors, vdesk=virtual_desktop,
                  spawn=_spawn_thread, clock=time.monotonic, on_config_changed: Callable[[], None] = lambda: None,
-                 key_driver=None, key_reader_factory=None):
+                 key_driver=None, key_reader_factory=None,
+                 output_factory: Callable[[str], Output] | None = None):
         if reader_factory is None:
             from gaime.reader import GunReader
             reader_factory = GunReader
@@ -68,6 +86,9 @@ class Engine:
         self._key_reader_factory = key_reader_factory
         self.config = config
         self.hidhide = hidhide
+        self._output_factory = output_factory or default_output_factory
+        if outputs is None:
+            outputs = [self._output_factory(s.output) for s in config.slots]
         self._slots = [_Slot(o) for o in outputs]
         self.app_paths = list(app_paths)
         self._find = find
@@ -288,6 +309,29 @@ class Engine:
             if port is not None and port in self._guns:
                 g = self._guns[port]
                 g.prev_trigger = g.raw.trigger if g.raw else False  # a held trigger must not click on reassign
+        self._poll_outputs()
+        self._on_config_changed()
+
+    def set_output(self, slot: int, spec: str) -> None:
+        """Give `spec` ("cursor" / "vjoy:N") to `slot`; a slot that had it gets this slot's old output (swap)."""
+        with self._lock:
+            changes = {slot: spec}
+            for i, s in enumerate(self.config.slots):
+                if i != slot and s.output == spec:
+                    changes[i] = self.config.slots[slot].output
+            if self.config.slots[slot].output == spec:
+                return
+            for i in changes:
+                self._release_slot(i)
+                sl = self._slots[i]
+                sl.mapper, sl.monitor_rect, sl.screen = None, None, None
+            for i, new in changes.items():
+                sl, p = self._slots[i], self.config.slots[i]
+                if hasattr(sl.output, "close"):
+                    sl.output.close()  # e.g. give the vJoy device back
+                p.mapping = _mapping_for_output(p.mapping, p.output, new)
+                p.output = new
+                sl.output = self._output_factory(new)
         self._poll_outputs()
         self._on_config_changed()
 
