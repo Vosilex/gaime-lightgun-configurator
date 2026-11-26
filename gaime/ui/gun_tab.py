@@ -272,7 +272,7 @@ class GunTab(QWidget):
         self._set_draft({**self._mapping_state(), "hold": self.hold.value(), "settle": self.settle.value()})
 
     def start_calibration(self) -> None:
-        if self.cal_window is not None or not self.port:
+        if self.cal_window is not None or not self.port or self.engine.calibrating:
             return
         dev = self.monitor_combo.currentData()
         mon = next((m for m in self._monitors if m.device == dev), self._monitors[0])
@@ -303,7 +303,7 @@ class GunTab(QWidget):
             self._loaded_for = self.port
             self._load_profile()
         has_gun = self.port is not None
-        self.cal_button.setEnabled(has_gun)
+        self.cal_button.setEnabled(has_gun and not self.engine.calibrating)
         if not has_gun:
             self.status.setText(t("gun.unassigned"))
             for w in (self.raw_label, self.screen_label):

@@ -63,6 +63,8 @@ class SettingsWindow(QWidget):
         from gaime.ui.camera_tab import CameraTab
         self.camera_tab = CameraTab(engine)
         self.tabs.addTab(self.camera_tab, t("tab.camera"))
+        self.tabs.setCurrentIndex(min(max(engine.config.last_tab, 0), self.tabs.count() - 1))
+        self.tabs.currentChanged.connect(self._tab_changed)
 
         bottom = QHBoxLayout()
         self.autostart_box = QCheckBox(t("autostart"))
@@ -112,6 +114,10 @@ class SettingsWindow(QWidget):
         self._timer = QTimer(self, interval=33, timeout=self.refresh)
         self._timer.start()
         self.refresh()
+
+    def _tab_changed(self, index: int) -> None:
+        self.engine.config.last_tab = index
+        self.save_config()
 
     # shared ----------------------------------------------------------------------------------
     def _shared_note(self) -> str:
@@ -176,7 +182,9 @@ class SettingsWindow(QWidget):
 
     def refresh(self) -> None:
         self.release_button.setText(t("take") if self.engine.released else t("release"))
+        if not self.isVisible():
+            return  # the window lives all the time in the tray app: no work while hidden
         current_tab = self.tabs.currentWidget()
         for tab in self.gun_tabs:
-            if tab is current_tab or not self.isVisible():
+            if tab is current_tab:
                 tab.refresh()

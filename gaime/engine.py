@@ -333,6 +333,11 @@ class Engine:
             return sl.mapper
 
     # input ---------------------------------------------------------------------
+    @property
+    def calibrating(self) -> bool:
+        """A calibration window is collecting samples (only one calibration at a time)."""
+        return self._raw_listener is not None
+
     def set_button_listener(self, cb: ButtonListener | None, port: str | None = None) -> None:
         """While set, buttons of `port` (all guns if None) go only to `cb(port, button, down)` (calibration)."""
         self._button_listener = (cb, port) if cb is not None else None

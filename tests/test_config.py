@@ -109,3 +109,12 @@ def test_migration_prefers_the_calibrated_profile(tmp_path):
     assert load(p).slots[0].port_id == r"USB\CAL"
     p.write_text(json.dumps({"profiles": [{"port_id": r"USB\A"}, {"port_id": r"USB\B"}]}))
     assert load(p).slots[0].port_id == r"USB\B"
+
+
+def test_last_tab_roundtrip(tmp_path):
+    path = tmp_path / "config.json"
+    assert Config().last_tab == 0
+    save(Config(last_tab=2), path)
+    assert load(path).last_tab == 2
+    path.write_text('{"slots": [], "last_tab": "x"}')
+    assert load(path).last_tab == 0
