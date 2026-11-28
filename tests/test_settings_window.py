@@ -557,3 +557,13 @@ def test_serial_fix_button_runs_the_elevated_command(setup, monkeypatch):
     monkeypatch.setattr("gaime.ui.gun_tab.run_elevated", lambda exe, args: calls.append((exe, args)) or True)
     w.gun_tabs[0].fix_serial()
     assert calls and "IgnoreHWSerNum2E2C0631" in calls[0][1]
+
+
+def test_pause_button_toggles_cursor_pause(setup):
+    w, eng, _, _ = setup
+    w.refresh()
+    assert w.pause_button.text() == "Wstrzymaj kursor"
+    w.pause_button.click()
+    assert eng.is_paused_by("user") and w.pause_button.text() == "Wznów kursor"
+    w.pause_button.click()
+    assert not eng.paused and w.pause_button.text() == "Wstrzymaj kursor"
