@@ -243,7 +243,7 @@ class Engine:
         return bool(self._pause_reasons)
 
     def set_paused(self, reason: str, on: bool) -> None:
-        """Pause cursor movement only; buttons and vJoy keep working so they can still be bound
+        """Pause aiming only (cursor / vJoy axes); buttons keep working so they can still be bound
         in an emulator. Paused while any reason is set."""
         with self._lock:
             (self._pause_reasons.add if on else self._pause_reasons.discard)(reason)
@@ -443,7 +443,7 @@ class Engine:
         if slot is None:
             return
         sl = self._slots[slot]
-        if not sl.offscreen and not (self.paused and self._moves_cursor(slot)):
+        if not sl.offscreen and not self.paused:  # pause freezes aiming: the cursor and the vJoy X/Y axes
             px, py, mon = self._to_screen(slot, s.x, s.y)
             rect = (mon.x, mon.y, mon.w, mon.h)
             if rect != sl.monitor_rect:

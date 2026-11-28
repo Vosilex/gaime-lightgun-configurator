@@ -479,8 +479,8 @@ def test_poll_calls_output_poll_only_for_assigned_slot_and_close_on_unassign():
     assert out1.closed == 1 and eng.slot_state(1) == "unassigned"
 
 
-def test_pause_stops_only_cursor_movement():
-    """Owner request: pause only stops the cursor moving, so buttons can be bound in an emulator."""
+def test_pause_stops_only_aiming():
+    """Owner request: pause only stops aiming (cursor / vJoy axes), so buttons can be bound in an emulator."""
     eng, out0, out1, _ = two_gun_engine(guns=(GUN, GUN_B))
     eng.start()
     eng.assign(1, PORT_B)
@@ -497,7 +497,7 @@ def test_pause_stops_only_cursor_movement():
     assert out0.calls == [("mouse", "left", True), ("key", 0x20, True)]
     reader_for(PORT_B).on_sample(TouchSample(True, True, 5000, 5000))
     eng.on_key(PORT_B, "B", True)
-    assert out1.calls == [("move", 960, 540), ("joy", 1, True), ("mouse", "right", True)]  # vJoy gun unaffected
+    assert out1.calls == [("joy", 1, True), ("mouse", "right", True)]  # vJoy gun: axes frozen, buttons work
 
 
 def test_pause_keeps_held_joystick_and_keys_and_releases_them_later():
