@@ -131,6 +131,8 @@ STRINGS: dict[str, dict[str, str]] = {
                     "en": "Cursor paused — the gun does not move the mouse or the vJoy axes ({hotkey} to resume)."},
     "hotkey.hint": {"pl": "{hotkey} — wstrzymaj / wznów kursor",
                     "en": "{hotkey} — pause / resume cursor"},
+    "pause.pause": {"pl": "Wstrzymaj kursor", "en": "Pause cursor"},
+    "pause.resume": {"pl": "Wznów kursor", "en": "Resume cursor"},
     "hotkey.label": {"pl": "Skrót wstrzymania:", "en": "Pause shortcut:"},
     "hotkey.change": {"pl": "Zmień…", "en": "Change…"},
     "hotkey.title": {"pl": "Nowy skrót wstrzymania", "en": "New pause shortcut"},

@@ -112,6 +112,9 @@ class SettingsWindow(QWidget):
         reset = QPushButton(t("hotkey.reset"))
         reset.clicked.connect(lambda: self.apply_hotkey(*DEFAULT_HOTKEY))
         hk.addWidget(reset)
+        self.pause_button = QPushButton()
+        self.pause_button.clicked.connect(self.toggle_pause)
+        hk.addWidget(self.pause_button)
         hk.addStretch(1)
         about = QPushButton(t("tray.about"))
         about.clicked.connect(self.show_about)
@@ -273,6 +276,10 @@ class SettingsWindow(QWidget):
             self.engine.release_guns()
             self.status_note_key = "note.released"
 
+    def toggle_pause(self) -> None:
+        self.engine.toggle_user_pause()
+        self.refresh()
+
     def start_calibration(self, slot: int = 0) -> None:
         self.gun_tabs[slot].start_calibration()
 
@@ -283,6 +290,7 @@ class SettingsWindow(QWidget):
 
     def refresh(self) -> None:
         self.release_button.setText(t("take") if self.engine.released else t("release"))
+        self.pause_button.setText(t("pause.resume") if self.engine.is_paused_by("user") else t("pause.pause"))
         if not self.isVisible():
             return  # the window lives all the time in the tray app: no work while hidden
         self.monitor_combo.setEnabled(not self.engine.calibrating)  # no monitor change mid-calibration
