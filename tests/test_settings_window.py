@@ -567,3 +567,43 @@ def test_pause_button_toggles_cursor_pause(setup):
     assert eng.is_paused_by("user") and w.pause_button.text() == "Wznów kursor"
     w.pause_button.click()
     assert not eng.paused and w.pause_button.text() == "Wstrzymaj kursor"
+
+
+# --- camera tab: stable stream readout + device information ----------------------------------------
+def test_camera_stream_values_have_fixed_width(app):
+    import numpy as np
+    from gaime.ui.camera_tab import CameraTab
+    clock = iter([0.0, 0.5, 1.0])
+    cam = CameraTab(clock=lambda: next(clock))
+    widths = set()
+    for level in (5, 120, 255):
+        cam.show_stats(4, 2, np.full((2, 8), level, dtype=np.uint8))
+        widths.add(tuple(len(cam.stream_values[k].text()) for k in ("fps", "frames", "brightness", "rows")))
+    assert len(widths) == 1  # numbers change, but the text never shifts
+    assert cam.stream_values["fps"].text().strip() == "2.0"
+    assert cam.stream_values["uniform"].text() == "tak (obraz testowy)"
+
+
+def test_camera_report_is_read_once_and_reread_on_request(app):
+    from gaime.ui.camera_tab import CameraTab
+    from gaime.usb_info import UsbRead
+    from tests.data_gaime_descriptors import CONFIG, DEVICE
+    reads = []
+
+    class Dev:
+        def id(self):
+            return rb"\\?\usb#vid_2e2c&pid_0631&mi_03#6&2211fd28&0&0003#{e5323777-f976-4f5b-9b55-b94699c46e44}"
+
+        def videoFormats(self):
+            return []
+
+    cam = CameraTab(read_usb=lambda port: reads.append(port) or UsbRead(DEVICE, CONFIG, {2: "GAIME v1"}, 2),
+                    windows_info=lambda iid: {"service": "usbvideo", "instance_id": iid})
+    cam.populate([(PORT, Dev())])
+    cam.show_report(PORT, Dev())
+    cam.show_report(PORT, Dev())
+    assert reads == [PORT]
+    text = cam.report.toPlainText()
+    assert "GAIME v1" in text and "usbvideo" in text and r"USB\VID_2E2C&PID_0631&MI_03" in text
+    cam.reread()
+    assert reads == [PORT, PORT]

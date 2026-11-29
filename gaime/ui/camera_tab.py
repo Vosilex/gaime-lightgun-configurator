@@ -1,9 +1,13 @@
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage, QPixmap
-from PySide6.QtMultimedia import QCamera, QMediaCaptureSession, QMediaDevices, QVideoFrame, QVideoFrameFormat, QVideoSink
-from PySide6.QtWidgets import QComboBox, QFormLayout, QLabel, QVBoxLayout, QWidget
+import time
+from collections import deque
 
-from gaime.camera import camera_label, gun_cameras, yuyv_to_gray
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage, QPixmap
+from PySide6.QtMultimedia import QCamera, QMediaCaptureSession, QMediaDevices, QVideoFrame, QVideoFrameFormat, QVideoSink
+from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
+                               QVBoxLayout, QWidget)
+
+from gaime.camera import camera_label, camera_report, gun_cameras, report_text, yuyv_to_gray
 from gaime.i18n import t
 
 PREFERRED = (640, 360)
@@ -12,11 +16,17 @@ PREFERRED = (640, 360)
 class CameraTab(QWidget):
     """Read-only preview of the gun camera; capture runs only while the tab is visible."""
 
-    def __init__(self, engine=None, resolve_port=None):
+    def __init__(self, engine=None, resolve_port=None, read_usb=None, windows_info=None, clock=time.monotonic):
         super().__init__()
         self.engine = engine
         self._resolve_port = resolve_port
+        self._read_usb = read_usb
+        self._windows_info = windows_info
+        self._clock = clock
         self._entries: list[tuple[str | None, object]] = []
+        self._reports: dict[str, str] = {}  # camera id -> report text (read once, USB descriptors are static)
+        self._times: deque[float] = deque()
+        self._frames = 0
         lay = QVBoxLayout(self)
         top = QFormLayout()
         self.camera_combo = QComboBox()
@@ -26,12 +36,49 @@ class CameraTab(QWidget):
         info = QLabel(t("cam.info"))
         info.setWordWrap(True)
         lay.addWidget(info)
+        cols = QHBoxLayout()
+        lay.addLayout(cols, 1)
+
+        left = QVBoxLayout()
+        cols.addLayout(left, 1)
         self.view = QLabel("—")
         self.view.setAlignment(Qt.AlignCenter)
         self.view.setMinimumHeight(240)
-        lay.addWidget(self.view, 1)
-        self.stats = QLabel()
-        lay.addWidget(self.stats)
+        left.addWidget(self.view, 1)
+        mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        stream = QGroupBox(t("cam.stream"))
+        form = QFormLayout(stream)
+        self.stream_values: dict[str, QLabel] = {}
+        for key in ("resolution", "fps", "frames", "brightness", "rows", "uniform"):
+            value = QLabel("—")
+            value.setFont(mono)  # fixed-width digits: changing numbers never shift the text
+            value.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            self.stream_values[key] = value
+            form.addRow(t(f"cam.s.{key}"), value)
+        left.addWidget(stream)
+
+        device = QGroupBox(t("cam.device"))
+        right = QVBoxLayout(device)
+        note = QLabel(t("cam.device_note"))
+        note.setWordWrap(True)
+        note.setStyleSheet("color:#888;")
+        right.addWidget(note)
+        self.report = QPlainTextEdit()
+        self.report.setReadOnly(True)
+        self.report.setFont(mono)
+        self.report.setLineWrapMode(QPlainTextEdit.NoWrap)
+        right.addWidget(self.report, 1)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        reread = QPushButton(t("cam.reread"))
+        reread.clicked.connect(self.reread)
+        buttons.addWidget(reread)
+        copy = QPushButton(t("cam.copy"))
+        copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.report.toPlainText()))
+        buttons.addWidget(copy)
+        right.addLayout(buttons)
+        cols.addWidget(device, 1)
+
         self.camera = None
         self.session = QMediaCaptureSession()
         self.sink = QVideoSink()
@@ -72,14 +119,23 @@ class CameraTab(QWidget):
         super().hideEvent(e)
         self.stop()
 
+    def _current(self) -> tuple[str | None, object]:
+        i = self.camera_combo.currentIndex()
+        return self._entries[i] if 0 <= i < len(self._entries) else (None, None)
+
     def start(self) -> None:
         if self.camera is not None:
             return
-        i = self.camera_combo.currentIndex()
-        dev = self._entries[i][1] if 0 <= i < len(self._entries) else None
+        port, dev = self._current()
+        self._times.clear()
+        self._frames = 0
+        for value in self.stream_values.values():
+            value.setText("—")
         if dev is None:
             self.view.setText(t("cam.missing"))
+            self.report.setPlainText("")
             return
+        self.show_report(port, dev)
         self.camera = QCamera(dev)
         fmt = next((f for f in dev.videoFormats()
                     if (f.resolution().width(), f.resolution().height()) == PREFERRED
@@ -95,6 +151,35 @@ class CameraTab(QWidget):
             self.session.setCamera(None)
             self.camera = None
 
+    # device information ---------------------------------------------------------------------------
+    def show_report(self, port: str | None, dev) -> None:
+        from gaime.devices import path_to_instance_id
+        instance_id = path_to_instance_id(bytes(dev.id()).decode(errors="replace"))
+        if instance_id not in self._reports:
+            read_usb, windows_info = self._read_usb, self._windows_info
+            if read_usb is None or windows_info is None:
+                from gaime import usb_info
+                read_usb = read_usb or usb_info.read_usb
+                windows_info = windows_info or usb_info.windows_info
+            from gaime.usb_info import UsbRead
+            try:
+                usb = read_usb(port) if port else None
+            except OSError as e:
+                usb = UsbRead(error=str(e))
+            try:
+                win = windows_info(instance_id)
+            except OSError:
+                win = {}
+            self._reports[instance_id] = report_text(camera_report(usb, win, dev.videoFormats()))
+        self.report.setPlainText(self._reports[instance_id])
+
+    def reread(self) -> None:
+        self._reports.clear()
+        port, dev = self._current()
+        if dev is not None:
+            self.show_report(port, dev)
+
+    # stream -----------------------------------------------------------------------------------------
     def _frame(self, frame: QVideoFrame) -> None:
         if frame.pixelFormat() != QVideoFrameFormat.Format_YUYV or not frame.map(QVideoFrame.ReadOnly):
             return
@@ -105,6 +190,21 @@ class CameraTab(QWidget):
             frame.unmap()
         img = QImage(gray.data, gray.shape[1], gray.shape[0], gray.shape[1], QImage.Format_Grayscale8).copy()
         self.view.setPixmap(QPixmap.fromImage(img).scaled(self.view.size(), Qt.KeepAspectRatio))
-        col0 = gray[:6, 0].tolist()
+        self.show_stats(w, h, gray)
+
+    def show_stats(self, w: int, h: int, gray) -> None:
+        now = self._clock()
+        self._frames += 1
+        self._times.append(now)
+        while self._times and now - self._times[0] > 1.0:
+            self._times.popleft()
+        fps = (len(self._times) - 1) / (self._times[-1] - self._times[0]) if len(self._times) > 1 \
+            and self._times[-1] > self._times[0] else 0.0
         uniform = bool((gray.std(axis=1) == 0).all())
-        self.stats.setText(t("cam.stats", w=w, h=h, rows=col0, uniform=t("cam.uniform_yes" if uniform else "cam.uniform_no")))
+        v = self.stream_values
+        v["resolution"].setText(f"{w}×{h} YUYV")
+        v["fps"].setText(f"{fps:5.1f}")
+        v["frames"].setText(f"{self._frames:7d}")
+        v["brightness"].setText(f"{int(gray.min()):3d} / {gray.mean():5.1f} / {int(gray.max()):3d}")
+        v["rows"].setText(" ".join(f"{int(x):3d}" for x in gray[:6, 0]))
+        v["uniform"].setText(t("cam.uniform_yes" if uniform else "cam.uniform_no"))

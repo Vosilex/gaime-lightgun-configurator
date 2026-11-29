@@ -52,3 +52,56 @@ def test_camera_label():
     assert camera_label(port, 1) == "Port USB 3 — Pistolet 2"
     assert camera_label(port, None) == "Port USB 3"
     assert camera_label(None, None) == "Kamera pistoletu"
+
+
+def _usb():
+    from gaime.usb_info import UsbRead
+    from tests.data_gaime_descriptors import CONFIG, DEVICE
+    return UsbRead(DEVICE, CONFIG, {1: "Tassei Denki Co.,Ltd", 2: "GAIME v1", 11: "Dashine UVC", 12: "lombo xu0"}, 2)
+
+
+def test_camera_report_from_descriptors_and_windows():
+    from gaime.camera import camera_report, report_text
+    text = report_text(camera_report(_usb(), {"driver": "USB Video Device", "service": "usbvideo"}))
+    for expected in ("Tassei Denki Co.,Ltd", "2E2C:0631", "High Speed (480 Mb/s)", "Wersja UVC", "1.10",
+                     "lombo xu0 — kontrolki: 2", "640×360 YUY2", "30 / 20 / 15 kl/s", "24.576 MB/s",
+                     "USB Video Device", "usbvideo"):
+        assert expected in text, expected
+    assert "Numer seryjny" in text and "nie do odczytania" in text  # serial string the gun does not return
+    rows = [ln for ln in text.splitlines() if ln.startswith("  ")]
+    value_columns = {len(ln) - len(ln[ln.find("  ", 2):].lstrip()) for ln in rows}
+    assert len(value_columns) == 1  # every value starts in the same column
+
+
+def test_camera_report_falls_back_to_qt_formats():
+    from gaime.camera import camera_report, report_text
+    from gaime.usb_info import UsbRead
+
+    class Size:
+        def __init__(self, w, h):
+            self.w, self.h = w, h
+
+        def width(self):
+            return self.w
+
+        def height(self):
+            return self.h
+
+    class Pix:
+        name = "Format_YUYV"
+
+    class Fmt:
+        def __init__(self, fps):
+            self.fps = fps
+
+        def resolution(self):
+            return Size(640, 360)
+
+        def pixelFormat(self):
+            return Pix()
+
+        def maxFrameRate(self):
+            return self.fps
+
+    text = report_text(camera_report(UsbRead(error="hub not found"), {}, [Fmt(15.0), Fmt(30.0)]))
+    assert "640×360 YUYV" in text and "30 / 15 kl/s" in text and "hub not found" in text
