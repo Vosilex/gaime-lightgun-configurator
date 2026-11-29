@@ -607,3 +607,38 @@ def test_camera_report_is_read_once_and_reread_on_request(app):
     assert "GAIME v1" in text and "usbvideo" in text and r"USB\VID_2E2C&PID_0631&MI_03" in text
     cam.reread()
     assert reads == [PORT, PORT]
+
+
+# --- relative mouse option ---------------------------------------------------------------------------
+def test_relative_controls_visible_only_for_cursor_output(setup):
+    w = setup[0]
+    tab1, tab2 = w.gun_tabs
+    for tab in (tab1, tab2):
+        tab._load_profile()
+    assert tab1.relative_box.isVisibleTo(tab1) and not tab2.relative_box.isVisibleTo(tab2)
+    assert tab1.relative_box.text() == "Mysz względna (gry DirectInput, np. ePSXe)"
+
+
+def test_relative_checkbox_sets_mode_and_saves(setup):
+    w, eng, _, saves = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    assert not tab1.relative_scale.isEnabled()
+    tab1.relative_box.setChecked(True)
+    assert eng.config.cursor_relative is True and saves and tab1.relative_scale.isEnabled()
+    tab1.relative_scale.setValue(2.5)
+    assert eng.config.relative_scale == 2.5
+    tab1.relative_box.setChecked(False)
+    assert eng.config.cursor_relative is False
+
+
+def test_relative_controls_follow_cursor_after_swap(setup):
+    w, eng, _, _ = setup
+    eng.set_cursor_mode(True, 1.8)
+    tab1, tab2 = w.gun_tabs
+    tab2._load_profile()
+    tab2.output_combo.setCurrentIndex(tab2.output_combo.findData("cursor"))
+    tab2.output_chosen()
+    tab1.refresh()
+    assert tab2.relative_box.isVisibleTo(tab2) and tab2.relative_box.isChecked()
+    assert tab2.relative_scale.value() == 1.8 and not tab1.relative_box.isVisibleTo(tab1)

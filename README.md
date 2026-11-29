@@ -21,6 +21,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 
 - **Calibration** to the monitor your game runs on: 9 targets plus 4 check targets, steered entirely with the gun's buttons.
 - **Cursor output:** the trigger acts as a left click (remappable).
+- **Relative mouse mode** (optional) for games that read mouse movement instead of the cursor position, such as ePSXe's GunCon, with adjustable sensitivity.
 - **Button mapping** for the trigger, A, B, Coin and Pause:
   - a mouse button
   - any keyboard key
@@ -134,6 +135,7 @@ You can test vJoy with a single gun: set its tab's output to vJoy and watch `Joy
 
 - **Pause shortcut:** press `Ctrl+Shift+Q` (or your own shortcut, set in the settings) whenever the gun gets in the way of your mouse. You can also map a gun button to *Pause / resume gun*.
 - **Offscreen shot:** map a button to it for games that reload by shooting outside the screen. It clicks the top-left corner of the game monitor, then returns.
+- **Relative mouse (ePSXe and other DirectInput games):** if the in-game crosshair jumps from edge to edge, tick *Relative mouse* under the cursor output and adjust *Sensitivity* until the crosshair follows the gun. Relative mode is less exact than the normal one: after aiming outside the screen the crosshair can drift a little.
 - **Give the gun back to Windows:** use this in the tray menu, then replug the gun, if you want to use it without the program for a while.
 - Settings are stored in `%APPDATA%\GaimeLightgun\config.json`.
 
