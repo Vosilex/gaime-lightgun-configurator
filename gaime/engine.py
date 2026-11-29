@@ -80,6 +80,8 @@ class Engine:
         self._output_factory = output_factory or default_output_factory
         if outputs is None:
             outputs = [self._output_factory(s.output) for s in config.slots]
+        for s, o in zip(config.slots, outputs):
+            self._apply_cursor_mode(s.output, o)
         self._slots = [_Slot(o) for o in outputs]
         self.app_paths = list(app_paths)
         self._find = find
@@ -327,7 +329,22 @@ class Engine:
                 p.mapping = mapping_for_output(p.mapping, p.output, new)
                 p.output = new
                 sl.output = self._output_factory(new)
+                self._apply_cursor_mode(new, sl.output)
         self._poll_outputs()
+        self._on_config_changed()
+
+    def _apply_cursor_mode(self, spec: str, output: Output) -> None:
+        if spec == "cursor" and hasattr(output, "set_relative"):
+            output.set_relative(self.config.cursor_relative, self.config.relative_scale)
+
+    def set_cursor_mode(self, relative: bool, scale: float) -> None:
+        """Absolute or relative moves for the cursor output (whichever tab has it); global setting."""
+        with self._lock:
+            self.config.cursor_relative, self.config.relative_scale = relative, scale
+            for i, p in enumerate(self.config.slots):
+                if p.output == "cursor":
+                    self._release_slot(i)
+                    self._apply_cursor_mode("cursor", self._slots[i].output)
         self._on_config_changed()
 
     def known_ports(self) -> list[str]:
