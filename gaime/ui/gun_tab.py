@@ -56,6 +56,7 @@ class GunTab(QWidget):
         self.cal_window = None
         self.status_note_key = ""
         self._loaded_for: object = object()  # forces the first _load_profile
+        self._loaded_output: str | None = None  # output the tab was last loaded for
         self._ports_shown: tuple = ()
         columns = QHBoxLayout(self)  # left: gun, state, live view, calibration — right: button mapping
         lay = QVBoxLayout()
@@ -252,6 +253,7 @@ class GunTab(QWidget):
         self.relative_scale.setEnabled(cfg.cursor_relative)
 
     def _load_profile(self) -> None:
+        self._loaded_output = self.profile.output
         self._fill_outputs()
         self._sync_relative()
         state = self._mapping_state()
@@ -340,7 +342,8 @@ class GunTab(QWidget):
 
     def refresh(self) -> None:
         self._refresh_ports()
-        if self.output_combo.currentData() != self.profile.output:  # changed from the other tab (swap)
+        # changed from the other tab (swap); the output list may already show it (refreshed on tab switch)
+        if self._loaded_output != self.profile.output:
             self._draft = None  # the engine re-mapped this tab for its new output; old edits no longer apply
             self._loaded_for = object()
         self.output_status.setText(self._output_text())
