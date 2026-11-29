@@ -642,3 +642,39 @@ def test_relative_controls_follow_cursor_after_swap(setup):
     tab1.refresh()
     assert tab2.relative_box.isVisibleTo(tab2) and tab2.relative_box.isChecked()
     assert tab2.relative_scale.value() == 1.8 and not tab1.relative_box.isVisibleTo(tab1)
+
+
+def test_tab_switch_after_swap_reloads_the_other_tab(setup):
+    """Tab 2 takes the cursor; going back to tab 1 (vJoy now) hides the relative row and reloads its mapping."""
+    w, eng, _, _ = setup
+    tab1, tab2 = w.gun_tabs
+    w.tabs.setCurrentWidget(tab2)
+    tab2.refresh()
+    tab2.output_combo.setCurrentIndex(tab2.output_combo.findData("cursor"))
+    tab2.output_chosen()
+    w.tabs.setCurrentWidget(tab1)  # refreshes the output list of the shown tab first
+    tab1.refresh()
+    assert eng.config.slots[0].output.startswith("vjoy:")
+    assert not tab1.relative_row.isVisibleTo(tab1)
+    shown = [tab1.combos["TRIGGER"].itemText(i) for i in range(tab1.combos["TRIGGER"].count())]
+    tab1._load_profile()  # a fresh load for the vJoy output must show the same choices
+    assert shown == [tab1.combos["TRIGGER"].itemText(i) for i in range(tab1.combos["TRIGGER"].count())]
+    w.tabs.setCurrentWidget(tab2)
+    tab2.refresh()
+    assert tab2.relative_row.isVisibleTo(tab2)
+
+
+def test_relative_row_follows_output_after_many_swaps(setup):
+    w, eng, _, _ = setup
+    tabs = w.gun_tabs
+    for i in range(6):
+        tab = tabs[i % 2]
+        w.tabs.setCurrentWidget(tab)
+        tab.refresh()
+        spec = "cursor" if tab.profile.output != "cursor" else "vjoy:1"
+        tab.output_combo.setCurrentIndex(tab.output_combo.findData(spec))
+        tab.output_chosen()
+        for other in tabs:
+            w.tabs.setCurrentWidget(other)
+            other.refresh()
+            assert other.relative_row.isVisibleTo(other) == (other.profile.output == "cursor")
