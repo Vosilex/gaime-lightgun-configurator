@@ -655,3 +655,55 @@ def test_monitor_for_uses_game_monitor():
     assert eng.monitor_for(0) == (sec, False) and eng.monitor_for(1) == (sec, False)
     reader_for(PORT).on_sample(TouchSample(False, True, 5000, 5000))
     assert out0.calls == [("move", 2880, 540)]
+
+
+# --- relative mouse mode ------------------------------------------------------------------------
+class RelOutput(FakeOutput):
+    def __init__(self):
+        super().__init__()
+        self.modes = []
+
+    def set_relative(self, relative, scale=1.0):
+        self.modes.append((relative, scale))
+
+
+def rel_engine(cfg=None):
+    made = []
+
+    def factory(spec):
+        made.append((spec, RelOutput() if spec == "cursor" else PollingOutput()))
+        return made[-1][1]
+
+    eng = Engine(cfg or Config(), FakeHidHide(), find=lambda: [GUN], reader_factory=FakeReader,
+                 monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(),
+                 key_driver=lambda p: None, output_factory=factory)
+    return eng, made
+
+
+def test_cursor_output_gets_config_mode_at_start():
+    eng, made = rel_engine(Config(cursor_relative=True, relative_scale=2.0))
+    assert made[0][0] == "cursor" and made[0][1].modes == [(True, 2.0)]
+
+
+def test_set_cursor_mode_applies_to_slot_with_cursor_and_saves():
+    eng, made = rel_engine()
+    changed = []
+    eng._on_config_changed = lambda: changed.append(1)
+    eng.set_output(1, "cursor")  # swap: the cursor moves to slot 1
+    eng.set_cursor_mode(True, 1.5)
+    assert eng.output(1).modes[-1] == (True, 1.5)
+    assert (eng.config.cursor_relative, eng.config.relative_scale) == (True, 1.5) and changed
+
+
+def test_set_cursor_mode_releases_held_trigger():
+    eng, made = rel_engine()
+    eng.start()
+    reader_for(PORT).on_sample(TouchSample(True, True, 5000, 5000))
+    eng.set_cursor_mode(True, 1.0)
+    assert eng.output(0).calls[-1] == ("mouse", "left", False)
+
+
+def test_swap_gives_new_cursor_output_the_mode():
+    eng, made = rel_engine(Config(cursor_relative=True, relative_scale=0.5))
+    eng.set_output(1, "cursor")
+    assert eng.output(1).modes == [(True, 0.5)]

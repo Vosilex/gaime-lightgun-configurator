@@ -253,3 +253,17 @@ def test_migration_game_monitor_from_slot0_even_without_calibration(tmp_path):
         {"output": "cursor", "calibration": None, "monitor": MON2.__dict__},
         {"output": "vjoy:1", "calibration": H1, "monitor": MON1.__dict__}]}))
     assert load(p).game_monitor == MON2
+
+
+def test_relative_mouse_settings_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    assert (load(path).cursor_relative, load(path).relative_scale) == (False, 1.0)
+    save(Config(cursor_relative=True, relative_scale=1.7), path)
+    cfg = load(path)
+    assert (cfg.cursor_relative, cfg.relative_scale) == (True, 1.7)
+    path.write_text(json.dumps({"cursor_relative": "yes", "relative_scale": 99}), encoding="utf-8")
+    assert (load(path).cursor_relative, load(path).relative_scale) == (False, 5.0)
+    path.write_text(json.dumps({"relative_scale": "x"}), encoding="utf-8")
+    assert load(path).relative_scale == 1.0
+    path.write_text(json.dumps({"relative_scale": -3}), encoding="utf-8")
+    assert load(path).relative_scale == 0.1

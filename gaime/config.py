@@ -19,6 +19,7 @@ class Action:
 SLOT_COUNT = 2
 JOY_BUTTONS = 8
 VJOY_MAX_DEVICES = 16
+RELATIVE_SCALE_MIN, RELATIVE_SCALE_MAX = 0.1, 5.0
 
 
 def is_vjoy(output: str) -> bool:
@@ -96,9 +97,17 @@ class Config:
     last_tab: int = 0  # settings window tab shown last
     game_monitor: Monitor | None = None  # shared by all gun tabs; None = the primary monitor
     pause_hotkey: list[int] = field(default_factory=lambda: list(DEFAULT_HOTKEY))  # [modifiers, vk]
+    cursor_relative: bool = False  # cursor output sends relative moves (DirectInput games, e.g. ePSXe)
+    relative_scale: float = 1.0  # sensitivity of the relative moves
 
     def slot_for_port(self, port: str) -> int | None:
         return next((i for i, s in enumerate(self.slots) if s.port_id == port), None)
+
+
+def valid_relative_scale(v) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return 1.0
+    return round(min(max(float(v), RELATIVE_SCALE_MIN), RELATIVE_SCALE_MAX), 1)
 
 
 def default_path() -> Path:
@@ -268,6 +277,8 @@ def load(path: Path) -> Config:
                       notifications=bool(d.get("notifications", True)),
                       last_tab=d["last_tab"] if isinstance(d.get("last_tab"), int) else 0,
                       pause_hotkey=_valid_hotkey_value(d.get("pause_hotkey")),
+                      cursor_relative=d.get("cursor_relative") is True,
+                      relative_scale=valid_relative_scale(d.get("relative_scale", 1.0)),
                       game_monitor=game_monitor)
         apply_game_monitor(cfg)
         return cfg
@@ -281,6 +292,7 @@ def save(cfg: Config, path: Path) -> None:
     data = {"autostart": cfg.autostart, "language": cfg.language, "notifications": cfg.notifications,
             "last_tab": cfg.last_tab,
             "pause_hotkey": list(cfg.pause_hotkey),
+            "cursor_relative": cfg.cursor_relative, "relative_scale": cfg.relative_scale,
             "game_monitor": asdict(cfg.game_monitor) if cfg.game_monitor else None,
             "slots": [{k: v for k, v in asdict(p).items() if k != "calibration_transferred"} for p in cfg.slots]}
     tmp = path.with_name(path.name + ".tmp")

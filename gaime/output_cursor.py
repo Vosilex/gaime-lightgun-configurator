@@ -39,6 +39,10 @@ class CursorOutput:
 
     def __init__(self, vdesk=virtual_desktop):
         self._vdesk = vdesk
+        self.relative = False  # relative deltas for DirectInput games (e.g. ePSXe's GunCon)
+        self.scale = 1.0
+        self._last: tuple[float, float] | None = None
+        self._rest = [0.0, 0.0]  # sub-pixel remainder carried to the next relative move
         self._send = ctypes.windll.user32.SendInput
         self._send.argtypes = [wt.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
         self._map_vk = ctypes.windll.user32.MapVirtualKeyW
@@ -46,11 +50,32 @@ class CursorOutput:
     def _emit(self, inp: INPUT) -> None:
         self._send(1, ctypes.byref(inp), ctypes.sizeof(INPUT))
 
+    def set_relative(self, relative: bool, scale: float = 1.0) -> None:
+        self.relative, self.scale = relative, scale
+        self._last, self._rest = None, [0.0, 0.0]  # the next move only sets the reference point
+
     def move(self, px: float, py: float) -> None:
+        if self.relative:
+            self._move_relative(px, py)
+            return
         ax, ay = to_absolute(px, py, self._vdesk())
         inp = INPUT(type=INPUT_MOUSE)
         inp.u.mi = MOUSEINPUT(ax, ay, 0, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, 0, 0)
         self._emit(inp)
+
+    def _move_relative(self, px: float, py: float) -> None:
+        if self._last is None:
+            self._last = (px, py)
+            return
+        fx = (px - self._last[0]) * self.scale + self._rest[0]
+        fy = (py - self._last[1]) * self.scale + self._rest[1]
+        self._last = (px, py)
+        dx, dy = round(fx), round(fy)
+        self._rest = [fx - dx, fy - dy]
+        if dx or dy:
+            inp = INPUT(type=INPUT_MOUSE)
+            inp.u.mi = MOUSEINPUT(dx, dy, 0, MOUSEEVENTF_MOVE, 0, 0)
+            self._emit(inp)
 
     def mouse(self, button: str, down: bool) -> None:
         flags = _BUTTONS[button][0 if down else 1]

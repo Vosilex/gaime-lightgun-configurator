@@ -2,10 +2,10 @@
 from typing import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
-                               QPushButton, QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
+                               QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from gaime.config import SLOT_COUNT, Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device
+from gaime.config import RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device
 from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
 from gaime.output_vjoy import existing_devices
 from gaime.constants import INPUTS
@@ -73,6 +73,19 @@ class GunTab(QWidget):
         self.output_status = QLabel()
         self.output_status.setWordWrap(True)
         top.addRow("", self.output_status)
+        self.relative_row = QWidget()  # cursor output only: relative moves for DirectInput games
+        rel = QHBoxLayout(self.relative_row)
+        rel.setContentsMargins(0, 0, 0, 0)
+        self.relative_box = QCheckBox(t("cursor.relative"))
+        self.relative_box.toggled.connect(lambda _on: self.relative_changed())
+        rel.addWidget(self.relative_box)
+        rel.addWidget(QLabel(t("cursor.scale")))
+        self.relative_scale = QDoubleSpinBox(minimum=RELATIVE_SCALE_MIN, maximum=RELATIVE_SCALE_MAX, singleStep=0.1,
+                                             decimals=1)
+        self.relative_scale.valueChanged.connect(lambda _v: self.relative_changed())
+        rel.addWidget(self.relative_scale)
+        rel.addStretch(1)
+        top.addRow("", self.relative_row)
         lay.addLayout(top)
 
         self.status = QLabel()
@@ -223,8 +236,24 @@ class GunTab(QWidget):
         self.save_config()
         self._load_profile()
 
+    def relative_changed(self) -> None:
+        on = self.relative_box.isChecked()
+        self.relative_scale.setEnabled(on)
+        self.engine.set_cursor_mode(on, round(self.relative_scale.value(), 1))
+        self.save_config()
+
+    def _sync_relative(self) -> None:
+        cfg = self.engine.config
+        self.relative_row.setVisible(self.profile.output == "cursor")
+        for widget, value in ((self.relative_box, cfg.cursor_relative), (self.relative_scale, cfg.relative_scale)):
+            widget.blockSignals(True)
+            (widget.setChecked if widget is self.relative_box else widget.setValue)(value)
+            widget.blockSignals(False)
+        self.relative_scale.setEnabled(cfg.cursor_relative)
+
     def _load_profile(self) -> None:
         self._fill_outputs()
+        self._sync_relative()
         state = self._mapping_state()
         self.save_button.setEnabled(self._draft is not None)
         self.cancel_button.setEnabled(self._draft is not None)
