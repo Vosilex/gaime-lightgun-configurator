@@ -31,7 +31,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 - **One game monitor for both guns,** with a calibration **remembered per monitor**: switching back to a monitor restores the calibration made on it.
 - **Two guns, output per gun:** each gun drives either the mouse cursor or its own **vJoy** virtual joystick, so a game can see separate players.
 - Polish and English interface, tray notifications that you can turn off, start with Windows.
-- A read-only preview of the gun's camera stream (diagnostics only, see [Limitations](#limitations)).
+- A read-only preview of the gun's camera stream (diagnostics only, see [Limitations](#limitations)), with live stream statistics and the camera's details (USB and UVC descriptors, video formats, bandwidth, driver), read from Windows and the standard USB descriptors without sending anything to the gun.
 
 ## Requirements
 
