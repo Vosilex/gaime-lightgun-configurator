@@ -1,10 +1,12 @@
+import html
 import json
+import re
 import time
 from collections import deque
 from typing import Callable
 
 from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen, QTextDocument
 from PySide6.QtWidgets import QWidget
 
 from gaime.calibration import (CANCEL_HOLD_S, TARGETS_FRAC, CalibrationSession, apply_homography,
@@ -16,7 +18,14 @@ from gaime.i18n import t
 CHECK_FRAC = [(0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7)]
 FLASH_MS = 1200
 ACCEPT_PCT = 3.0  # owner accepted 1-3% after field measurement
-TEXT_PT, KEYS_PT = 22, 20  # calibration screen texts; key hints bold white
+TEXT_PT, KEYS_PT = 22, 20  # calibration screen texts / key hint lines
+
+
+def keys_html(text: str) -> str:
+    """'Gun: [B] — redo' -> grey centred HTML with each [key] in bold white."""
+    body = re.sub(r"\[([^\]]+)\]", r"<b style='color:white'>\1</b>", html.escape(text, quote=False))
+    body = re.sub(r" {2,}", lambda m: "&nbsp;" * len(m.group()), body)
+    return f"<div align='center' style='color:#aaaaaa'>{body}</div>"
 
 
 def _screen_for(monitor: Monitor):
@@ -172,11 +181,21 @@ class CalibrationWindow(QWidget):
         p.drawLine(QPointF(pt.x() - 34, pt.y()), QPointF(pt.x() + 34, pt.y()))
         p.drawLine(QPointF(pt.x(), pt.y() - 34), QPointF(pt.x(), pt.y() + 34))
 
-    def _text(self, p: QPainter, y_frac: float, text: str, color: str = "white", bold: bool = False) -> None:
+    def _text(self, p: QPainter, y_frac: float, text: str, color: str = "white") -> None:
         p.setPen(QColor(color))
-        p.setFont(QFont("Segoe UI", KEYS_PT if bold else TEXT_PT, QFont.Bold if bold else QFont.Normal))
         r = self.rect().adjusted(40, int(self.height() * y_frac), -40, 0)
         p.drawText(r, Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, text)
+
+    def _keys_text(self, p: QPainter, y_frac: float, text: str) -> None:
+        """Grey hint line with the key names in bold white (wraps on narrow screens)."""
+        doc = QTextDocument()
+        doc.setDefaultFont(QFont("Segoe UI", KEYS_PT))
+        doc.setHtml(keys_html(text))
+        doc.setTextWidth(self.width() - 80)
+        p.save()
+        p.translate(40, int(self.height() * y_frac))
+        doc.drawContents(p)
+        p.restore()
 
     def paintEvent(self, _) -> None:
         p = QPainter(self)
@@ -187,7 +206,7 @@ class CalibrationWindow(QWidget):
             i = self.session.index
             self._target(p, self._local(*self.targets[i]), "white")
             self._text(p, 0.2, t("cal.target", n=i + 1, total=len(self.targets)))
-            self._text(p, 0.26, t("cal.keys"), bold=True)
+            self._keys_text(p, 0.26, t("cal.keys"))
         else:
             for k, c in enumerate(self.checks):
                 err = self.check_err[k]
@@ -203,7 +222,7 @@ class CalibrationWindow(QWidget):
             if self.cursor:
                 self._target(p, self._local(*self.cursor), "#00bcd4")
             self._text(p, 0.12, t("cal.test"))
-            self._text(p, 0.18, t("cal.test_keys"), bold=True)
+            self._keys_text(p, 0.18, t("cal.test_keys"))
         if self._pause_down_at is not None:
             self._text(p, 0.38, t("cal.cancelling"), "#f44336")
         if self.msg:
