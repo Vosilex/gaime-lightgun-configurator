@@ -16,6 +16,7 @@ from gaime.i18n import t
 CHECK_FRAC = [(0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7)]
 FLASH_MS = 1200
 ACCEPT_PCT = 3.0  # owner accepted 1-3% after field measurement
+TEXT_PT, KEYS_PT = 22, 20  # calibration screen texts; key hints bold white
 
 
 def _screen_for(monitor: Monitor):
@@ -171,21 +172,22 @@ class CalibrationWindow(QWidget):
         p.drawLine(QPointF(pt.x() - 34, pt.y()), QPointF(pt.x() + 34, pt.y()))
         p.drawLine(QPointF(pt.x(), pt.y() - 34), QPointF(pt.x(), pt.y() + 34))
 
-    def _text(self, p: QPainter, y_frac: float, text: str, color: str = "white") -> None:
+    def _text(self, p: QPainter, y_frac: float, text: str, color: str = "white", bold: bool = False) -> None:
         p.setPen(QColor(color))
-        r = self.rect().adjusted(0, int(self.height() * y_frac), 0, 0)
-        p.drawText(r, Qt.AlignHCenter | Qt.AlignTop, text)
+        p.setFont(QFont("Segoe UI", KEYS_PT if bold else TEXT_PT, QFont.Bold if bold else QFont.Normal))
+        r = self.rect().adjusted(40, int(self.height() * y_frac), -40, 0)
+        p.drawText(r, Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap, text)
 
     def paintEvent(self, _) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.fillRect(self.rect(), QColor("black"))
-        p.setFont(QFont("Segoe UI", 16))
+        p.setFont(QFont("Segoe UI", TEXT_PT))
         if self.h is None:
             i = self.session.index
             self._target(p, self._local(*self.targets[i]), "white")
             self._text(p, 0.2, t("cal.target", n=i + 1, total=len(self.targets)))
-            self._text(p, 0.25, t("cal.keys"), "#aaaaaa")
+            self._text(p, 0.26, t("cal.keys"), bold=True)
         else:
             for k, c in enumerate(self.checks):
                 err = self.check_err[k]
@@ -201,7 +203,7 @@ class CalibrationWindow(QWidget):
             if self.cursor:
                 self._target(p, self._local(*self.cursor), "#00bcd4")
             self._text(p, 0.12, t("cal.test"))
-            self._text(p, 0.17, t("cal.test_keys"), "#aaaaaa")
+            self._text(p, 0.18, t("cal.test_keys"), bold=True)
         if self._pause_down_at is not None:
             self._text(p, 0.38, t("cal.cancelling"), "#f44336")
         if self.msg:
