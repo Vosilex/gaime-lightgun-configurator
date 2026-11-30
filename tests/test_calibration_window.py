@@ -109,3 +109,16 @@ def test_pause_must_be_held_to_cancel(win, monkeypatch):
 def test_calibration_listens_only_to_its_own_gun(win):
     _, eng, _ = win
     assert eng.raw_port == "p" and eng.button_port == "p"
+
+
+def test_keys_html_marks_only_key_names():
+    out = cw.keys_html("Gun: [B] — redo · hold [Pause]      (keyboard: [Esc] <x>)")
+    assert "<b style='color:white'>B</b>" in out and "<b style='color:white'>Pause</b>" in out
+    assert "<b style='color:white'>Esc</b>" in out and "&lt;x&gt;" in out
+    assert "color:#aaaaaa" in out and "&nbsp;" * 6 in out and "[" not in out
+
+
+def test_calibration_key_hints_mark_keys():
+    from gaime.i18n import t
+    for key in ("cal.keys", "cal.test_keys"):
+        assert "[B]" in t(key) and "[Esc]" in t(key)
