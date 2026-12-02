@@ -782,3 +782,46 @@ def test_smoothing_starts_fresh_after_pause_and_sleep():
     sample(10000, 10000)  # camera sleep report
     sample(2000, 2000)
     assert out.calls[-1] == ("move", 384, 216)
+
+
+def test_pause_freezes_the_xbox_pad_stick_but_not_its_buttons():
+    from gaime.config import default_mapping
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM, output="x360:1",
+                                mapping=default_mapping("x360:1")), Profile.for_slot(1)])
+    out = FakeOutput()
+    eng = Engine(cfg, FakeHidHide(), output_factory=lambda spec: out if spec == "x360:1" else FakeOutput(),
+                 find=lambda: [GUN], reader_factory=FakeReader, monitors=lambda: [PRIM],
+                 vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(), key_driver=lambda p: None)
+    eng.start()
+    eng.set_paused("user", True)
+    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
+    assert out.calls == [("pad", "A", True)]  # no stick move, the trigger still presses A
+    assert not eng._blocked(0, "B")  # offscreen shot is a pad button: allowed while paused
+
+
+class StickOutput(FakeOutput):
+    def __init__(self):
+        super().__init__()
+        self.stick = "left"
+
+    def set_stick(self, side):
+        self.stick = side
+
+
+def test_pad_output_gets_the_tabs_stick_at_start_after_a_swap_and_on_change():
+    cfg = Config(slots=[Profile(PORT, output="x360:1", pad_stick="left"), Profile.for_slot(1)])
+    made = []
+
+    def factory(spec):
+        made.append(StickOutput() if spec.startswith("x360") else FakeOutput())
+        return made[-1]
+    saves = []
+    eng = Engine(cfg, FakeHidHide(), output_factory=factory, find=lambda: [GUN], reader_factory=FakeReader,
+                 monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(),
+                 key_driver=lambda p: None, on_config_changed=lambda: saves.append(1))
+    assert eng.output(0).stick == "left"
+    eng.set_output(1, "x360:1")  # tab 2 takes the pad: it gets tab 2's own stick (default right)
+    assert eng.output(1).stick == "right" and cfg.slots[1].output == "x360:1"
+    saves.clear()
+    eng.set_pad_stick(1, "left")
+    assert eng.output(1).stick == "left" and cfg.slots[1].pad_stick == "left" and saves

@@ -6,12 +6,14 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from gaime.config import (RELATIVE_SCALE_DEFAULT, OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT, TURBO_HZ_DEFAULT, RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
-                          TURBO_KINDS, Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device)
+                          TURBO_KINDS, Action, apply_game_monitor, is_joystick, is_vjoy, is_x360, store_calibration,
+                          vjoy_device, x360_pad)
 from gaime.smoothing import STRENGTH_DEFAULT
 from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
+from gaime.output_vigem import vigem_available
 from gaime.output_vjoy import existing_devices
 from gaime.constants import INPUTS
-from gaime.i18n import t
+from gaime.i18n import STRINGS, t
 from gaime.ui.calibration_window import CalibrationWindow
 from gaime.ui.labels import CHOICES, action_label, input_label, key_choice, port_label
 from gaime.winusb_keys import is_winusb
@@ -91,6 +93,18 @@ class GunTab(QWidget):
         rel.addWidget(self.relative_reset)
         rel.addStretch(1)
         top.addRow(self.relative_row)  # full width: no empty label column in front
+        self.stick_row = QWidget()  # Xbox pad output only: which stick aims
+        st = QHBoxLayout(self.stick_row)
+        st.setContentsMargins(0, 0, 0, 0)
+        st.addWidget(QLabel(t("pad.stick")))
+        self.stick_combo = QComboBox()
+        for side in ("right", "left"):
+            self.stick_combo.addItem(t(f"pad.stick.{side}"), side)
+        self.stick_combo.setToolTip(t("pad.stick.tip"))
+        self.stick_combo.currentIndexChanged.connect(lambda _i: self.stick_chosen())
+        st.addWidget(self.stick_combo)
+        st.addStretch(1)
+        top.addRow(self.stick_row)
         smoothing_row = QWidget()  # any output; applies at once, per gun tab
         sm = QHBoxLayout(smoothing_row)
         sm.setContentsMargins(0, 0, 0, 0)
@@ -265,6 +279,9 @@ class GunTab(QWidget):
         self.output_combo.addItem(t("gun.output.cursor"), "cursor")
         for n in devices:
             self.output_combo.addItem(t("gun.output.vjoy_n", n=n), f"vjoy:{n}")
+        pads = (per_tab if vigem_available() else set()) | ({x360_pad(self.profile.output)} - {None})
+        for n in sorted(pads):  # Xbox pads only with ViGEmBus; the one in use always stays listed
+            self.output_combo.addItem(t("gun.output.x360_n", n=n), f"x360:{n}")
         self.output_combo.setCurrentIndex(max(self.output_combo.findData(self.profile.output), 0))
         self.output_combo.blockSignals(False)
 
@@ -304,6 +321,18 @@ class GunTab(QWidget):
         self.relative_scale.setEnabled(cfg.cursor_relative)
         self.relative_reset.setEnabled(cfg.cursor_relative and cfg.relative_scale != RELATIVE_SCALE_DEFAULT)
 
+    def stick_chosen(self) -> None:
+        side = self.stick_combo.currentData()
+        if side and side != self.profile.pad_stick:
+            self.engine.set_pad_stick(self.slot, side)
+            self.save_config()
+
+    def _sync_stick(self) -> None:
+        self.stick_row.setVisible(is_x360(self.profile.output))
+        self.stick_combo.blockSignals(True)
+        self.stick_combo.setCurrentIndex(max(self.stick_combo.findData(self.profile.pad_stick), 0))
+        self.stick_combo.blockSignals(False)
+
     def smoothing_changed(self) -> None:
         self.profile.smoothing = self.smoothing_box.isChecked()
         self.profile.smoothing_strength = self.smoothing_strength.value()
@@ -325,6 +354,7 @@ class GunTab(QWidget):
         self._loaded_output = self.profile.output
         self._fill_outputs()
         self._sync_relative()
+        self._sync_stick()
         self._sync_smoothing()
         state = self._mapping_state()
         self.save_button.setEnabled(self._draft is not None)
@@ -350,7 +380,9 @@ class GunTab(QWidget):
             add_choices(joystick=True)  # joystick buttons last (tab 2 only)
             cb.setMaxVisibleItems(cb.count())  # show every option without scrolling
             cb.blockSignals(False)
-            self.offscreen_hints[name].setVisible(is_vjoy(self.profile.output) and a.kind == "offscreen")
+            hint = self.offscreen_hints[name]
+            hint.setText(t("offscreen.pad_hint" if is_x360(self.profile.output) else "offscreen.vjoy_hint"))
+            hint.setVisible(is_joystick(self.profile.output) and a.kind == "offscreen")
             box = self.turbo_boxes[name]
             box.blockSignals(True)
             box.setEnabled(a.kind in TURBO_KINDS)  # pause / offscreen shot / none: nothing to repeat
@@ -429,6 +461,11 @@ class GunTab(QWidget):
             st = out.status()
             color = "#2e7d32" if st == "ok" else "#757575" if st == "free" else "#c62828"
             return f"<span style='color:{color}'>vJoy: {t('vjoy.' + st, n=vjoy_device(self.profile.output))}</span>"
+        if is_x360(self.profile.output) and hasattr(out, "status"):
+            st = out.status()
+            color = "#2e7d32" if st == "ok" else "#757575" if st == "free" else "#c62828"
+            key = f"pad.{st}" if f"pad.{st}" in STRINGS else "pad.not_installed"
+            return f"<span style='color:{color}'>{t('pad.status', status=t(key))}</span>"
         return ""
 
 

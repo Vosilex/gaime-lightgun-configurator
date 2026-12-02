@@ -4,7 +4,7 @@ import time
 from typing import Callable
 
 from gaime.calibration import apply_homography
-from gaime.config import Config, Profile, is_vjoy, mapping_for_output, vjoy_device
+from gaime.config import Config, Profile, is_vjoy, is_x360, mapping_for_output, vjoy_device, x360_pad
 from gaime.constants import INPUTS, RAW_MAX
 from gaime.devices import GunInfo, find_guns
 from gaime.geometry import Monitor, list_monitors, resolve_monitor, virtual_desktop
@@ -27,6 +27,9 @@ def default_output_factory(spec: str) -> Output:
     if is_vjoy(spec):
         from gaime.output_vjoy import VJoyOutput
         return VJoyOutput(vjoy_device(spec))
+    if is_x360(spec):
+        from gaime.output_vigem import X360Output
+        return X360Output(x360_pad(spec))
     from gaime.output_cursor import CursorOutput
     return CursorOutput()
 
@@ -84,6 +87,7 @@ class Engine:
             outputs = [self._output_factory(s.output) for s in config.slots]
         for s, o in zip(config.slots, outputs):
             self._apply_cursor_mode(s.output, o)
+            self._apply_pad_stick(s, o)
         self._slots = [_Slot(o) for o in outputs]
         self.app_paths = list(app_paths)
         self._find = find
@@ -259,7 +263,7 @@ class Engine:
             self._on_config_changed()  # the user's pause survives a restart
 
     def _moves_cursor(self, slot: int) -> bool:
-        return not is_vjoy(self.config.slots[slot].output)
+        return self.config.slots[slot].output == "cursor"
 
     def _blocked(self, slot: int, name: str) -> bool:
         """While paused: no offscreen shot on the cursor (it moves the cursor off the screen)."""
@@ -338,7 +342,20 @@ class Engine:
                 p.output = new
                 sl.output = self._output_factory(new)
                 self._apply_cursor_mode(new, sl.output)
+                self._apply_pad_stick(p, sl.output)
         self._poll_outputs()
+        self._on_config_changed()
+
+    @staticmethod
+    def _apply_pad_stick(profile: Profile, output: Output) -> None:
+        if hasattr(output, "set_stick"):
+            output.set_stick(profile.pad_stick)
+
+    def set_pad_stick(self, slot: int, side: str) -> None:
+        """Which stick of the Xbox pad aims ("left" / "right"); per gun tab, applied at once."""
+        with self._lock:
+            self.config.slots[slot].pad_stick = side
+            self._apply_pad_stick(self.config.slots[slot], self._slots[slot].output)
         self._on_config_changed()
 
     def _apply_cursor_mode(self, spec: str, output: Output) -> None:
