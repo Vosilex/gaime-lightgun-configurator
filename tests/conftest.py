@@ -9,3 +9,5 @@ def _no_real_hardware(monkeypatch):
     monkeypatch.setattr(gaime.devices, "port_address", lambda port_id: None)
     import gaime.output_vjoy
     monkeypatch.setattr(gaime.output_vjoy, "load_vjoy", lambda *a, **k: None)  # never the real vJoy
+    import gaime.output_vigem
+    monkeypatch.setattr(gaime.output_vigem, "load_vgamepad", lambda: None)  # never a real ViGEm pad

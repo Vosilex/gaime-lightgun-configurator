@@ -4,7 +4,7 @@ import time
 from typing import Callable
 
 from gaime.calibration import apply_homography
-from gaime.config import Config, Profile, is_vjoy, mapping_for_output, vjoy_device
+from gaime.config import Config, Profile, is_vjoy, is_x360, mapping_for_output, vjoy_device, x360_pad
 from gaime.constants import INPUTS, RAW_MAX
 from gaime.devices import GunInfo, find_guns
 from gaime.geometry import Monitor, list_monitors, resolve_monitor, virtual_desktop
@@ -27,6 +27,9 @@ def default_output_factory(spec: str) -> Output:
     if is_vjoy(spec):
         from gaime.output_vjoy import VJoyOutput
         return VJoyOutput(vjoy_device(spec))
+    if is_x360(spec):
+        from gaime.output_vigem import X360Output
+        return X360Output(x360_pad(spec))
     from gaime.output_cursor import CursorOutput
     return CursorOutput()
 
@@ -259,7 +262,7 @@ class Engine:
             self._on_config_changed()  # the user's pause survives a restart
 
     def _moves_cursor(self, slot: int) -> bool:
-        return not is_vjoy(self.config.slots[slot].output)
+        return self.config.slots[slot].output == "cursor"
 
     def _blocked(self, slot: int, name: str) -> bool:
         """While paused: no offscreen shot on the cursor (it moves the cursor off the screen)."""

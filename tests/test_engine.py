@@ -782,3 +782,18 @@ def test_smoothing_starts_fresh_after_pause_and_sleep():
     sample(10000, 10000)  # camera sleep report
     sample(2000, 2000)
     assert out.calls[-1] == ("move", 384, 216)
+
+
+def test_pause_freezes_the_xbox_pad_stick_but_not_its_buttons():
+    from gaime.config import default_mapping
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM, output="x360:1",
+                                mapping=default_mapping("x360:1")), Profile.for_slot(1)])
+    out = FakeOutput()
+    eng = Engine(cfg, FakeHidHide(), output_factory=lambda spec: out if spec == "x360:1" else FakeOutput(),
+                 find=lambda: [GUN], reader_factory=FakeReader, monitors=lambda: [PRIM],
+                 vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(), key_driver=lambda p: None)
+    eng.start()
+    eng.set_paused("user", True)
+    FakeReader.instances[-1].on_sample(TouchSample(True, True, 5000, 5000))
+    assert out.calls == [("pad", "A", True)]  # no stick move, the trigger still presses A
+    assert not eng._blocked(0, "B")  # offscreen shot is a pad button: allowed while paused

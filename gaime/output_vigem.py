@@ -1,0 +1,132 @@
+"""Joystick output through ViGEmBus: a virtual Xbox 360 pad (aim -> left stick, buttons -> pad buttons).
+
+Uses the `vgamepad` library and its bundled ViGEmClient.dll. Importing vgamepad connects to the ViGEmBus
+driver and raises when the driver is missing, so the import itself is the availability check. The pad exists
+only while a gun tab uses it: it is plugged on poll() and unplugged on close().
+"""
+import logging
+import time
+
+log = logging.getLogger(__name__)
+
+AXIS_MIN, AXIS_MAX = -32768, 32767
+TRIGGER_FULL = 255
+RELOAD_BUTTON = "Y"  # "offscreen shot" on a pad: bind it to the emulator's Reload input
+RETRY_S = 5.0  # how often a missing bus is checked again
+_BUTTON_FLAGS = {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LEFT_SHOULDER", "RB": "RIGHT_SHOULDER",
+                 "BACK": "BACK", "START": "START", "LS": "LEFT_THUMB", "RS": "RIGHT_THUMB",
+                 "UP": "DPAD_UP", "DOWN": "DPAD_DOWN", "LEFT": "DPAD_LEFT", "RIGHT": "DPAD_RIGHT"}
+
+
+def load_vgamepad():
+    """The vgamepad module (connected to ViGEmBus), or None when the bus or the library is missing."""
+    try:
+        import vgamepad
+    except Exception:  # noqa: BLE001 - the library raises RuntimeError/OSError/ImportError when the bus is missing
+        return None
+    return vgamepad
+
+
+def vigem_available(loader=None) -> bool:
+    return (loader or load_vgamepad)() is not None
+
+
+class X360Output:
+    offscreen_needs_move = False  # the stick covers exactly the screen: offscreen = a dedicated button
+
+    def __init__(self, pad_id: int = 1, loader=None, send=None, clock=time.monotonic):
+        self.pad_id = pad_id  # our numbering ("Pad Xbox N"), not the XInput user index
+        self._loader = loader
+        self._send = send
+        self._clock = clock
+        self._lib = None
+        self._pad = None
+        self._status = "free"  # not used yet (slot without a gun) — poll() decides the real status
+        self._retry_at = 0.0
+        self._rect = (0, 0, 1, 1)
+
+    # status ----------------------------------------------------------------------------------
+    def status(self) -> str:
+        return self._status
+
+    def poll(self) -> None:
+        """Plug the virtual pad if it is not plugged yet (the bus may have been installed meanwhile)."""
+        if self._pad is not None:
+            return
+        if self._status == "not_installed" and self._clock() < self._retry_at:
+            return
+        try:
+            self._lib = self._lib or (self._loader or load_vgamepad)()
+            if self._lib is None:
+                raise RuntimeError("ViGEmBus not available")
+            pad = self._lib.VX360Gamepad()
+            pad.reset()
+            pad.update()
+        except Exception:  # noqa: BLE001 - vgamepad raises RuntimeError on bus errors
+            log.info("ViGEm pad %d not available", self.pad_id, exc_info=True)
+            self._status, self._retry_at = "not_installed", self._clock() + RETRY_S
+            return
+        self._pad, self._status = pad, "ok"
+
+    def _send_update(self) -> None:
+        try:
+            self._pad.update()
+        except Exception:  # noqa: BLE001 - bus gone (driver removed): plug again on the next poll
+            log.warning("ViGEm pad %d update failed", self.pad_id, exc_info=True)
+            self._pad, self._status = None, "not_installed"
+
+    # Output protocol ----------------------------------------------------------------------------
+    def set_monitor(self, rect: tuple[int, int, int, int]) -> None:
+        self._rect = tuple(rect)
+
+    @staticmethod
+    def _axis(p: float, origin: int, size: int) -> int:
+        f = min(max((p - origin) / max(size - 1, 1), 0.0), 1.0)
+        return round(AXIS_MIN + f * (AXIS_MAX - AXIS_MIN))
+
+    def move(self, px: float, py: float) -> None:
+        if self._pad is None:
+            return
+        x, y, w, h = self._rect
+        # stick up is positive: the top of the screen is +32767
+        self._pad.left_joystick(self._axis(px, x, w), AXIS_MAX + AXIS_MIN - self._axis(py, y, h))
+        self._send_update()
+
+    def pad_button(self, name: str, down: bool) -> None:
+        if self._pad is None:
+            return
+        if name in ("LT", "RT"):
+            (self._pad.left_trigger if name == "LT" else self._pad.right_trigger)(TRIGGER_FULL if down else 0)
+        elif name in _BUTTON_FLAGS:
+            flag = getattr(self._lib.XUSB_BUTTON, "XUSB_GAMEPAD_" + _BUTTON_FLAGS[name])
+            (self._pad.press_button if down else self._pad.release_button)(flag)
+        else:
+            return
+        self._send_update()
+
+    def offscreen_fire(self, down: bool) -> None:
+        self.pad_button(RELOAD_BUTTON, down)
+
+    def _sender(self):
+        if self._send is None:
+            from gaime.output_cursor import CursorOutput
+            self._send = CursorOutput()
+        return self._send
+
+    def mouse(self, button: str, down: bool) -> None:
+        self._sender().mouse(button, down)
+
+    def key(self, vk: int, down: bool) -> None:
+        self._sender().key(vk, down)
+
+    def close(self) -> None:
+        """Release everything and unplug the pad (slot left without a gun, output changed, app exit)."""
+        if self._pad is not None:
+            try:
+                self._pad.reset()
+                self._pad.update()
+            except Exception:  # noqa: BLE001
+                log.warning("ViGEm pad %d reset failed", self.pad_id, exc_info=True)
+        self._pad = None  # vgamepad unplugs the pad when the object is freed
+        if self._status == "ok":
+            self._status = "free"

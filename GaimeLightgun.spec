@@ -1,12 +1,16 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_data_files
+
+# vgamepad (ViGEm Xbox pad output) loads its ViGEmClient.dll from its own folder; the ViGEmBus installer is left out
+vgamepad_dll = collect_data_files('vgamepad', includes=['win/vigem/client/x64/ViGEmClient.dll'])
 
 
 a = Analysis(
     ['run_gaime.pyw'],
     pathex=[],
     binaries=[],
-    datas=[('gaime/assets', 'gaime/assets')],
-    hiddenimports=['usb1'],
+    datas=[('gaime/assets', 'gaime/assets')] + vgamepad_dll,
+    hiddenimports=['usb1', 'vgamepad'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

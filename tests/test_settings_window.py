@@ -894,3 +894,35 @@ def test_relative_and_smoothing_rows_start_at_the_left_edge(setup):
         assert tab.smoothing_box.mapTo(tab, tab.smoothing_box.rect().topLeft()).x() == label_x
     finally:
         w.hide()
+
+
+# --- ViGEm (Xbox pad) output ------------------------------------------------------------------------
+def test_output_select_offers_xbox_pads_only_with_vigem(setup, monkeypatch):
+    monkeypatch.setattr("gaime.ui.gun_tab.existing_devices", lambda: [1, 2])
+    tab1 = setup[0].gun_tabs[0]
+    tab1._load_profile()
+    items = lambda: [tab1.output_combo.itemText(i) for i in range(tab1.output_combo.count())]
+    assert "Pad Xbox 1" not in items()
+    monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: True)
+    tab1._load_profile()
+    assert items() == ["Kursor myszy", "vJoy Device 1", "vJoy Device 2", "Pad Xbox 1", "Pad Xbox 2"]
+
+
+def test_choosing_an_xbox_pad_gives_the_pad_mapping_status_and_hint(setup, monkeypatch):
+    monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: True)
+    w, eng, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
+    tab1.output_chosen()
+    assert eng.config.slots[0].output == "x360:1"
+    assert tab1.combos["TRIGGER"].currentText() == "Pad: A" and tab1.combos["PAUSE"].currentText() == "Pad: Start"
+    eng.output(0).vjoy_status = "ok"
+    tab1.refresh()
+    assert "Pad Xbox" in tab1.output_status.text() and "gotowy" in tab1.output_status.text()
+    choose(tab1, "B", "Strzał poza ekran")
+    hint = tab1.offscreen_hints["B"]
+    assert not hint.isHidden() and "Y" in hint.text()
+    monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: False)
+    tab1._load_profile()
+    assert tab1.output_combo.findData("x360:1") >= 0  # the output in use stays listed

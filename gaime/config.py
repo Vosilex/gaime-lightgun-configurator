@@ -12,17 +12,20 @@ from gaime.i18n import LANGUAGES
 
 @dataclass
 class Action:
-    kind: Literal["none", "mouse", "key", "offscreen", "pause", "joy"]
+    kind: Literal["none", "mouse", "key", "offscreen", "pause", "joy", "pad"]
     value: str = ""
 
 
 SLOT_COUNT = 2
 JOY_BUTTONS = 8
 VJOY_MAX_DEVICES = 16
+X360_MAX_PADS = 4  # XInput serves at most 4 pads
+# Xbox 360 pad buttons a gun button can be mapped to; Y is reserved for the offscreen shot
+PAD_BUTTONS = ("A", "B", "X", "LB", "RB", "LT", "RT", "BACK", "START", "LS", "RS", "UP", "DOWN", "LEFT", "RIGHT")
 RELATIVE_SCALE_MIN, RELATIVE_SCALE_MAX, RELATIVE_SCALE_DEFAULT = 0.1, 5.0, 1.0
 TURBO_HZ_MIN, TURBO_HZ_MAX, TURBO_HZ_DEFAULT = 2, 30, 15  # turbo presses per second
 OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT = 50, 30  # ms
-TURBO_KINDS = ("mouse", "key", "joy")  # actions that turbo can repeat
+TURBO_KINDS = ("mouse", "key", "joy", "pad")  # actions that turbo can repeat
 
 
 def is_vjoy(output: str) -> bool:
@@ -34,12 +37,28 @@ def vjoy_device(output: str) -> int | None:
     return int(n) if n.isdigit() and 1 <= int(n) <= VJOY_MAX_DEVICES else None
 
 
+def is_x360(output: str) -> bool:
+    return output.startswith("x360:")
+
+
+def x360_pad(output: str) -> int | None:
+    n = output[5:] if is_x360(output) else ""
+    return int(n) if n.isdigit() and 1 <= int(n) <= X360_MAX_PADS else None
+
+
+def is_joystick(output: str) -> bool:
+    """vJoy or Xbox pad: aim on axes / a stick, offscreen shot on a dedicated button."""
+    return is_vjoy(output) or is_x360(output)
+
+
 def valid_output(output) -> bool:
-    return isinstance(output, str) and (output == "cursor" or vjoy_device(output) is not None)
+    return isinstance(output, str) and (output == "cursor" or vjoy_device(output) is not None
+                                        or x360_pad(output) is not None)
 
 
 def all_outputs() -> list[str]:
-    return ["cursor"] + [f"vjoy:{n}" for n in range(1, VJOY_MAX_DEVICES + 1)]
+    return (["cursor"] + [f"vjoy:{n}" for n in range(1, VJOY_MAX_DEVICES + 1)]
+            + [f"x360:{n}" for n in range(1, X360_MAX_PADS + 1)])
 
 
 def default_output(slot: int) -> str:
@@ -49,6 +68,8 @@ def default_output(slot: int) -> str:
 def default_mapping(output: str = "cursor") -> dict[str, Action]:
     if is_vjoy(output):
         return {name: Action("joy", str(i + 1)) for i, name in enumerate(INPUTS)}
+    if is_x360(output):
+        return {name: Action("pad", b) for name, b in zip(INPUTS, ("A", "B", "X", "BACK", "START"))}
     m = {name: Action("none") for name in INPUTS}
     m["TRIGGER"] = Action("mouse", "left")
     return m
@@ -156,6 +177,8 @@ def _valid_action(v, output: str = "cursor") -> Action | None:
     kind, value = v.get("kind"), str(v.get("value", ""))
     if kind == "joy":
         return Action("joy", value) if is_vjoy(output) and value.isdigit() and 1 <= int(value) <= JOY_BUTTONS             else None
+    if kind == "pad":
+        return Action("pad", value) if is_x360(output) and value in PAD_BUTTONS else None
     if kind in ("none", "offscreen", "pause"):
         return Action(kind)
     if kind == "mouse" and value in _MOUSE_BUTTONS:
@@ -265,12 +288,12 @@ def _profile_from(d: dict, slot: int) -> Profile:
 
 
 def mapping_for_output(mapping: dict, old: str, new: str) -> dict:
-    """Default mapping follows the output; a customised one is kept (joystick buttons dropped for the cursor)."""
+    """Default mapping follows the output; a customised one is kept, minus buttons the new output lacks
+    (joystick buttons need vJoy, pad buttons need an Xbox pad)."""
     if mapping == default_mapping(old):
         return default_mapping(new)
-    if is_vjoy(new):
-        return dict(mapping)
-    return {k: (Action("none") if a.kind == "joy" else a) for k, a in mapping.items()}
+    lost = {kind for kind, kept in (("joy", is_vjoy(new)), ("pad", is_x360(new))) if not kept}
+    return {k: (Action("none") if a.kind in lost else a) for k, a in mapping.items()}
 
 
 def _dedupe_outputs(slots: list[Profile]) -> None:

@@ -1,4 +1,4 @@
-from gaime.config import Action, is_vjoy
+from gaime.config import PAD_BUTTONS, Action, is_vjoy, is_x360
 from gaime.constants import INPUTS
 from gaime.i18n import STRINGS, t
 
@@ -20,7 +20,15 @@ def CHOICES(output: str = "cursor") -> list[tuple[str, Action]]:  # noqa: N802 -
     out = [(t(k), a) for k, a in _CHOICE_KEYS]
     if is_vjoy(output):
         out += [(t("act.joy", n=n), Action("joy", str(n))) for n in range(1, len(INPUTS) + 1)]  # one per gun button; 8 = reload
+    if is_x360(output):
+        out += [(t("act.pad", name=pad_name(b)), Action("pad", b)) for b in PAD_BUTTONS]  # Y = offscreen shot
     return out
+
+
+def pad_name(button: str) -> str:
+    """'A', 'Start', 'LT (lewy spust)', 'krzyżak ↑' ..."""
+    key = f"pad.{button}"
+    return t(key) if key in STRINGS else button
 
 
 def port_label(port_id: str, state: str) -> str:
@@ -57,6 +65,8 @@ def action_label(a: Action) -> str:
         return t("act.key", name=key_name(int(a.value, 16)))
     if a.kind == "joy":
         return t("act.joy", n=a.value)
+    if a.kind == "pad":
+        return t("act.pad", name=pad_name(a.value))
     for label, choice in CHOICES():
         if choice == a:
             return label

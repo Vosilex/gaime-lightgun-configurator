@@ -26,6 +26,9 @@ class FakeOutput:
     def joy_button(self, n, down):
         self.calls.append(("joy", n, down))
 
+    def pad_button(self, name, down):
+        self.calls.append(("pad", name, down))
+
     def offscreen_fire(self, down):
         self.calls.append(("fire", down))
 

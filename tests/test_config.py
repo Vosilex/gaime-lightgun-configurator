@@ -320,3 +320,31 @@ def test_smoothing_settings_roundtrip_and_validation(tmp_path):
                                           {"smoothing": True, "smoothing_strength": "x"}]}), encoding="utf-8")
     a, b = load(path).slots
     assert (a.smoothing, a.smoothing_strength) == (False, 10) and (b.smoothing, b.smoothing_strength) == (True, 5)
+
+
+def test_xbox_pad_outputs_and_mapping(tmp_path):
+    from gaime.config import (all_outputs, default_mapping, is_joystick, is_x360, mapping_for_output,
+                              valid_output, x360_pad)
+    assert is_x360("x360:2") and x360_pad("x360:2") == 2 and x360_pad("x360:9") is None and x360_pad("vjoy:1") is None
+    assert valid_output("x360:1") and not valid_output("x360:0") and "x360:1" in all_outputs()
+    assert is_joystick("x360:1") and is_joystick("vjoy:3") and not is_joystick("cursor")
+    m = default_mapping("x360:1")
+    assert [m[n] for n in ("TRIGGER", "A", "B", "COIN", "PAUSE")] == [
+        Action("pad", "A"), Action("pad", "B"), Action("pad", "X"), Action("pad", "BACK"), Action("pad", "START")]
+    custom = dict(m, TRIGGER=Action("pad", "RT"), A=Action("key", "0x20"))
+    assert mapping_for_output(custom, "x360:1", "vjoy:1")["TRIGGER"] == Action("none")  # no pad buttons on vJoy
+    assert mapping_for_output(custom, "x360:1", "cursor")["A"] == Action("key", "0x20")
+    joy = dict(default_mapping("vjoy:1"), A=Action("key", "0x20"))
+    assert mapping_for_output(joy, "vjoy:1", "x360:1")["TRIGGER"] == Action("none")
+    path = tmp_path / "c.json"
+    cfg = Config()
+    cfg.slots[1].output, cfg.slots[1].mapping = "x360:1", dict(custom)
+    save(cfg, path)
+    p = load(path).slots[1]
+    assert p.output == "x360:1" and p.mapping == custom
+    path.write_text(json.dumps({"slots": [{"output": "cursor", "mapping": {"TRIGGER": {"kind": "pad", "value": "A"}}},
+                                          {"output": "x360:1", "mapping": {"A": {"kind": "pad", "value": "Y"}}}]}),
+                    encoding="utf-8")
+    a, b = load(path).slots
+    assert a.mapping["TRIGGER"] == Action("none")  # pad button on the cursor: dropped
+    assert b.mapping["A"] == Action("none")  # Y is reserved for the offscreen shot

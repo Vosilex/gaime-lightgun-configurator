@@ -10,6 +10,7 @@ class Output(Protocol):
     def mouse(self, button: str, down: bool) -> None: ...
     def key(self, vk: int, down: bool) -> None: ...
     def joy_button(self, n: int, down: bool) -> None: ...
+    def pad_button(self, name: str, down: bool) -> None: ...
     def offscreen_fire(self, down: bool) -> None: ...
     def set_monitor(self, rect: tuple[int, int, int, int]) -> None: ...
 
@@ -59,6 +60,8 @@ class Mapper:
             self.output.mouse(value, down)
         elif kind == "joy":
             self.output.joy_button(value, down)
+        elif kind == "pad":
+            self.output.pad_button(value, down)
         else:
             self.output.key(value, down)
 
@@ -71,6 +74,8 @@ class Mapper:
             return ("key", int(a.value, 16))
         if a.kind == "joy":
             return ("joy", int(a.value))
+        if a.kind == "pad":
+            return ("pad", a.value)
         return None
 
     def on_input(self, name: str, down: bool) -> None:

@@ -194,3 +194,18 @@ def test_release_all_stops_turbo():
     assert out.calls == calls
     m.on_input("TRIGGER", False)  # the late button-up sends nothing more
     assert out.calls == calls
+
+
+def test_pad_action_presses_and_releases_and_turbo_repeats():
+    p = Profile("p")
+    p.mapping["TRIGGER"] = Action("pad", "RT")
+    out = FakeOutput()
+    m = Mapper(p, out)
+    m.on_input("TRIGGER", True)
+    m.on_input("TRIGGER", False)
+    assert out.calls == [("pad", "RT", True), ("pad", "RT", False)]
+    m2, out2, _ = _turbo_mapper(Action("pad", "A"))
+    m2.on_input("TRIGGER", True)
+    assert _until(lambda: len(out2.calls) >= 4)
+    m2.on_input("TRIGGER", False)
+    assert _alternates(out2.calls, ("pad", "A")) and out2.calls[-1][2] is False
