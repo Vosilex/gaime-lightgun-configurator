@@ -105,6 +105,7 @@ class Config:
     cursor_relative: bool = False  # cursor output sends relative moves (DirectInput games, e.g. ePSXe)
     relative_scale: float = 1.0  # sensitivity of the relative moves
     cursor_paused: bool = False  # the user's cursor pause, kept across restarts
+    camera_resolution: list[int] = field(default_factory=lambda: [640, 360])  # camera tab preview only
 
     def slot_for_port(self, port: str) -> int | None:
         return next((i for i, s in enumerate(self.slots) if s.port_id == port), None)
@@ -126,6 +127,12 @@ def valid_turbo_hz(v) -> int:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return TURBO_HZ_DEFAULT
     return int(min(max(round(v), TURBO_HZ_MIN), TURBO_HZ_MAX))
+
+
+def valid_camera_resolution(v) -> list[int]:
+    ok = (isinstance(v, list) and len(v) == 2
+          and all(isinstance(n, int) and not isinstance(n, bool) and 0 < n <= 10000 for n in v))
+    return list(v) if ok else [640, 360]
 
 
 def default_path() -> Path:
@@ -300,6 +307,7 @@ def load(path: Path) -> Config:
                       cursor_relative=d.get("cursor_relative") is True,
                       relative_scale=valid_relative_scale(d.get("relative_scale", 1.0)),
                       cursor_paused=d.get("cursor_paused") is True,
+                      camera_resolution=valid_camera_resolution(d.get("camera_resolution")),
                       game_monitor=game_monitor)
         apply_game_monitor(cfg)
         return cfg
@@ -314,7 +322,7 @@ def save(cfg: Config, path: Path) -> None:
             "last_tab": cfg.last_tab,
             "pause_hotkey": list(cfg.pause_hotkey),
             "cursor_relative": cfg.cursor_relative, "relative_scale": cfg.relative_scale,
-            "cursor_paused": cfg.cursor_paused,
+            "cursor_paused": cfg.cursor_paused, "camera_resolution": list(cfg.camera_resolution),
             "game_monitor": asdict(cfg.game_monitor) if cfg.game_monitor else None,
             "slots": [{k: v for k, v in asdict(p).items() if k != "calibration_transferred"} for p in cfg.slots]}
     tmp = path.with_name(path.name + ".tmp")

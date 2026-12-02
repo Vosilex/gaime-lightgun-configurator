@@ -609,6 +609,27 @@ def test_camera_report_is_read_once_and_reread_on_request(app):
     assert reads == [PORT, PORT]
 
 
+def test_camera_resolution_list_follows_the_camera_and_is_saved(app):
+    from types import SimpleNamespace
+    from gaime.config import Config
+    from gaime.ui.camera_tab import CameraTab
+    from tests.test_camera import GUN_FORMATS
+    cfg, saves, restarts = Config(), [], []
+    cam = CameraTab(engine=SimpleNamespace(config=cfg, slot_for_port=lambda p: None), save_config=lambda: saves.append(1))
+    cam.restart = lambda: restarts.append(1)
+    cam.fill_resolutions(GUN_FORMATS)
+    items = [cam.resolution_combo.itemText(i) for i in range(cam.resolution_combo.count())]
+    assert items == ["320×240 · do 30 kl/s", "640×360 · do 30 kl/s", "1280×720 · do 10 kl/s", "1920×1080 · do 5 kl/s"]
+    assert cam.resolution_combo.currentText() == "640×360 · do 30 kl/s"
+    cam.resolution_combo.setCurrentIndex(2)
+    cam.resolution_chosen()
+    assert cfg.camera_resolution == [1280, 720] and saves and restarts
+    cam.fill_resolutions(GUN_FORMATS)
+    assert cam.resolution_combo.currentText() == "1280×720 · do 10 kl/s"
+    cam.fill_resolutions([])
+    assert cam.resolution_combo.count() == 0 and not cam.resolution_combo.isEnabled()
+
+
 # --- relative mouse option ---------------------------------------------------------------------------
 def test_relative_controls_visible_only_for_cursor_output(setup):
     w = setup[0]
