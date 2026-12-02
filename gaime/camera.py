@@ -38,6 +38,37 @@ def camera_label(port: str | None, slot: int | None) -> str:
     return label if slot is None else f"{label} — {t('tab.gun_n', n=slot + 1)}"
 
 
+DEFAULT_RESOLUTION = (640, 360)  # the largest format that still streams at 30 fps
+
+
+def _yuyv(formats):
+    from PySide6.QtMultimedia import QVideoFrameFormat
+    return [f for f in formats if f.pixelFormat() == QVideoFrameFormat.Format_YUYV]
+
+
+def resolution_choices(formats) -> list[tuple[tuple[int, int], float]]:
+    """[((w, h), best fps)] of the camera's YUYV formats, smallest first."""
+    best: dict[tuple[int, int], float] = {}
+    for f in _yuyv(formats):
+        res = (f.resolution().width(), f.resolution().height())
+        best[res] = max(best.get(res, 0), f.maxFrameRate())
+    return sorted(best.items(), key=lambda item: item[0][0] * item[0][1])
+
+
+def pick_format(formats, resolution: tuple[int, int]):
+    """The fastest YUYV format of `resolution`, else of the default one; None if neither exists."""
+    for res in (tuple(resolution), DEFAULT_RESOLUTION):
+        match = [f for f in _yuyv(formats) if (f.resolution().width(), f.resolution().height()) == res]
+        if match:
+            return max(match, key=lambda f: f.maxFrameRate())
+    return None
+
+
+def resolution_label(res: tuple[int, int], fps: float) -> str:
+    from gaime.i18n import t
+    return t("cam.resolution_item", w=res[0], h=res[1], fps=f"{fps:g}")
+
+
 COLOR_PRIMARIES = {1: "BT.709 / sRGB", 2: "BT.470-2 M", 3: "BT.470-2 B,G", 4: "SMPTE 170M", 5: "SMPTE 240M"}
 TRANSFER = {1: "BT.709", 2: "BT.470-2 M", 3: "BT.470-2 B,G", 4: "SMPTE 170M", 5: "SMPTE 240M", 6: "linear", 7: "sRGB"}
 MATRIX = {1: "BT.709", 2: "FCC", 3: "BT.470-2 B,G", 4: "SMPTE 170M (BT.601)", 5: "SMPTE 240M"}

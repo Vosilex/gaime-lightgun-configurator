@@ -294,3 +294,14 @@ def test_cursor_paused_roundtrip(tmp_path):
     assert load(path).cursor_paused is True
     path.write_text(json.dumps({"cursor_paused": "yes"}), encoding="utf-8")
     assert load(path).cursor_paused is False
+
+
+def test_camera_resolution_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    assert load(path).camera_resolution == [640, 360]
+    save(Config(camera_resolution=[1280, 720]), path)
+    assert load(path).camera_resolution == [1280, 720]
+    for bad in ("1280x720", [1280], [0, 720], [True, 2], [1280, "720"], None):
+        path.write_text(json.dumps({"camera_resolution": bad}), encoding="utf-8")
+        assert load(path).camera_resolution == [640, 360], bad

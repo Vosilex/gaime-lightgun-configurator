@@ -7,18 +7,18 @@ from PySide6.QtMultimedia import QCamera, QMediaCaptureSession, QMediaDevices, Q
 from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
                                QVBoxLayout, QWidget)
 
-from gaime.camera import camera_label, camera_report, gun_cameras, report_text, yuyv_to_gray
+from gaime.camera import (camera_label, camera_report, gun_cameras, pick_format, report_text, resolution_choices,
+                          resolution_label, yuyv_to_gray)
 from gaime.i18n import t
-
-PREFERRED = (640, 360)
-
 
 class CameraTab(QWidget):
     """Read-only preview of the gun camera; capture runs only while the tab is visible."""
 
-    def __init__(self, engine=None, resolve_port=None, read_usb=None, windows_info=None, clock=time.monotonic):
+    def __init__(self, engine=None, resolve_port=None, read_usb=None, windows_info=None, clock=time.monotonic,
+                 save_config=lambda: None):
         super().__init__()
         self.engine = engine
+        self.save_config = save_config
         self._resolve_port = resolve_port
         self._read_usb = read_usb
         self._windows_info = windows_info
@@ -32,6 +32,9 @@ class CameraTab(QWidget):
         self.camera_combo = QComboBox()
         self.camera_combo.activated.connect(lambda _i: self.restart())
         top.addRow(t("cam.select"), self.camera_combo)
+        self.resolution_combo = QComboBox()  # our preview only: games choose their own format when they open the camera
+        self.resolution_combo.activated.connect(lambda _i: self.resolution_chosen())
+        top.addRow(t("cam.resolution"), self.resolution_combo)
         lay.addLayout(top)
         info = QLabel(t("cam.info"))
         info.setWordWrap(True)
@@ -134,16 +137,41 @@ class CameraTab(QWidget):
         if dev is None:
             self.view.setText(t("cam.missing"))
             self.report.setPlainText("")
+            self.fill_resolutions([])
             return
         self.show_report(port, dev)
+        self.fill_resolutions(dev.videoFormats())
         self.camera = QCamera(dev)
-        fmt = next((f for f in dev.videoFormats()
-                    if (f.resolution().width(), f.resolution().height()) == PREFERRED
-                    and f.pixelFormat() == QVideoFrameFormat.Format_YUYV), None)
+        fmt = pick_format(dev.videoFormats(), self._resolution())
         if fmt is not None:
             self.camera.setCameraFormat(fmt)
         self.session.setCamera(self.camera)
         self.camera.start()
+
+    def _resolution(self) -> tuple[int, int]:
+        return tuple(self.engine.config.camera_resolution) if self.engine is not None else (640, 360)
+
+    def fill_resolutions(self, formats) -> None:
+        """The camera's YUYV resolutions; the saved one is selected (or 640x360 if the camera lacks it)."""
+        choices = resolution_choices(formats)
+        fmt = pick_format(formats, self._resolution())
+        current = (fmt.resolution().width(), fmt.resolution().height()) if fmt is not None else None
+        self.resolution_combo.blockSignals(True)
+        self.resolution_combo.clear()
+        for res, fps in choices:
+            self.resolution_combo.addItem(resolution_label(res, fps), list(res))
+            if res == current:
+                self.resolution_combo.setCurrentIndex(self.resolution_combo.count() - 1)
+        self.resolution_combo.setEnabled(bool(choices))
+        self.resolution_combo.blockSignals(False)
+
+    def resolution_chosen(self) -> None:
+        res = self.resolution_combo.currentData()
+        if res is None or self.engine is None or list(res) == list(self.engine.config.camera_resolution):
+            return
+        self.engine.config.camera_resolution = list(res)
+        self.save_config()
+        self.restart()
 
     def stop(self) -> None:
         if self.camera is not None:

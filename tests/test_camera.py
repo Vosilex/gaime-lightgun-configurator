@@ -105,3 +105,55 @@ def test_camera_report_falls_back_to_qt_formats():
 
     text = report_text(camera_report(UsbRead(error="hub not found"), {}, [Fmt(15.0), Fmt(30.0)]))
     assert "640×360 YUYV" in text and "30 / 15 kl/s" in text and "hub not found" in text
+
+
+class _Size:
+    def __init__(self, w, h):
+        self._w, self._h = w, h
+
+    def width(self):
+        return self._w
+
+    def height(self):
+        return self._h
+
+
+class _Fmt:
+    def __init__(self, w, h, fps, pix=None):
+        from PySide6.QtMultimedia import QVideoFrameFormat
+        self.w, self.h, self.fps = w, h, fps
+        self._pix = pix or QVideoFrameFormat.Format_YUYV
+
+    def resolution(self):
+        return _Size(self.w, self.h)
+
+    def pixelFormat(self):
+        return self._pix
+
+    def maxFrameRate(self):
+        return self.fps
+
+
+GUN_FORMATS = [_Fmt(1920, 1080, 5), _Fmt(1920, 1080, 2), _Fmt(320, 240, 15), _Fmt(320, 240, 30),
+               _Fmt(640, 360, 15), _Fmt(640, 360, 30), _Fmt(1280, 720, 10), _Fmt(1280, 720, 2)]
+
+
+def test_resolution_choices_sorted_with_best_fps():
+    from PySide6.QtMultimedia import QVideoFrameFormat
+    from gaime.camera import resolution_choices
+    fmts = GUN_FORMATS + [_Fmt(800, 600, 60, QVideoFrameFormat.Format_NV12)]  # not YUYV: skipped
+    assert resolution_choices(fmts) == [((320, 240), 30), ((640, 360), 30), ((1280, 720), 10), ((1920, 1080), 5)]
+
+
+def test_pick_format_takes_the_fastest_of_the_resolution_else_the_default():
+    from gaime.camera import pick_format
+    f = pick_format(GUN_FORMATS, (1280, 720))
+    assert (f.w, f.h, f.fps) == (1280, 720, 10)
+    f = pick_format(GUN_FORMATS, (999, 1))  # not offered by this camera -> 640x360
+    assert (f.w, f.h, f.fps) == (640, 360, 30)
+    assert pick_format([], (640, 360)) is None
+
+
+def test_resolution_label():
+    from gaime.camera import resolution_label
+    assert resolution_label((1280, 720), 10) == "1280×720 · do 10 kl/s"

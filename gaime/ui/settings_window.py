@@ -64,7 +64,7 @@ class SettingsWindow(QWidget):
         for i, tab in enumerate(self.gun_tabs):
             self.tabs.addTab(tab, t("tab.gun_n", n=i + 1))
         from gaime.ui.camera_tab import CameraTab
-        self.camera_tab = CameraTab(engine)
+        self.camera_tab = CameraTab(engine, save_config=save_config)
         self.tabs.addTab(self.camera_tab, t("tab.camera"))
         self.tabs.setCurrentIndex(min(max(engine.config.last_tab, 0), self.tabs.count() - 1))
         self.tabs.currentChanged.connect(self._tab_changed)
