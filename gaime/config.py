@@ -79,6 +79,8 @@ class Profile:
     calibrations: list[CalibrationEntry] = field(default_factory=list)  # one per monitor, newest last
     turbo: list[str] = field(default_factory=list)  # gun inputs that repeat while held
     turbo_hz: int = TURBO_HZ_DEFAULT
+    smoothing: bool = False  # One Euro aim smoothing (gaime.smoothing)
+    smoothing_strength: int = 5  # 1-10
     calibration_transferred: bool = field(default=False, compare=False)  # active one moved from another monitor
 
     @classmethod
@@ -133,6 +135,12 @@ def valid_camera_resolution(v) -> list[int]:
     ok = (isinstance(v, list) and len(v) == 2
           and all(isinstance(n, int) and not isinstance(n, bool) and 0 < n <= 10000 for n in v))
     return list(v) if ok else [640, 360]
+
+
+def valid_smoothing_strength(v) -> int:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return 5
+    return int(min(max(round(v), 1), 10))
 
 
 def default_path() -> Path:
@@ -251,6 +259,8 @@ def _profile_from(d: dict, slot: int) -> Profile:
         calibrations=_calibrations_from(d),
         turbo=valid_turbo(d.get("turbo")),
         turbo_hz=valid_turbo_hz(d.get("turbo_hz", TURBO_HZ_DEFAULT)),
+        smoothing=d.get("smoothing") is True,
+        smoothing_strength=valid_smoothing_strength(d.get("smoothing_strength", 5)),
     )
 
 

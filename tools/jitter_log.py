@@ -14,6 +14,7 @@ from collections import deque
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from gaime.smoothing import STRENGTH_DEFAULT, AimSmoother  # noqa: E402
 
 SPIKE = 300  # raw units (3% of the screen) away from the local median = a bad report, not hand or gun drift
 
@@ -40,10 +41,22 @@ def _dist(a: tuple[float, float], b: tuple[float, float]) -> float:
     return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
 
 
+def _tremor(pts: list[tuple[float, float]], half: int = 25) -> list[float]:
+    """Distance from the average of the surrounding ~0.25 s: fast shake, without the slow drift of the aim."""
+    out = []
+    for i in range(len(pts)):
+        win = pts[max(i - half, 0): i + half + 1]
+        out.append(_dist(pts[i], (statistics.fmean(q[0] for q in win), statistics.fmean(q[1] for q in win))))
+    return out
+
+
 def analyze(samples: list[tuple[float, bool, int, int]]) -> dict:
-    """samples: (time s, in_range, x, y). Returns rate, spread, step sizes, spikes and their run lengths."""
+    """samples: (time s, in_range, x, y). Returns rate, spread, step sizes, spikes and their run lengths.
+    The camera's sleep report (10000, 10000) is counted apart and left out (the app ignores it too)."""
+    sleeps = sum(1 for s in samples if s[2] == 10000 and s[3] == 10000)
+    samples = [s for s in samples if not (s[2] == 10000 and s[3] == 10000)]
     if len(samples) < 2:
-        return {"n": len(samples)}
+        return {"n": len(samples), "sleeps": sleeps}
     ts = [s[0] for s in samples]
     pts = [(s[2], s[3]) for s in samples]
     dur = ts[-1] - ts[0]
@@ -71,8 +84,11 @@ def analyze(samples: list[tuple[float, bool, int, int]]) -> dict:
     filtered = [f.add(*p) for p in pts]
     f_spread = [_dist(p, center) for p in filtered]
     f_steps = [_dist(a, b) for a, b in zip(filtered, filtered[1:])]
+    sm = AimSmoother(STRENGTH_DEFAULT)
+    smoothed = [sm.add(s[0], s[2], s[3]) for s in samples]
+    s_steps = [_dist(a, b) for a, b in zip(smoothed, smoothed[1:])]
     return {
-        "n": len(samples), "seconds": dur, "hz": (len(samples) - 1) / dur if dur > 0 else 0.0,
+        "n": len(samples), "sleeps": sleeps, "seconds": dur, "hz": (len(samples) - 1) / dur if dur > 0 else 0.0,
         "hz_min": min(full), "hz_max": max(full),
         "in_range": sum(s[1] for s in samples) / len(samples),
         "center": center,
@@ -82,6 +98,8 @@ def analyze(samples: list[tuple[float, bool, int, int]]) -> dict:
         "spikes": sum(spikes), "spike_runs": runs,
         "f_spread_p95": _pct(f_spread, 0.95), "f_spread_max": max(f_spread),
         "f_step_p95": _pct(f_steps, 0.95), "f_step_max": max(f_steps),
+        "tremor_p95": _pct(_tremor(pts), 0.95), "s_tremor_p95": _pct(_tremor(smoothed), 0.95),
+        "s_step_p95": _pct(s_steps, 0.95), "s_lag": statistics.mean(_dist(a, b) for a, b in zip(pts, smoothed)),
     }
 
 
@@ -106,6 +124,11 @@ def summary(r: dict) -> str:
         f"                          max: {r['step_max']:5.0f} ({r['step_max'] * px:4.0f} px)"
         f"   max: {r['f_step_max']:5.0f} ({r['f_step_max'] * px:4.0f} px)",
         "",
+        f"Wygładzanie (siła {STRENGTH_DEFAULT}): drżenie 95% {r['tremor_p95'] * px:.1f} px -> "
+        f"{r['s_tremor_p95'] * px:.1f} px, skok 95% {r['step_p95'] * px:.1f} px -> {r['s_step_p95'] * px:.1f} px, "
+        f"średnie przesunięcie {r['s_lag'] * px:.1f} px",
+        "",
+        f"Uśpienie kamery (odczyt 10000, 10000, pomijany): {r['sleeps']}",
         f"Błędne odczyty (>{SPIKE} od lokalnej mediany): {r['spikes']} "
         f"({r['spikes'] / r['n'] * 100:.2f}%), serii: {len(runs)}, pojedynczych: {single}, "
         f"najdłuższa seria: {max(runs, default=0)}",

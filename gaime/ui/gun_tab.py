@@ -88,6 +88,19 @@ class GunTab(QWidget):
         rel.addWidget(self.relative_scale)
         rel.addStretch(1)
         top.addRow("", self.relative_row)
+        smoothing_row = QWidget()  # any output; applies at once, per gun tab
+        sm = QHBoxLayout(smoothing_row)
+        sm.setContentsMargins(0, 0, 0, 0)
+        self.smoothing_box = QCheckBox(t("smoothing"))
+        self.smoothing_box.setToolTip(t("smoothing.tip"))
+        self.smoothing_box.toggled.connect(lambda _on: self.smoothing_changed())
+        sm.addWidget(self.smoothing_box)
+        sm.addWidget(QLabel(t("smoothing.strength")))
+        self.smoothing_strength = QSpinBox(minimum=1, maximum=10)
+        self.smoothing_strength.valueChanged.connect(lambda _v: self.smoothing_changed())
+        sm.addWidget(self.smoothing_strength)
+        sm.addStretch(1)
+        top.addRow("", smoothing_row)
         lay.addLayout(top)
 
         self.status = QLabel()
@@ -278,10 +291,26 @@ class GunTab(QWidget):
             widget.blockSignals(False)
         self.relative_scale.setEnabled(cfg.cursor_relative)
 
+    def smoothing_changed(self) -> None:
+        self.profile.smoothing = self.smoothing_box.isChecked()
+        self.profile.smoothing_strength = self.smoothing_strength.value()
+        self.smoothing_strength.setEnabled(self.profile.smoothing)
+        self.save_config()
+
+    def _sync_smoothing(self) -> None:
+        for widget in (self.smoothing_box, self.smoothing_strength):
+            widget.blockSignals(True)
+        self.smoothing_box.setChecked(self.profile.smoothing)
+        self.smoothing_strength.setValue(self.profile.smoothing_strength)
+        self.smoothing_strength.setEnabled(self.profile.smoothing)
+        for widget in (self.smoothing_box, self.smoothing_strength):
+            widget.blockSignals(False)
+
     def _load_profile(self) -> None:
         self._loaded_output = self.profile.output
         self._fill_outputs()
         self._sync_relative()
+        self._sync_smoothing()
         state = self._mapping_state()
         self.save_button.setEnabled(self._draft is not None)
         self.cancel_button.setEnabled(self._draft is not None)

@@ -305,3 +305,18 @@ def test_camera_resolution_roundtrip_and_validation(tmp_path):
     for bad in ("1280x720", [1280], [0, 720], [True, 2], [1280, "720"], None):
         path.write_text(json.dumps({"camera_resolution": bad}), encoding="utf-8")
         assert load(path).camera_resolution == [640, 360], bad
+
+
+def test_smoothing_settings_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    p = load(path).slots[0]
+    assert (p.smoothing, p.smoothing_strength) == (False, 5)
+    cfg = Config()
+    cfg.slots[1].smoothing, cfg.slots[1].smoothing_strength = True, 8
+    save(cfg, path)
+    assert [(s.smoothing, s.smoothing_strength) for s in load(path).slots] == [(False, 5), (True, 8)]
+    path.write_text(json.dumps({"slots": [{"smoothing": "yes", "smoothing_strength": 99},
+                                          {"smoothing": True, "smoothing_strength": "x"}]}), encoding="utf-8")
+    a, b = load(path).slots
+    assert (a.smoothing, a.smoothing_strength) == (False, 10) and (b.smoothing, b.smoothing_strength) == (True, 5)
