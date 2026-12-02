@@ -47,6 +47,18 @@ STRINGS: dict[str, dict[str, str]] = {
     "pad.stick": {"pl": "Celowanie gałką:", "en": "Aim with stick:"},
     "pad.stick.right": {"pl": "prawa", "en": "right"},
     "pad.stick.left": {"pl": "lewa", "en": "left"},
+    "pad.velocity": {"pl": "Celowanie prędkością (gry, w których gałka przesuwa celownik)",
+                     "en": "Velocity aiming (games where the stick moves the crosshair)"},
+    "pad.velocity.tip": {"pl": "Gałka wychyla się tym mocniej, im szybciej przesuwasz pistolet; nieruchomy pistolet = gałka w środku. "
+                               "Gra nie wie, gdzie celuje pistolet, więc celownik w grze poprawiasz ruchem jak padem.",
+                         "en": "The stick deflects more the faster you move the gun; a still gun leaves it centred. "
+                               "The game does not know where the gun points, so you correct the crosshair by moving, as with a pad."},
+    "pad.velocity.scale": {"pl": "Czułość:", "en": "Sensitivity:"},
+    "pad.deadzone": {"pl": "Martwa strefa gry:", "en": "Game deadzone:"},
+    "pad.deadzone.tip": {"pl": "Część wychylenia, którą gra ignoruje. Zwiększ, jeśli małe ruchy pistoletu nie ruszają celownika; "
+                                "zmniejsz, jeśli celownik skacze.",
+                          "en": "The part of the deflection the game ignores. Raise it if small gun moves do not move the crosshair; "
+                                "lower it if the crosshair jumps."},
     "pad.stick.tip": {"pl": "W grach na PC kamerą i celownikiem steruje zwykle prawa gałka, a ruchem postaci lewa.",
                       "en": "In PC games the right stick usually moves the camera and crosshair, the left one the character."},
     "pad.status": {"pl": "Pad Xbox: {status}", "en": "Xbox pad: {status}"},

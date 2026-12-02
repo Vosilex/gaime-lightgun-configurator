@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
+from gaime.pad_velocity import DEADZONE_DEFAULT, DEADZONE_MAX, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN
 from gaime.config import (RELATIVE_SCALE_DEFAULT, OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT, TURBO_HZ_DEFAULT, RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
                           TURBO_KINDS, Action, apply_game_monitor, is_joystick, is_vjoy, is_x360, store_calibration,
                           vjoy_device, x360_pad)
@@ -105,6 +106,32 @@ class GunTab(QWidget):
         st.addWidget(self.stick_combo)
         st.addStretch(1)
         top.addRow(self.stick_row)
+        self.velocity_row = QWidget()  # Xbox pad output only: the stick follows the aim's speed
+        vr = QVBoxLayout(self.velocity_row)
+        vr.setContentsMargins(0, 0, 0, 0)
+        self.velocity_box = QCheckBox(t("pad.velocity"))
+        self.velocity_box.setToolTip(t("pad.velocity.tip"))
+        self.velocity_box.toggled.connect(lambda _on: self.velocity_changed())
+        vr.addWidget(self.velocity_box)
+        vs = QHBoxLayout()
+        vs.addWidget(QLabel(t("pad.velocity.scale")))
+        self.velocity_scale = QDoubleSpinBox(minimum=SCALE_MIN, maximum=SCALE_MAX, singleStep=0.1, decimals=1)
+        self.velocity_scale.valueChanged.connect(lambda _v: self.velocity_changed())
+        vs.addWidget(self.velocity_scale)
+        self.velocity_scale_reset = self._reset_button(self.velocity_scale, SCALE_DEFAULT)
+        vs.addWidget(self.velocity_scale_reset)
+        deadzone_label = QLabel(t("pad.deadzone"))
+        deadzone_label.setToolTip(t("pad.deadzone.tip"))
+        vs.addWidget(deadzone_label)
+        self.deadzone = QSpinBox(minimum=0, maximum=DEADZONE_MAX, suffix=" %")
+        self.deadzone.setToolTip(t("pad.deadzone.tip"))
+        self.deadzone.valueChanged.connect(lambda _v: self.velocity_changed())
+        vs.addWidget(self.deadzone)
+        self.deadzone_reset = self._reset_button(self.deadzone, DEADZONE_DEFAULT)
+        vs.addWidget(self.deadzone_reset)
+        vs.addStretch(1)
+        vr.addLayout(vs)
+        top.addRow(self.velocity_row)
         smoothing_row = QWidget()  # any output; applies at once, per gun tab
         sm = QHBoxLayout(smoothing_row)
         sm.setContentsMargins(0, 0, 0, 0)
@@ -333,6 +360,34 @@ class GunTab(QWidget):
         self.stick_combo.setCurrentIndex(max(self.stick_combo.findData(self.profile.pad_stick), 0))
         self.stick_combo.blockSignals(False)
 
+    def _velocity_values(self) -> tuple[bool, float, int]:
+        return self.velocity_box.isChecked(), round(self.velocity_scale.value(), 1), self.deadzone.value()
+
+    def _enable_velocity_fields(self, on: bool, scale: float, deadzone: int) -> None:
+        for widget in (self.velocity_scale, self.deadzone):
+            widget.setEnabled(on)
+        self.velocity_scale_reset.setEnabled(on and scale != SCALE_DEFAULT)
+        self.deadzone_reset.setEnabled(on and deadzone != DEADZONE_DEFAULT)
+
+    def velocity_changed(self) -> None:
+        on, scale, deadzone = self._velocity_values()
+        self._enable_velocity_fields(on, scale, deadzone)
+        self.engine.set_pad_velocity(self.slot, on, scale, deadzone)
+        self.save_config()
+
+    def _sync_velocity(self) -> None:
+        p = self.profile
+        self.velocity_row.setVisible(is_x360(p.output))
+        widgets = (self.velocity_box, self.velocity_scale, self.deadzone)
+        for widget in widgets:
+            widget.blockSignals(True)
+        self.velocity_box.setChecked(p.pad_velocity)
+        self.velocity_scale.setValue(p.pad_velocity_scale)
+        self.deadzone.setValue(p.pad_deadzone)
+        for widget in widgets:
+            widget.blockSignals(False)
+        self._enable_velocity_fields(p.pad_velocity, p.pad_velocity_scale, p.pad_deadzone)
+
     def smoothing_changed(self) -> None:
         self.profile.smoothing = self.smoothing_box.isChecked()
         self.profile.smoothing_strength = self.smoothing_strength.value()
@@ -355,6 +410,7 @@ class GunTab(QWidget):
         self._fill_outputs()
         self._sync_relative()
         self._sync_stick()
+        self._sync_velocity()
         self._sync_smoothing()
         state = self._mapping_state()
         self.save_button.setEnabled(self._draft is not None)

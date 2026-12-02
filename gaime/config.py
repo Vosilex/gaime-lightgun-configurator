@@ -8,6 +8,7 @@ from gaime.constants import INPUTS
 from gaime.geometry import Monitor
 from gaime.hotkey import DEFAULT_HOTKEY, valid_hotkey
 from gaime.i18n import LANGUAGES
+from gaime.pad_velocity import DEADZONE_DEFAULT, DEADZONE_MAX, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN
 
 
 @dataclass
@@ -103,6 +104,9 @@ class Profile:
     smoothing: bool = False  # One Euro aim smoothing (gaime.smoothing)
     smoothing_strength: int = 5  # 1-10
     pad_stick: str = "right"  # Xbox pad output: the stick that aims (PC games aim / look with the right one)
+    pad_velocity: bool = False  # Xbox pad output: the stick follows the aim's speed (gaime.pad_velocity)
+    pad_velocity_scale: float = SCALE_DEFAULT
+    pad_deadzone: int = DEADZONE_DEFAULT  # % of the stick the game ignores
     calibration_transferred: bool = field(default=False, compare=False)  # active one moved from another monitor
 
     @classmethod
@@ -157,6 +161,18 @@ def valid_camera_resolution(v) -> list[int]:
     ok = (isinstance(v, list) and len(v) == 2
           and all(isinstance(n, int) and not isinstance(n, bool) and 0 < n <= 10000 for n in v))
     return list(v) if ok else [640, 360]
+
+
+def valid_pad_velocity_scale(v) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return SCALE_DEFAULT
+    return round(min(max(float(v), SCALE_MIN), SCALE_MAX), 1)
+
+
+def valid_pad_deadzone(v) -> int:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return DEADZONE_DEFAULT
+    return int(min(max(round(v), 0), DEADZONE_MAX))
 
 
 def valid_smoothing_strength(v) -> int:
@@ -286,6 +302,9 @@ def _profile_from(d: dict, slot: int) -> Profile:
         smoothing=d.get("smoothing") is True,
         smoothing_strength=valid_smoothing_strength(d.get("smoothing_strength", 5)),
         pad_stick=d.get("pad_stick") if d.get("pad_stick") in ("left", "right") else "right",
+        pad_velocity=d.get("pad_velocity") is True,
+        pad_velocity_scale=valid_pad_velocity_scale(d.get("pad_velocity_scale", SCALE_DEFAULT)),
+        pad_deadzone=valid_pad_deadzone(d.get("pad_deadzone", DEADZONE_DEFAULT)),
     )
 
 
