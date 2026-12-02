@@ -725,3 +725,35 @@ def test_turbo_checkbox_is_right_of_the_mapping_choice(setup):
         assert abs(box.mapTo(tab, box.rect().center()).y() - cb.mapTo(tab, cb.rect().center()).y()) < 10
     finally:
         w.hide()
+
+
+def test_window_opens_when_the_app_starts_paused(app, monkeypatch):
+    monkeypatch.setattr("gaime.ui.settings_window.list_monitors", lambda: [PRIM, SEC])
+    eng = Engine(Config(cursor_paused=True), FakeHidHide(), [FakeOutput(), StatusOutput()],
+                 output_factory=fake_output_factory, find=lambda: [GUN], reader_factory=FakeReader,
+                 monitors=lambda: [PRIM, SEC], vdesk=lambda: (0, 0, 3840, 1080), spawn=lambda fn: fn(),
+                 key_driver=lambda p: None)
+    eng.start()
+    w = sw.SettingsWindow(eng, lambda: None, NoAutostart(), "x")
+    try:
+        assert "Ctrl+Shift+Q" in w._shared_note() and w.pause_button.text() == sw.t("pause.resume")
+    finally:
+        w.shutdown()
+
+
+def test_tray_starts_paused(app, monkeypatch):
+    from gaime.ui.tray import Tray
+    monkeypatch.setattr("gaime.ui.settings_window.list_monitors", lambda: [PRIM, SEC])
+    eng = Engine(Config(cursor_paused=True), FakeHidHide(), [FakeOutput(), StatusOutput()],
+                 output_factory=fake_output_factory, find=lambda: [GUN], reader_factory=FakeReader,
+                 monitors=lambda: [PRIM, SEC], vdesk=lambda: (0, 0, 3840, 1080), spawn=lambda fn: fn(),
+                 key_driver=lambda p: None)
+    eng.start()
+    w = sw.SettingsWindow(eng, lambda: None, NoAutostart(), "x")
+    try:
+        tray = Tray(eng, w, app)
+        assert "kursor wstrzymany" in tray.toolTip()
+        tray.toggle_pause()
+        assert not eng.paused and eng.config.cursor_paused is False
+    finally:
+        w.shutdown()

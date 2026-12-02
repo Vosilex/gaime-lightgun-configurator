@@ -227,7 +227,7 @@ class SettingsWindow(QWidget):
         """Extra status lines shown in every gun tab (release / pause)."""
         note = f"<br><span style='color:#888'>{t(self.status_note_key)}</span>" if self.status_note_key else ""
         if self.engine.paused:
-            note += f"<br><span style='color:#f9a825'>{t('paused_user', hotkey=self.hotkey_label.text())}</span>"
+            note += f"<br><span style='color:#f9a825'>{t('paused_user', hotkey=hotkey_text(*self.engine.config.pause_hotkey))}</span>"
         return note
 
     def _update_hotkey_texts(self) -> None:
