@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
+from gaime.pad_gesture import THRESHOLD_DEFAULT, THRESHOLD_MAX, THRESHOLD_MIN
 from gaime.pad_velocity import DEADZONE_DEFAULT, DEADZONE_MAX, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN
 from gaime.config import (RELATIVE_SCALE_DEFAULT, OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT, TURBO_HZ_DEFAULT, RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
                           TURBO_KINDS, Action, apply_game_monitor, is_joystick, is_vjoy, is_x360, store_calibration,
@@ -132,6 +133,26 @@ class GunTab(QWidget):
         vs.addStretch(1)
         vr.addLayout(vs)
         top.addRow(self.velocity_row)
+        self.gestures_row = QWidget()  # Xbox pad output only: fast sweeps flick the other stick
+        gr = QVBoxLayout(self.gestures_row)
+        gr.setContentsMargins(0, 0, 0, 0)
+        self.gestures_box = QCheckBox(t("pad.gestures"))
+        self.gestures_box.setToolTip(t("pad.gestures.tip"))
+        self.gestures_box.toggled.connect(lambda _on: self.gestures_changed())
+        gr.addWidget(self.gestures_box)
+        gs = QHBoxLayout()
+        threshold_label = QLabel(t("pad.gestures.threshold"))
+        threshold_label.setToolTip(t("pad.gestures.threshold.tip"))
+        gs.addWidget(threshold_label)
+        self.gesture_threshold = QSpinBox(minimum=THRESHOLD_MIN, maximum=THRESHOLD_MAX, suffix=" %")
+        self.gesture_threshold.setToolTip(t("pad.gestures.threshold.tip"))
+        self.gesture_threshold.valueChanged.connect(lambda _v: self.gestures_changed())
+        gs.addWidget(self.gesture_threshold)
+        self.gesture_threshold_reset = self._reset_button(self.gesture_threshold, THRESHOLD_DEFAULT)
+        gs.addWidget(self.gesture_threshold_reset)
+        gs.addStretch(1)
+        gr.addLayout(gs)
+        top.addRow(self.gestures_row)
         smoothing_row = QWidget()  # any output; applies at once, per gun tab
         sm = QHBoxLayout(smoothing_row)
         sm.setContentsMargins(0, 0, 0, 0)
@@ -388,6 +409,27 @@ class GunTab(QWidget):
             widget.blockSignals(False)
         self._enable_velocity_fields(p.pad_velocity, p.pad_velocity_scale, p.pad_deadzone)
 
+    def _enable_gesture_fields(self, on: bool, pct: int) -> None:
+        self.gesture_threshold.setEnabled(on)
+        self.gesture_threshold_reset.setEnabled(on and pct != THRESHOLD_DEFAULT)
+
+    def gestures_changed(self) -> None:
+        on, pct = self.gestures_box.isChecked(), self.gesture_threshold.value()
+        self._enable_gesture_fields(on, pct)
+        self.engine.set_pad_gestures(self.slot, on, pct)
+        self.save_config()
+
+    def _sync_gestures(self) -> None:
+        p = self.profile
+        self.gestures_row.setVisible(is_x360(p.output))
+        for widget in (self.gestures_box, self.gesture_threshold):
+            widget.blockSignals(True)
+        self.gestures_box.setChecked(p.pad_gestures)
+        self.gesture_threshold.setValue(p.pad_gesture_pct)
+        for widget in (self.gestures_box, self.gesture_threshold):
+            widget.blockSignals(False)
+        self._enable_gesture_fields(p.pad_gestures, p.pad_gesture_pct)
+
     def smoothing_changed(self) -> None:
         self.profile.smoothing = self.smoothing_box.isChecked()
         self.profile.smoothing_strength = self.smoothing_strength.value()
@@ -411,6 +453,7 @@ class GunTab(QWidget):
         self._sync_relative()
         self._sync_stick()
         self._sync_velocity()
+        self._sync_gestures()
         self._sync_smoothing()
         state = self._mapping_state()
         self.save_button.setEnabled(self._draft is not None)

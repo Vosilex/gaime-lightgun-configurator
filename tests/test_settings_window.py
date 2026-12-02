@@ -967,3 +967,24 @@ def test_velocity_aiming_shown_only_for_xbox_pads_and_applied_at_once(setup, mon
     tab1.velocity_scale_reset.click()
     tab1.deadzone_reset.click()
     assert (p.pad_velocity_scale, p.pad_deadzone) == (1.0, 20)
+
+
+def test_gestures_shown_only_for_xbox_pads_off_by_default_and_applied_at_once(setup, monkeypatch):
+    monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: True)
+    w, eng, _, saves = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    assert not tab1.gestures_row.isVisibleTo(tab1)
+    tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
+    tab1.output_chosen()
+    assert tab1.gestures_row.isVisibleTo(tab1)
+    assert not tab1.gestures_box.isChecked() and not tab1.gesture_threshold.isEnabled()
+    assert tab1.gesture_threshold.value() == 40
+    saves.clear()
+    tab1.gestures_box.setChecked(True)
+    assert eng.config.slots[0].pad_gestures and saves and tab1.gesture_threshold.isEnabled()
+    assert not tab1.gesture_threshold_reset.isEnabled()
+    tab1.gesture_threshold.setValue(25)
+    assert eng.config.slots[0].pad_gesture_pct == 25 and tab1.gesture_threshold_reset.isEnabled()
+    tab1.gesture_threshold_reset.click()
+    assert eng.config.slots[0].pad_gesture_pct == 40

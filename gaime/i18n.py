@@ -59,6 +59,17 @@ STRINGS: dict[str, dict[str, str]] = {
                                 "zmniejsz, jeśli celownik skacze.",
                           "en": "The part of the deflection the game ignores. Raise it if small gun moves do not move the crosshair; "
                                 "lower it if the crosshair jumps."},
+    "pad.gestures": {"pl": "Gesty: szybkie machnięcie wychyla drugą gałkę (np. uniki w Blue Estate)",
+                     "en": "Gestures: a fast sweep flicks the other stick (e.g. dodges in Blue Estate)"},
+    "pad.gestures.tip": {"pl": "Machnięcie pistoletem w górę, w dół, w lewo lub w prawo na chwilę wychyla w tę stronę gałkę, "
+                               "która nie celuje. Włącz tylko w grach, które czytają z niej gesty.",
+                         "en": "Sweeping the gun up, down, left or right briefly flicks the stick that does not aim that way. "
+                               "Turn on only in games that read gestures from it."},
+    "pad.gestures.threshold": {"pl": "Próg machnięcia:", "en": "Sweep threshold:"},
+    "pad.gestures.threshold.tip": {"pl": "Jaką część ekranu musi przebyć celownik w 0,3 s. Zmniejsz, jeśli gesty nie wchodzą; "
+                                         "zwiększ, jeśli wchodzą przy zwykłym celowaniu.",
+                                   "en": "How much of the screen the aim must cross within 0.3 s. Lower it if gestures do not register; "
+                                         "raise it if they trigger during normal aiming."},
     "pad.stick.tip": {"pl": "W grach na PC kamerą i celownikiem steruje zwykle prawa gałka, a ruchem postaci lewa.",
                       "en": "In PC games the right stick usually moves the camera and crosshair, the left one the character."},
     "pad.status": {"pl": "Pad Xbox: {status}", "en": "Xbox pad: {status}"},

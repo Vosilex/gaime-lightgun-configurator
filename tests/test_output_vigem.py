@@ -240,3 +240,63 @@ def test_ticker_thread_runs_only_while_plugged_with_velocity_on():
     thread = out._thread
     out.close()
     assert out._thread is None and not thread.is_alive()
+
+
+def gesture_pad(stick="right", velocity=False):
+    lib, clock = FakeLib(), Clock()
+    out = X360Output(1, loader=lambda: lib, send=FakeSend(), clock=clock, ticker=False)
+    out.poll()
+    out.set_monitor((0, 0, 1000, 500))
+    out.set_stick(stick)
+    out.set_velocity(velocity, 1.0, 20)
+    out.set_gestures(True, 40)
+    return out, lib.pads[-1], clock
+
+
+def sweep_right(out, clock):
+    for i in range(31):
+        out.move(100 + i * 25, 250)  # 750 px in 0.15 s
+        clock.t += 0.005
+
+
+def test_a_swipe_flicks_the_other_stick_then_releases_it():
+    out, pad, clock = gesture_pad()
+    sweep_right(out, clock)
+    assert pad.stick == (AXIS_MAX, 0)  # left stick flicked right; the right stick still aims
+    clock.t += 0.05  # the swipe was recognised half-way (400 px), 0.075 s ago
+    out.tick()
+    assert pad.stick == (AXIS_MAX, 0)
+    clock.t += 0.1
+    out.tick()
+    assert pad.stick == (0, 0)
+
+
+def test_gestures_go_to_the_right_stick_when_the_left_one_aims_and_work_with_velocity():
+    out, pad, clock = gesture_pad(stick="left", velocity=True)
+    for i in range(31):
+        out.move(500, 450 - i * 12)  # up
+        clock.t += 0.005
+    assert pad.right == (0, AXIS_MAX)
+
+
+def test_turning_gestures_off_or_switching_sticks_releases_the_flick():
+    out, pad, clock = gesture_pad()
+    sweep_right(out, clock)
+    out.set_gestures(False, 40)
+    assert pad.stick == (0, 0) and out.gestures is None
+    out.set_gestures(True, 40)
+    clock.t += 1
+    sweep_right(out, clock)
+    out.set_stick("left")
+    assert pad.stick == (0, 0)
+
+
+def test_gestures_off_by_default_and_ticker_runs_for_gestures_alone():
+    lib = FakeLib()
+    out = X360Output(1, loader=lambda: lib, send=FakeSend())
+    out.poll()
+    assert out.gestures is None and out._thread is None
+    out.set_gestures(True, 40)
+    assert out._thread is not None
+    out.close()
+    assert out._thread is None
