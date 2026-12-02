@@ -19,7 +19,7 @@ class Action:
 SLOT_COUNT = 2
 JOY_BUTTONS = 8
 VJOY_MAX_DEVICES = 16
-RELATIVE_SCALE_MIN, RELATIVE_SCALE_MAX = 0.1, 5.0
+RELATIVE_SCALE_MIN, RELATIVE_SCALE_MAX, RELATIVE_SCALE_DEFAULT = 0.1, 5.0, 1.0
 TURBO_HZ_MIN, TURBO_HZ_MAX, TURBO_HZ_DEFAULT = 2, 30, 15  # turbo presses per second
 OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT = 50, 30  # ms
 TURBO_KINDS = ("mouse", "key", "joy")  # actions that turbo can repeat
@@ -105,7 +105,7 @@ class Config:
     game_monitor: Monitor | None = None  # shared by all gun tabs; None = the primary monitor
     pause_hotkey: list[int] = field(default_factory=lambda: list(DEFAULT_HOTKEY))  # [modifiers, vk]
     cursor_relative: bool = False  # cursor output sends relative moves (DirectInput games, e.g. ePSXe)
-    relative_scale: float = 1.0  # sensitivity of the relative moves
+    relative_scale: float = RELATIVE_SCALE_DEFAULT  # sensitivity of the relative moves
     cursor_paused: bool = False  # the user's cursor pause, kept across restarts
     camera_resolution: list[int] = field(default_factory=lambda: [640, 360])  # camera tab preview only
 
@@ -115,7 +115,7 @@ class Config:
 
 def valid_relative_scale(v) -> float:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
-        return 1.0
+        return RELATIVE_SCALE_DEFAULT
     return round(min(max(float(v), RELATIVE_SCALE_MIN), RELATIVE_SCALE_MAX), 1)
 
 
@@ -315,7 +315,7 @@ def load(path: Path) -> Config:
                       last_tab=d["last_tab"] if isinstance(d.get("last_tab"), int) else 0,
                       pause_hotkey=_valid_hotkey_value(d.get("pause_hotkey")),
                       cursor_relative=d.get("cursor_relative") is True,
-                      relative_scale=valid_relative_scale(d.get("relative_scale", 1.0)),
+                      relative_scale=valid_relative_scale(d.get("relative_scale", RELATIVE_SCALE_DEFAULT)),
                       cursor_paused=d.get("cursor_paused") is True,
                       camera_resolution=valid_camera_resolution(d.get("camera_resolution")),
                       game_monitor=game_monitor)
