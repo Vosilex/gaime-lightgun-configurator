@@ -5,8 +5,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from gaime.config import (OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT, TURBO_HZ_DEFAULT, RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
+from gaime.config import (RELATIVE_SCALE_DEFAULT, OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT, TURBO_HZ_DEFAULT, RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
                           TURBO_KINDS, Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device)
+from gaime.smoothing import STRENGTH_DEFAULT
 from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
 from gaime.output_vjoy import existing_devices
 from gaime.constants import INPUTS
@@ -86,6 +87,8 @@ class GunTab(QWidget):
                                              decimals=1)
         self.relative_scale.valueChanged.connect(lambda _v: self.relative_changed())
         rel.addWidget(self.relative_scale)
+        self.relative_reset = self._reset_button(self.relative_scale, RELATIVE_SCALE_DEFAULT)
+        rel.addWidget(self.relative_reset)
         rel.addStretch(1)
         top.addRow("", self.relative_row)
         smoothing_row = QWidget()  # any output; applies at once, per gun tab
@@ -99,6 +102,8 @@ class GunTab(QWidget):
         self.smoothing_strength = QSpinBox(minimum=1, maximum=10)
         self.smoothing_strength.valueChanged.connect(lambda _v: self.smoothing_changed())
         sm.addWidget(self.smoothing_strength)
+        self.smoothing_reset = self._reset_button(self.smoothing_strength, STRENGTH_DEFAULT)
+        sm.addWidget(self.smoothing_reset)
         sm.addStretch(1)
         top.addRow("", smoothing_row)
         lay.addLayout(top)
@@ -165,10 +170,7 @@ class GunTab(QWidget):
         for key, spin, default in (("offscreen_hold", self.hold, OFFSCREEN_HOLD_DEFAULT),
                                    ("offscreen_settle", self.settle, OFFSCREEN_SETTLE_DEFAULT),
                                    ("turbo_hz", self.turbo_hz, TURBO_HZ_DEFAULT)):
-            reset = QPushButton(t("reset"))
-            reset.setToolTip(t("reset.tip", value=f"{default}{spin.suffix()}"))
-            reset.setFocusPolicy(Qt.NoFocus)  # it disables itself on click; focus must not jump to the next field
-            reset.clicked.connect(lambda _c=False, s=spin, d=default: s.setValue(d))  # a draft edit, like typing
+            reset = self._reset_button(spin, default)  # a draft edit, like typing
             self.reset_buttons[key] = reset
             row = QHBoxLayout()
             row.addWidget(spin, 1)
@@ -276,9 +278,19 @@ class GunTab(QWidget):
         self.save_config()
         self._load_profile()
 
+    @staticmethod
+    def _reset_button(spin, default) -> QPushButton:
+        """'Przywróć' next to a field: sets the default; the tooltip names it."""
+        reset = QPushButton(t("reset"))
+        reset.setToolTip(t("reset.tip", value=f"{spin.textFromValue(default)}{spin.suffix()}"))
+        reset.setFocusPolicy(Qt.NoFocus)  # it disables itself on click; focus must not jump to the next field
+        reset.clicked.connect(lambda _c=False: spin.setValue(default))
+        return reset
+
     def relative_changed(self) -> None:
         on = self.relative_box.isChecked()
         self.relative_scale.setEnabled(on)
+        self.relative_reset.setEnabled(on and round(self.relative_scale.value(), 1) != RELATIVE_SCALE_DEFAULT)
         self.engine.set_cursor_mode(on, round(self.relative_scale.value(), 1))
         self.save_config()
 
@@ -290,11 +302,13 @@ class GunTab(QWidget):
             (widget.setChecked if widget is self.relative_box else widget.setValue)(value)
             widget.blockSignals(False)
         self.relative_scale.setEnabled(cfg.cursor_relative)
+        self.relative_reset.setEnabled(cfg.cursor_relative and cfg.relative_scale != RELATIVE_SCALE_DEFAULT)
 
     def smoothing_changed(self) -> None:
         self.profile.smoothing = self.smoothing_box.isChecked()
         self.profile.smoothing_strength = self.smoothing_strength.value()
         self.smoothing_strength.setEnabled(self.profile.smoothing)
+        self.smoothing_reset.setEnabled(self.profile.smoothing and self.profile.smoothing_strength != STRENGTH_DEFAULT)
         self.save_config()
 
     def _sync_smoothing(self) -> None:
@@ -303,6 +317,7 @@ class GunTab(QWidget):
         self.smoothing_box.setChecked(self.profile.smoothing)
         self.smoothing_strength.setValue(self.profile.smoothing_strength)
         self.smoothing_strength.setEnabled(self.profile.smoothing)
+        self.smoothing_reset.setEnabled(self.profile.smoothing and self.profile.smoothing_strength != STRENGTH_DEFAULT)
         for widget in (self.smoothing_box, self.smoothing_strength):
             widget.blockSignals(False)
 

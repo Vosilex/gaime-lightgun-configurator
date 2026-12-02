@@ -855,3 +855,29 @@ def test_smoothing_controls_apply_at_once_per_tab(setup):
     eng.config.slots[1].smoothing, eng.config.slots[1].smoothing_strength = True, 3
     tab2._load_profile()
     assert tab2.smoothing_box.isChecked() and tab2.smoothing_strength.value() == 3
+
+
+def test_reset_buttons_for_relative_sensitivity_and_smoothing_strength(setup):
+    from PySide6.QtCore import Qt
+    w, eng, _, saves = setup
+    tab = w.gun_tabs[0]
+    tab._load_profile()
+    rel, sm = tab.relative_reset, tab.smoothing_reset
+    for button, default in ((rel, "1,0"), (sm, "5")):
+        assert button.text() == "Przywróć" and button.focusPolicy() == Qt.NoFocus
+        assert button.toolTip() == f"Przywróć domyślne: {default}" and not button.isEnabled()
+    tab.relative_box.setChecked(True)
+    assert not rel.isEnabled()  # on, but already the default
+    tab.relative_scale.setValue(2.5)
+    assert rel.isEnabled()
+    saves.clear()
+    rel.click()
+    assert eng.config.relative_scale == 1.0 and tab.relative_scale.value() == 1.0 and not rel.isEnabled() and saves
+    tab.smoothing_box.setChecked(True)
+    tab.smoothing_strength.setValue(9)
+    assert sm.isEnabled()
+    sm.click()
+    assert eng.config.slots[0].smoothing_strength == 5 and not sm.isEnabled()
+    tab.smoothing_strength.setValue(8)
+    tab.smoothing_box.setChecked(False)
+    assert not sm.isEnabled()  # off: nothing to reset
