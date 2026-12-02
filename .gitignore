@@ -11,3 +11,4 @@ tools/measure-*.csv
 spike/
 spikediag.log
 docs/superpowers/
+tools/jitter-*.csv
