@@ -379,3 +379,20 @@ def test_pad_velocity_roundtrip_and_validation(tmp_path):
     path.write_text(json.dumps({"slots": [{"pad_velocity_scale": "x", "pad_deadzone": 300}]}), encoding="utf-8")
     s = load(path).slots[0]
     assert (s.pad_velocity_scale, s.pad_deadzone) == (1.0, 40)
+
+
+def test_pad_gestures_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    s = load(path).slots[0]
+    assert (s.pad_gestures, s.pad_gesture_pct) == (False, 40)
+    cfg = Config()
+    cfg.slots[0].pad_gestures, cfg.slots[0].pad_gesture_pct = True, 25
+    save(cfg, path)
+    s = load(path).slots[0]
+    assert (s.pad_gestures, s.pad_gesture_pct) == (True, 25)
+    path.write_text(json.dumps({"slots": [{"pad_gestures": 1, "pad_gesture_pct": 5}]}), encoding="utf-8")
+    s = load(path).slots[0]
+    assert (s.pad_gestures, s.pad_gesture_pct) == (False, 10)
+    path.write_text(json.dumps({"slots": [{"pad_gesture_pct": "x"}, {"pad_gesture_pct": 150}]}), encoding="utf-8")
+    assert [s.pad_gesture_pct for s in load(path).slots] == [40, 90]

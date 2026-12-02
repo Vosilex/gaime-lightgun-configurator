@@ -810,6 +810,9 @@ class StickOutput(FakeOutput):
     def set_velocity(self, on, scale, deadzone):
         self.velocity = (on, scale, deadzone)
 
+    def set_gestures(self, on, pct):
+        self.gestures = (on, pct)
+
 
 def test_pad_output_gets_the_tabs_stick_at_start_after_a_swap_and_on_change():
     cfg = Config(slots=[Profile(PORT, output="x360:1", pad_stick="left"), Profile.for_slot(1)])
@@ -842,3 +845,15 @@ def test_pad_output_gets_the_tabs_velocity_aiming_at_start_and_on_change():
     assert eng.output(0).velocity == (False, 1.5, 10) and saves
     p = cfg.slots[0]
     assert (p.pad_velocity, p.pad_velocity_scale, p.pad_deadzone) == (False, 1.5, 10)
+
+
+def test_pad_output_gets_the_tabs_gestures_at_start_and_on_change():
+    cfg = Config(slots=[Profile(PORT, output="x360:1", pad_gestures=True, pad_gesture_pct=30), Profile.for_slot(1)])
+    saves = []
+    eng = Engine(cfg, FakeHidHide(), output_factory=lambda spec: StickOutput() if spec.startswith("x360") else FakeOutput(),
+                 find=lambda: [GUN], reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080),
+                 spawn=lambda fn: fn(), key_driver=lambda p: None, on_config_changed=lambda: saves.append(1))
+    assert eng.output(0).gestures == (True, 30)
+    eng.set_pad_gestures(0, False, 50)
+    assert eng.output(0).gestures == (False, 50) and saves
+    assert (cfg.slots[0].pad_gestures, cfg.slots[0].pad_gesture_pct) == (False, 50)

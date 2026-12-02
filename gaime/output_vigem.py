@@ -11,6 +11,7 @@ import logging
 import threading
 import time
 
+from gaime.pad_gesture import FLICK_S, SwipeDetector
 from gaime.pad_velocity import VelocityStick
 
 log = logging.getLogger(__name__)
@@ -20,6 +21,7 @@ TRIGGER_FULL = 255
 RELOAD_BUTTON = "Y"  # "offscreen shot" on a pad: bind it to the emulator's Reload input
 RETRY_S = 5.0  # how often a missing bus is checked again
 TICK_S = 0.01  # velocity aiming: the stick is recomputed every 10 ms
+_FLICK = {"up": (0, AXIS_MAX), "down": (0, AXIS_MIN), "left": (AXIS_MIN, 0), "right": (AXIS_MAX, 0)}
 _BUTTON_FLAGS = {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LEFT_SHOULDER", "RB": "RIGHT_SHOULDER",
                  "BACK": "BACK", "START": "START", "LS": "LEFT_THUMB", "RS": "RIGHT_THUMB",
                  "UP": "DPAD_UP", "DOWN": "DPAD_DOWN", "LEFT": "DPAD_LEFT", "RIGHT": "DPAD_RIGHT"}
@@ -54,6 +56,8 @@ class X360Output:
         self._rect = (0, 0, 1, 1)
         self.stick = "right"  # the stick that aims; the engine sets the tab's choice
         self.velocity: VelocityStick | None = None  # velocity aiming on
+        self.gestures: SwipeDetector | None = None  # swipe gestures on (they flick the other stick)
+        self._flick_until: float | None = None
         self._lock = threading.RLock()  # gun threads (buttons, turbo) and the velocity ticker share the pad
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -105,9 +109,39 @@ class X360Output:
                 self._set_stick_value(0, 0)
         self._sync_ticker()
 
+    def set_gestures(self, on: bool, threshold_pct: int) -> None:
+        """Swipe gestures on/off: a fast sweep of the gun flicks the other stick in its direction."""
+        with self._lock:
+            if on:
+                if self.gestures is None:
+                    self.gestures = SwipeDetector()
+                self.gestures.threshold = threshold_pct / 100
+            elif self.gestures is not None:
+                self.gestures = None
+                self._release_flick()
+        self._sync_ticker()
+
+    def _other_side(self) -> str:
+        return "left" if self.stick == "right" else "right"
+
+    def _flick(self, direction: str) -> None:
+        if self._pad is None:
+            return
+        self._stick(self._other_side())(*_FLICK[direction])
+        self._flick_until = self._clock() + FLICK_S
+        self._send_update()
+
+    def _release_flick(self) -> None:
+        if self._flick_until is None:
+            return
+        self._flick_until = None
+        if self._pad is not None:
+            self._stick(self._other_side())(0, 0)
+            self._send_update()
+
     def _sync_ticker(self) -> None:
-        """Run the 10 ms ticker exactly while the pad is plugged and velocity aiming is on."""
-        want = self._ticker and self._pad is not None and self.velocity is not None
+        """Run the 10 ms ticker exactly while the pad is plugged and velocity aiming or gestures are on."""
+        want = self._ticker and self._pad is not None and (self.velocity is not None or self.gestures is not None)
         if want and self._thread is None:
             self._stop.clear()
             self._thread = threading.Thread(target=self._tick_loop, daemon=True, name=f"ViGEm pad {self.pad_id}")
@@ -126,8 +160,10 @@ class X360Output:
                 log.exception("ViGEm velocity tick failed")
 
     def tick(self) -> None:
-        """Velocity aiming: set the aim stick from the aim point's recent speed (centred when the gun is still)."""
+        """Every 10 ms: end a finished gesture flick; velocity aiming: move the aim stick towards the gun."""
         with self._lock:
+            if self._flick_until is not None and self._clock() >= self._flick_until:
+                self._release_flick()
             if self._pad is None or self.velocity is None:
                 return
             dx, dy = self.velocity.deflection(self._clock())
@@ -157,6 +193,7 @@ class X360Output:
         if side not in ("left", "right") or side == self.stick:
             return
         with self._lock:
+            self._release_flick()
             old, self.stick = self.stick, side
             if self._pad is not None:
                 self._stick(old)(0, 0)
@@ -168,6 +205,11 @@ class X360Output:
             if self._pad is None:
                 return
             x, y, w, h = self._rect
+            if self.gestures is not None:
+                self.gestures.set_screen(w, h)
+                direction = self.gestures.add(self._clock(), px, py)
+                if direction:
+                    self._flick(direction)
             if self.velocity is not None:  # the ticker turns the movement into stick deflection
                 self.velocity.set_screen(w, h)
                 self.velocity.add(self._clock(), px, py)
@@ -214,8 +256,11 @@ class X360Output:
                     log.warning("ViGEm pad %d reset failed", self.pad_id, exc_info=True)
             self._pad = None  # vgamepad unplugs the pad when the object is freed
             self._last_stick = (0, 0)
+            self._flick_until = None
             if self.velocity is not None:
                 self.velocity.reset()
+            if self.gestures is not None:
+                self.gestures.reset()
             if self._status == "ok":
                 self._status = "free"
         self._sync_ticker()
