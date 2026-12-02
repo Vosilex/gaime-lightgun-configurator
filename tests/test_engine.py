@@ -737,3 +737,48 @@ def test_sleep_report_does_not_move_the_cursor_to_the_corner():
     assert out.calls[-1] == ("mouse", "left", True)
     reader.on_sample(TouchSample(True, True, 9900, 9900))  # the normal edge value still moves
     assert out.calls[-1] == ("move", 1901, 1069)
+
+
+def _smoothing_engine(on=True, strength=10):
+    p = Profile(PORT, calibration=SCALE_H, monitor=PRIM, smoothing=on, smoothing_strength=strength)
+    clock = {"t": 0.0}
+    out = FakeOutput()
+    eng = Engine(Config(slots=[p, Profile.for_slot(1)]), FakeHidHide(), [out, FakeOutput()], app_paths=[],
+                 find=lambda: [GUN], reader_factory=FakeReader, monitors=lambda: [PRIM],
+                 vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(), clock=lambda: clock["t"])
+    eng.start()
+    reader = FakeReader.instances[-1]
+
+    def sample(x, y, dt=0.005, trigger=False):
+        clock["t"] += dt
+        reader.on_sample(TouchSample(trigger, True, x, y))
+    return eng, out, sample
+
+
+def test_smoothing_off_moves_exactly():
+    eng, out, sample = _smoothing_engine(on=False)
+    sample(5000, 5000)
+    sample(5100, 5000)
+    assert out.calls[-1] == ("move", 979, 540)
+
+
+def test_smoothing_on_damps_a_small_shake():
+    eng, out, sample = _smoothing_engine()
+    sample(5000, 5000)
+    assert out.calls[-1] == ("move", 960, 540)  # first report: no delay
+    sample(5100, 5000)
+    assert 960 <= out.calls[-1][1] < 970  # raw would be 979
+
+
+def test_smoothing_starts_fresh_after_pause_and_sleep():
+    eng, out, sample = _smoothing_engine()
+    for _ in range(10):
+        sample(1000, 1000)
+    eng.set_paused("user", True)
+    sample(8000, 8000)
+    eng.set_paused("user", False)
+    sample(5000, 5000)
+    assert out.calls[-1] == ("move", 960, 540)  # no glide from where it was before the pause
+    sample(10000, 10000)  # camera sleep report
+    sample(2000, 2000)
+    assert out.calls[-1] == ("move", 384, 216)

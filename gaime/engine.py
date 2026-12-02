@@ -10,6 +10,7 @@ from gaime.devices import GunInfo, find_guns
 from gaime.geometry import Monitor, list_monitors, resolve_monitor, virtual_desktop
 from gaime.hidhide import HidHideError
 from gaime.mapping import Mapper, Output
+from gaime.smoothing import AimSmoother
 from gaime.report import TouchSample
 from gaime.winusb_keys import is_winusb
 
@@ -42,6 +43,7 @@ class _Gun:
         self.buttons = {name: False for name in INPUTS}
         self.key_driver: str | None = None
         self.key_reader = None
+        self.smoother = AimSmoother()
 
 
 class _Slot:
@@ -141,6 +143,7 @@ class Engine:
             self._release_slot(slot)
         g.prev_trigger = False
         g.buttons = {name: False for name in INPUTS}
+        g.smoother.reset()
 
     def poll_devices(self) -> None:
         found = {g.port_id: g for g in self._find()}
@@ -468,14 +471,23 @@ class Engine:
         # (10000, 10000) is the camera falling asleep (~20 s still), outside the gun's normal 99-9900 range:
         # it would park the cursor in the bottom-right corner, so the aim stays where it was
         asleep = s.x == RAW_MAX and s.y == RAW_MAX
+        profile = self.config.slots[slot]
         if not sl.offscreen and not self.paused and not asleep:  # pause freezes aiming: cursor and vJoy X/Y
-            px, py, mon = self._to_screen(slot, s.x, s.y)
+            x, y = s.x, s.y
+            if profile.smoothing:
+                g.smoother.strength = profile.smoothing_strength
+                x, y = g.smoother.add(self._clock(), x, y)
+            else:
+                g.smoother.reset()
+            px, py, mon = self._to_screen(slot, x, y)
             rect = (mon.x, mon.y, mon.w, mon.h)
             if rect != sl.monitor_rect:
                 sl.monitor_rect = rect
                 sl.output.set_monitor(rect)
             sl.screen = (px, py)
             sl.output.move(px, py)
+        else:
+            g.smoother.reset()  # after a pause / offscreen shot / camera sleep, start from the new position
         if s.trigger != g.prev_trigger:
             g.prev_trigger = s.trigger
             g.buttons["TRIGGER"] = s.trigger

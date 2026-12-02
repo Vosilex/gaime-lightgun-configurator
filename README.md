@@ -21,6 +21,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 
 - **Calibration** to the monitor your game runs on: 9 targets plus 4 check targets, steered entirely with the gun's buttons.
 - **Cursor output:** the trigger acts as a left click (remappable).
+- **Aim smoothing** (optional, per gun, strength 1–10, default 5): a One Euro filter damps hand tremor while you hold on a target and barely delays fast moves. At strength 5 it about halves the tremor. `tools/jitter_log.py` measures your own aim noise, raw and smoothed.
 - **Relative mouse mode** (optional) for games that read mouse movement instead of the cursor position, such as ePSXe's GunCon, with adjustable sensitivity.
 - **Button mapping** for the trigger, A, B, Coin and Pause:
   - a mouse button

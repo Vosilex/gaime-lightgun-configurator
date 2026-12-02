@@ -23,3 +23,10 @@ def test_single_spikes_and_bursts_are_counted_and_filtered():
 
 def test_too_few_samples():
     assert "Za mało" in summary(analyze([]))
+
+
+def test_summary_reports_smoothing():
+    import random
+    rnd = random.Random(3)
+    r = analyze(_samples([(5000 + rnd.gauss(0, 40), 5000 + rnd.gauss(0, 40)) for _ in range(400)]))
+    assert r["s_tremor_p95"] < r["tremor_p95"] and "Wygładzanie (siła 5)" in summary(r)

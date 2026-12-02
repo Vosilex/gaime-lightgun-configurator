@@ -836,3 +836,22 @@ def test_reset_button_does_not_move_focus_to_the_next_field(setup):
         assert not tab.settle.hasFocus()
     finally:
         w.hide()
+
+
+# --- aim smoothing ---------------------------------------------------------------------------------
+def test_smoothing_controls_apply_at_once_per_tab(setup):
+    w, eng, _, saves = setup
+    tab1, tab2 = w.gun_tabs
+    p = eng.config.slots[0]
+    box, spin = tab1.smoothing_box, tab1.smoothing_strength
+    assert box.text() == "Wygładzanie celownika" and not box.isChecked()
+    assert (spin.minimum(), spin.maximum(), spin.value()) == (1, 10, 5) and not spin.isEnabled()
+    saves.clear()
+    box.setChecked(True)
+    assert p.smoothing is True and spin.isEnabled() and saves and not tab1.save_button.isEnabled()
+    spin.setValue(8)
+    assert p.smoothing_strength == 8
+    assert not tab2.smoothing_box.isChecked()
+    eng.config.slots[1].smoothing, eng.config.slots[1].smoothing_strength = True, 3
+    tab2._load_profile()
+    assert tab2.smoothing_box.isChecked() and tab2.smoothing_strength.value() == 3
