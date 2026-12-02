@@ -942,3 +942,28 @@ def test_stick_choice_shown_only_for_xbox_pads_and_applied_at_once(setup, monkey
     saves.clear()
     tab1.stick_combo.setCurrentIndex(tab1.stick_combo.findData("left"))
     assert eng.config.slots[0].pad_stick == "left" and saves
+
+
+def test_velocity_aiming_shown_only_for_xbox_pads_and_applied_at_once(setup, monkeypatch):
+    monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: True)
+    w, eng, _, saves = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    assert not tab1.velocity_row.isVisibleTo(tab1)
+    tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
+    tab1.output_chosen()
+    assert tab1.velocity_row.isVisibleTo(tab1)
+    assert not tab1.velocity_box.isChecked() and not tab1.velocity_scale.isEnabled() and not tab1.deadzone.isEnabled()
+    assert tab1.velocity_scale.value() == 1.0 and tab1.deadzone.value() == 20
+    saves.clear()
+    tab1.velocity_box.setChecked(True)
+    assert eng.config.slots[0].pad_velocity and saves and tab1.velocity_scale.isEnabled()
+    assert not tab1.velocity_scale_reset.isEnabled() and not tab1.deadzone_reset.isEnabled()
+    tab1.velocity_scale.setValue(2.5)
+    tab1.deadzone.setValue(30)
+    p = eng.config.slots[0]
+    assert (p.pad_velocity_scale, p.pad_deadzone) == (2.5, 30)
+    assert tab1.velocity_scale_reset.isEnabled() and tab1.deadzone_reset.isEnabled()
+    tab1.velocity_scale_reset.click()
+    tab1.deadzone_reset.click()
+    assert (p.pad_velocity_scale, p.pad_deadzone) == (1.0, 20)

@@ -348,14 +348,25 @@ class Engine:
 
     @staticmethod
     def _apply_pad_stick(profile: Profile, output: Output) -> None:
+        """Xbox pad options of the tab: which stick aims and whether it aims by position or by speed."""
         if hasattr(output, "set_stick"):
             output.set_stick(profile.pad_stick)
+        if hasattr(output, "set_velocity"):
+            output.set_velocity(profile.pad_velocity, profile.pad_velocity_scale, profile.pad_deadzone)
 
     def set_pad_stick(self, slot: int, side: str) -> None:
         """Which stick of the Xbox pad aims ("left" / "right"); per gun tab, applied at once."""
         with self._lock:
             self.config.slots[slot].pad_stick = side
             self._apply_pad_stick(self.config.slots[slot], self._slots[slot].output)
+        self._on_config_changed()
+
+    def set_pad_velocity(self, slot: int, on: bool, scale: float, deadzone: int) -> None:
+        """Velocity aiming of the Xbox pad (games where the stick moves the crosshair); applied at once."""
+        with self._lock:
+            p = self.config.slots[slot]
+            p.pad_velocity, p.pad_velocity_scale, p.pad_deadzone = on, scale, deadzone
+            self._apply_pad_stick(p, self._slots[slot].output)
         self._on_config_changed()
 
     def _apply_cursor_mode(self, spec: str, output: Output) -> None:

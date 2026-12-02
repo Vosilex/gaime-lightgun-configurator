@@ -360,3 +360,22 @@ def test_pad_stick_roundtrip_and_validation(tmp_path):
     assert load(path).slots[0].pad_stick == "left"
     path.write_text(json.dumps({"slots": [{"pad_stick": "up"}]}), encoding="utf-8")
     assert load(path).slots[0].pad_stick == "right"
+
+
+def test_pad_velocity_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    s = load(path).slots[0]
+    assert (s.pad_velocity, s.pad_velocity_scale, s.pad_deadzone) == (False, 1.0, 20)
+    cfg = Config()
+    cfg.slots[0].pad_velocity, cfg.slots[0].pad_velocity_scale, cfg.slots[0].pad_deadzone = True, 2.5, 35
+    save(cfg, path)
+    s = load(path).slots[0]
+    assert (s.pad_velocity, s.pad_velocity_scale, s.pad_deadzone) == (True, 2.5, 35)
+    path.write_text(json.dumps({"slots": [{"pad_velocity": "yes", "pad_velocity_scale": 99, "pad_deadzone": -5}]}),
+                    encoding="utf-8")
+    s = load(path).slots[0]
+    assert (s.pad_velocity, s.pad_velocity_scale, s.pad_deadzone) == (False, 5.0, 0)
+    path.write_text(json.dumps({"slots": [{"pad_velocity_scale": "x", "pad_deadzone": 300}]}), encoding="utf-8")
+    s = load(path).slots[0]
+    assert (s.pad_velocity_scale, s.pad_deadzone) == (1.0, 40)

@@ -167,3 +167,76 @@ def test_aim_on_the_right_stick_and_switching_centres_the_old_one():
     assert pad.stick == (AXIS_MAX, AXIS_MIN) and pad.right == (0, 0)
     out.set_stick("sideways")  # unknown value: ignored
     assert out.stick == "left"
+
+
+class Clock:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+def velocity_pad(deadzone=0):
+    lib, clock = FakeLib(), Clock()
+    out = X360Output(1, loader=lambda: lib, send=FakeSend(), clock=clock, ticker=False)
+    out.poll()
+    out.set_monitor((0, 0, 1000, 500))
+    out.set_velocity(True, 1.0, deadzone)
+    return out, lib.pads[-1], clock
+
+
+def test_velocity_aiming_deflects_while_moving_and_centres_when_still():
+    out, pad, clock = velocity_pad()
+    out.move(500, 250)
+    clock.t += 0.025
+    out.move(550, 250)  # 50 px right in 50 ms window -> 1000 px/s = half of full speed at 1000 px width
+    out.tick()
+    assert pad.right[0] == pytest.approx(AXIS_MAX / 2, abs=2) and pad.right[1] == 0
+    clock.t += 0.1  # no reports: the gun is still
+    out.tick()
+    assert pad.right == (0, 0)
+
+
+def test_velocity_moves_do_not_place_the_stick_and_y_is_up():
+    out, pad, clock = velocity_pad(deadzone=20)
+    out.move(500, 250)
+    assert pad.right == (0, 0)  # move() only records; the ticker sets the stick
+    clock.t += 0.01
+    out.move(500, 249)  # a tiny move up still clears the game's deadzone
+    out.tick()
+    assert pad.right[0] == 0 and pad.right[1] >= round(0.2 * AXIS_MAX)
+
+
+def test_turning_velocity_off_centres_the_stick_and_returns_to_position_aiming():
+    out, pad, clock = velocity_pad()
+    out.move(500, 250)
+    clock.t += 0.02
+    out.move(900, 250)
+    out.tick()
+    assert pad.right != (0, 0)
+    out.set_velocity(False, 1.0, 20)
+    assert pad.right == (0, 0) and out.velocity is None
+    out.move(0, 0)
+    assert pad.right == (AXIS_MIN, AXIS_MAX)
+
+
+def test_velocity_settings_apply_without_losing_the_mode():
+    out, _, _ = velocity_pad()
+    out.set_velocity(True, 2.5, 30)
+    assert out.velocity.scale == 2.5 and out.velocity.deadzone == pytest.approx(0.3)
+
+
+def test_ticker_thread_runs_only_while_plugged_with_velocity_on():
+    lib = FakeLib()
+    out = X360Output(1, loader=lambda: lib, send=FakeSend())
+    out.set_velocity(True, 1.0, 20)
+    assert out._thread is None  # no pad yet
+    out.poll()
+    assert out._thread is not None and out._thread.is_alive()
+    out.set_velocity(False, 1.0, 20)
+    assert out._thread is None
+    out.set_velocity(True, 1.0, 20)
+    thread = out._thread
+    out.close()
+    assert out._thread is None and not thread.is_alive()
