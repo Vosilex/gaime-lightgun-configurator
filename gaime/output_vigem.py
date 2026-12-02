@@ -1,4 +1,4 @@
-"""Joystick output through ViGEmBus: a virtual Xbox 360 pad (aim -> left stick, buttons -> pad buttons).
+"""Joystick output through ViGEmBus: a virtual Xbox 360 pad (aim -> right or left stick, buttons -> pad buttons).
 
 Uses the `vgamepad` library and its bundled ViGEmClient.dll. Importing vgamepad connects to the ViGEmBus
 driver and raises when the driver is missing, so the import itself is the availability check. The pad exists
@@ -44,6 +44,7 @@ class X360Output:
         self._status = "free"  # not used yet (slot without a gun) — poll() decides the real status
         self._retry_at = 0.0
         self._rect = (0, 0, 1, 1)
+        self.stick = "right"  # the stick that aims; the engine sets the tab's choice
 
     # status ----------------------------------------------------------------------------------
     def status(self) -> str:
@@ -84,12 +85,24 @@ class X360Output:
         f = min(max((p - origin) / max(size - 1, 1), 0.0), 1.0)
         return round(AXIS_MIN + f * (AXIS_MAX - AXIS_MIN))
 
+    def _stick(self, side: str):
+        return self._pad.left_joystick if side == "left" else self._pad.right_joystick
+
+    def set_stick(self, side: str) -> None:
+        """Aim with the "left" or "right" stick; the stick that stops aiming goes back to the centre."""
+        if side not in ("left", "right") or side == self.stick:
+            return
+        old, self.stick = self.stick, side
+        if self._pad is not None:
+            self._stick(old)(0, 0)
+            self._send_update()
+
     def move(self, px: float, py: float) -> None:
         if self._pad is None:
             return
         x, y, w, h = self._rect
         # stick up is positive: the top of the screen is +32767
-        self._pad.left_joystick(self._axis(px, x, w), AXIS_MAX + AXIS_MIN - self._axis(py, y, h))
+        self._stick(self.stick)(self._axis(px, x, w), AXIS_MAX + AXIS_MIN - self._axis(py, y, h))
         self._send_update()
 
     def pad_button(self, name: str, down: bool) -> None:

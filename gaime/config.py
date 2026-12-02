@@ -102,6 +102,7 @@ class Profile:
     turbo_hz: int = TURBO_HZ_DEFAULT
     smoothing: bool = False  # One Euro aim smoothing (gaime.smoothing)
     smoothing_strength: int = 5  # 1-10
+    pad_stick: str = "right"  # Xbox pad output: the stick that aims (PC games aim / look with the right one)
     calibration_transferred: bool = field(default=False, compare=False)  # active one moved from another monitor
 
     @classmethod
@@ -284,6 +285,7 @@ def _profile_from(d: dict, slot: int) -> Profile:
         turbo_hz=valid_turbo_hz(d.get("turbo_hz", TURBO_HZ_DEFAULT)),
         smoothing=d.get("smoothing") is True,
         smoothing_strength=valid_smoothing_strength(d.get("smoothing_strength", 5)),
+        pad_stick=d.get("pad_stick") if d.get("pad_stick") in ("left", "right") else "right",
     )
 
 

@@ -348,3 +348,15 @@ def test_xbox_pad_outputs_and_mapping(tmp_path):
     a, b = load(path).slots
     assert a.mapping["TRIGGER"] == Action("none")  # pad button on the cursor: dropped
     assert b.mapping["A"] == Action("none")  # Y is reserved for the offscreen shot
+
+
+def test_pad_stick_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    assert [s.pad_stick for s in load(path).slots] == ["right", "right"]
+    cfg = Config()
+    cfg.slots[0].pad_stick = "left"
+    save(cfg, path)
+    assert load(path).slots[0].pad_stick == "left"
+    path.write_text(json.dumps({"slots": [{"pad_stick": "up"}]}), encoding="utf-8")
+    assert load(path).slots[0].pad_stick == "right"

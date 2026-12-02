@@ -12,6 +12,7 @@ BUTTONS = SimpleNamespace(**{f"XUSB_GAMEPAD_{n}": 1 << i for i, n in enumerate(
 class FakePad:
     def __init__(self):
         self.buttons, self.lt, self.rt, self.stick, self.updates, self.removed = set(), 0, 0, (0, 0), 0, False
+        self.right = (0, 0)
 
     def press_button(self, b):
         self.buttons.add(b)
@@ -28,8 +29,11 @@ class FakePad:
     def left_joystick(self, x, y):
         self.stick = (x, y)
 
+    def right_joystick(self, x, y):
+        self.right = (x, y)
+
     def reset(self):
-        self.buttons, self.lt, self.rt, self.stick = set(), 0, 0, (0, 0)
+        self.buttons, self.lt, self.rt, self.stick, self.right = set(), 0, 0, (0, 0), (0, 0)
 
     def update(self):
         self.updates += 1
@@ -93,16 +97,17 @@ def test_pad_error_reports_not_installed():
 
 
 def test_move_maps_the_monitor_to_the_full_stick_with_y_up():
+    """Default aim stick: the right one."""
     out, _, pad = ready()
     out.set_monitor((100, 0, 1001, 501))
     out.move(100, 0)
-    assert pad.stick == (AXIS_MIN, AXIS_MAX)  # top-left of the screen = stick left and up
+    assert pad.right == (AXIS_MIN, AXIS_MAX)  # top-left of the screen = stick left and up
     out.move(1100, 500)
-    assert pad.stick == (AXIS_MAX, AXIS_MIN)
+    assert pad.right == (AXIS_MAX, AXIS_MIN)
     out.move(600, 250)
-    assert pad.stick == (0, 0) or all(abs(v) <= 1 for v in pad.stick)
+    assert pad.right == (0, 0) or all(abs(v) <= 1 for v in pad.right)
     out.move(-50, 9999)
-    assert pad.stick == (AXIS_MIN, AXIS_MIN)  # clamped
+    assert pad.right == (AXIS_MIN, AXIS_MIN)  # clamped
     assert pad.updates >= 4
 
 
@@ -148,3 +153,17 @@ def test_vigem_available():
 def test_tests_never_load_the_real_library():
     from gaime import output_vigem
     assert output_vigem.load_vgamepad() is None  # conftest stub
+
+
+def test_aim_on_the_right_stick_and_switching_centres_the_old_one():
+    out, _, pad = ready()
+    out.set_monitor((0, 0, 1001, 501))
+    out.set_stick("right")
+    out.move(0, 0)
+    assert pad.right == (AXIS_MIN, AXIS_MAX) and pad.stick == (0, 0)
+    out.set_stick("left")
+    assert pad.right == (0, 0)  # the stick that no longer aims goes back to the centre
+    out.move(1000, 500)
+    assert pad.stick == (AXIS_MAX, AXIS_MIN) and pad.right == (0, 0)
+    out.set_stick("sideways")  # unknown value: ignored
+    assert out.stick == "left"

@@ -926,3 +926,19 @@ def test_choosing_an_xbox_pad_gives_the_pad_mapping_status_and_hint(setup, monke
     monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: False)
     tab1._load_profile()
     assert tab1.output_combo.findData("x360:1") >= 0  # the output in use stays listed
+
+
+def test_stick_choice_shown_only_for_xbox_pads_and_applied_at_once(setup, monkeypatch):
+    monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: True)
+    w, eng, _, saves = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    assert not tab1.stick_row.isVisibleTo(tab1)
+    tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
+    tab1.output_chosen()
+    assert tab1.stick_row.isVisibleTo(tab1)
+    items = [tab1.stick_combo.itemText(i) for i in range(tab1.stick_combo.count())]
+    assert items == ["prawa", "lewa"] and tab1.stick_combo.currentData() == "right"
+    saves.clear()
+    tab1.stick_combo.setCurrentIndex(tab1.stick_combo.findData("left"))
+    assert eng.config.slots[0].pad_stick == "left" and saves

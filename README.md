@@ -116,7 +116,7 @@ The settings window has a tab per gun: **Gun 1** and **Gun 2**. In each tab you 
 - **Output:** how the gun reaches the game:
   - **Mouse cursor:** works in every emulator and game, but only one tab can have it, because Windows has a single cursor.
   - **vJoy Device N:** a virtual joystick (aim → X/Y axes, buttons → joystick buttons), so games see a separate player. Every tab can use vJoy, each with its own device number.
-  - **Xbox pad N** (only listed when [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) is installed): a virtual Xbox 360 pad (aim → left stick, buttons → pad buttons). Games that only accept Xbox pads (XInput) see it, and the pad exists only while a tab with a gun uses it.
+  - **Xbox pad N** (only listed when [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) is installed): a virtual Xbox 360 pad (aim → right or left stick, chosen per tab; buttons → pad buttons). Games that only accept Xbox pads (XInput) see it, and the pad exists only while a tab with a gun uses it.
 
 A gun and an output each belong to one tab at a time. Picking an output that the other tab uses **swaps** the two tabs' outputs. Each tab has its own calibration, game monitor and button mapping. By default, Gun 1 uses the cursor and Gun 2 uses vJoy Device 1.
 
@@ -131,7 +131,7 @@ To use vJoy:
 2. In the gun's tab, choose the vJoy device under **Output**. The tab shows the vJoy status: *ready*, *not installed*, *used by another program*, or *device does not exist*.
 3. In the emulator, bind that player's gun aim to the device's X/Y axes, the trigger to button 1, and *Reload* to button 8. MAME and Flycast support lightguns on joystick axes. Emulators that only accept a mouse as a lightgun need the cursor output.
 
-To use an Xbox pad instead (no vJoy needed): install ViGEmBus (many controller tools already did), then choose *Xbox pad 1* or *2* under **Output**. In the emulator, bind the gun's aim to the **left stick**. The aim works like a lightgun only where the game or emulator maps the stick **position** to the crosshair (e.g. MAME, Flycast). PC games that move the crosshair with stick **speed** (most shooters, e.g. Blue Estate) need the cursor output.
+To use an Xbox pad instead (no vJoy needed): install ViGEmBus (many controller tools already did), then choose *Xbox pad 1* or *2* under **Output**. Under the output, choose which stick aims: **right** by default, since PC games usually aim / look with it; pick **left** where the game or emulator expects it. In the emulator, bind the gun's aim to that stick. The aim works like a lightgun only where the game or emulator maps the stick **position** to the crosshair (e.g. MAME, Flycast). PC games that move the crosshair with stick **speed** (most shooters, e.g. Blue Estate) need the cursor output.
 
 You can test vJoy with a single gun: set its tab's output to vJoy and watch `JoyMonitor.exe` (in the vJoy folder) follow your aim. The mouse cursor stays still.
 
