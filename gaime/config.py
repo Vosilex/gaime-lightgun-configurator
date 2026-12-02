@@ -21,6 +21,7 @@ JOY_BUTTONS = 8
 VJOY_MAX_DEVICES = 16
 RELATIVE_SCALE_MIN, RELATIVE_SCALE_MAX = 0.1, 5.0
 TURBO_HZ_MIN, TURBO_HZ_MAX, TURBO_HZ_DEFAULT = 2, 30, 15  # turbo presses per second
+TURBO_KINDS = ("mouse", "key", "joy")  # actions that turbo can repeat
 
 
 def is_vjoy(output: str) -> bool:
