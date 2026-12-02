@@ -19,7 +19,8 @@ class Mapper:
                  begin_offscreen: Callable[[], None] = lambda: None,
                  end_offscreen: Callable[[], None] = lambda: None,
                  offscreen_point: tuple[float, float] = (-1, 0),
-                 toggle_pause: Callable[[], None] = lambda: None):
+                 toggle_pause: Callable[[], None] = lambda: None,
+                 turbo_wait: Callable[[threading.Event, float], bool] = lambda ev, s: ev.wait(s)):
         self.profile = profile
         self.output = output
         self._sleep = sleep
@@ -30,6 +31,9 @@ class Mapper:
         self._held: set[tuple[str, str | int]] = set()
         self._held_lock = threading.Lock()
         self._shot_lock = threading.Lock()
+        self._turbo_wait = turbo_wait
+        self._turbo: dict[str, threading.Event] = {}  # input name -> stop flag of its repeat thread
+        self._turbo_lock = threading.Lock()
 
     def is_pause(self, name: str) -> bool:
         a = self.profile.mapping.get(name)
@@ -58,16 +62,27 @@ class Mapper:
         else:
             self.output.key(value, down)
 
+    @staticmethod
+    def _output_of(a) -> tuple[str, str | int] | None:
+        """The pressable output of an action (mouse button, key, joystick button); None for the others."""
+        if a.kind == "mouse":
+            return ("mouse", a.value)
+        if a.kind == "key":
+            return ("key", int(a.value, 16))
+        if a.kind == "joy":
+            return ("joy", int(a.value))
+        return None
+
     def on_input(self, name: str, down: bool) -> None:
         a = self.profile.mapping.get(name)
         if a is None or a.kind == "none":
             return
-        if a.kind == "mouse":
-            self._press(("mouse", a.value), down)
-        elif a.kind == "key":
-            self._press(("key", int(a.value, 16)), down)
-        elif a.kind == "joy":
-            self._press(("joy", int(a.value)), down)
+        out = self._output_of(a)
+        if out is not None:
+            if name in self.profile.turbo:
+                self._turbo_input(name, out, down)
+            else:
+                self._press(out, down)
         elif a.kind == "pause":
             if down:
                 self._toggle_pause()
@@ -78,7 +93,34 @@ class Mapper:
                 finally:
                     self._shot_lock.release()
 
+    def _turbo_input(self, name: str, out: tuple[str, str | int], down: bool) -> None:
+        """First press at once, then release/press every half period until the button is let go."""
+        with self._turbo_lock:
+            stop = self._turbo.pop(name, None)
+            if stop is not None:
+                stop.set()
+            if not down:
+                self._press(out, False)
+                return
+            stop = self._turbo[name] = threading.Event()
+            self._press(out, True)
+        threading.Thread(target=self._turbo_loop, args=(out, stop), daemon=True).start()
+
+    def _turbo_loop(self, out: tuple[str, str | int], stop: threading.Event) -> None:
+        half = 1 / (2 * self.profile.turbo_hz)
+        down = True
+        while not self._turbo_wait(stop, half):
+            with self._turbo_lock:  # never toggle after the button-up / release_all
+                if stop.is_set():
+                    return
+                down = not down
+                self._press(out, down)
+
     def release_all(self) -> None:
+        with self._turbo_lock:
+            for stop in self._turbo.values():
+                stop.set()
+            self._turbo.clear()
         with self._held_lock:
             held, self._held = self._held, set()
         for out in held:

@@ -267,3 +267,20 @@ def test_relative_mouse_settings_roundtrip_and_validation(tmp_path):
     assert load(path).relative_scale == 1.0
     path.write_text(json.dumps({"relative_scale": -3}), encoding="utf-8")
     assert load(path).relative_scale == 0.1
+
+
+def test_turbo_settings_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    p = load(path).slots[0]
+    assert (p.turbo, p.turbo_hz) == ([], 15)
+    cfg = Config()
+    cfg.slots[0].turbo, cfg.slots[0].turbo_hz = ["TRIGGER", "B"], 20
+    save(cfg, path)
+    p = load(path).slots[0]
+    assert (p.turbo, p.turbo_hz) == (["TRIGGER", "B"], 20)
+    path.write_text(json.dumps({"slots": [{"turbo": ["TRIGGER", "X", 5, "TRIGGER"], "turbo_hz": 99},
+                                          {"turbo": "A", "turbo_hz": "fast"}]}), encoding="utf-8")
+    a, b = load(path).slots
+    assert (a.turbo, a.turbo_hz) == (["TRIGGER"], 30)
+    assert (b.turbo, b.turbo_hz) == ([], 15)

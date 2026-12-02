@@ -117,3 +117,80 @@ def test_offscreen_without_move_for_outputs_that_reload_by_button():
     out = ReloadOutput()
     Mapper(p, out, sleep=lambda s: None, offscreen_point=(0, 0)).on_input("B", True)
     assert out.calls == [("fire", True), ("fire", False)]
+
+
+import threading  # noqa: E402
+import time  # noqa: E402
+
+
+def _turbo_mapper(action=Action("mouse", "left"), hz=15):
+    p = Profile("p")
+    p.mapping["TRIGGER"] = action
+    p.turbo, p.turbo_hz = ["TRIGGER"], hz
+    out = FakeOutput()
+    waits = []
+
+    def wait(ev: threading.Event, seconds: float) -> bool:
+        waits.append(seconds)
+        return ev.wait(0.001)
+    return Mapper(p, out, turbo_wait=wait), out, waits
+
+
+def _until(cond, timeout=2.0):
+    end = time.monotonic() + timeout
+    while not cond() and time.monotonic() < end:
+        time.sleep(0.001)
+    return cond()
+
+
+def _alternates(calls, out):
+    return all(c[:2] == out for c in calls) and [c[2] for c in calls] == [i % 2 == 0 for i in range(len(calls))]
+
+
+def test_turbo_repeats_while_held_and_ends_released():
+    m, out, waits = _turbo_mapper()
+    m.on_input("TRIGGER", True)
+    assert out.calls[0] == ("mouse", "left", True)  # first press is immediate
+    assert _until(lambda: len(out.calls) >= 7)
+    m.on_input("TRIGGER", False)
+    calls = list(out.calls)
+    assert _alternates(calls, ("mouse", "left")) and calls[-1][2] is False
+    assert waits and all(abs(w - 1 / 30) < 1e-9 for w in waits)  # 15 Hz: half a period down, half up
+    time.sleep(0.02)
+    assert out.calls == calls  # nothing after release
+
+
+def test_turbo_works_for_keys_and_joystick_buttons():
+    for action, out_id in ((Action("key", "0x20"), ("key", 0x20)), (Action("joy", "3"), ("joy", 3))):
+        m, out, _ = _turbo_mapper(action)
+        m.on_input("TRIGGER", True)
+        assert _until(lambda: len(out.calls) >= 4)
+        m.on_input("TRIGGER", False)
+        assert _alternates(out.calls, out_id) and out.calls[-1][2] is False
+
+
+def test_turbo_ignored_for_pause_offscreen_and_none():
+    m, out, waits = _turbo_mapper(Action("pause"))
+    toggles = []
+    m._toggle_pause = lambda: toggles.append(1)
+    m.on_input("TRIGGER", True)
+    time.sleep(0.02)
+    m.on_input("TRIGGER", False)
+    assert toggles == [1] and waits == []
+    m, out, waits = _turbo_mapper(Action("none"))
+    m.on_input("TRIGGER", True)
+    time.sleep(0.02)
+    assert out.calls == [] and waits == []
+
+
+def test_release_all_stops_turbo():
+    m, out, _ = _turbo_mapper()
+    m.on_input("TRIGGER", True)
+    assert _until(lambda: len(out.calls) >= 3)
+    m.release_all()
+    calls = list(out.calls)
+    assert calls[-1][2] is False and _alternates(calls, ("mouse", "left"))
+    time.sleep(0.02)
+    assert out.calls == calls
+    m.on_input("TRIGGER", False)  # the late button-up sends nothing more
+    assert out.calls == calls
