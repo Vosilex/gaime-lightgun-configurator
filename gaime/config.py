@@ -103,6 +103,7 @@ class Config:
     pause_hotkey: list[int] = field(default_factory=lambda: list(DEFAULT_HOTKEY))  # [modifiers, vk]
     cursor_relative: bool = False  # cursor output sends relative moves (DirectInput games, e.g. ePSXe)
     relative_scale: float = 1.0  # sensitivity of the relative moves
+    cursor_paused: bool = False  # the user's cursor pause, kept across restarts
 
     def slot_for_port(self, port: str) -> int | None:
         return next((i for i, s in enumerate(self.slots) if s.port_id == port), None)
@@ -297,6 +298,7 @@ def load(path: Path) -> Config:
                       pause_hotkey=_valid_hotkey_value(d.get("pause_hotkey")),
                       cursor_relative=d.get("cursor_relative") is True,
                       relative_scale=valid_relative_scale(d.get("relative_scale", 1.0)),
+                      cursor_paused=d.get("cursor_paused") is True,
                       game_monitor=game_monitor)
         apply_game_monitor(cfg)
         return cfg
@@ -311,6 +313,7 @@ def save(cfg: Config, path: Path) -> None:
             "last_tab": cfg.last_tab,
             "pause_hotkey": list(cfg.pause_hotkey),
             "cursor_relative": cfg.cursor_relative, "relative_scale": cfg.relative_scale,
+            "cursor_paused": cfg.cursor_paused,
             "game_monitor": asdict(cfg.game_monitor) if cfg.game_monitor else None,
             "slots": [{k: v for k, v in asdict(p).items() if k != "calibration_transferred"} for p in cfg.slots]}
     tmp = path.with_name(path.name + ".tmp")
