@@ -46,6 +46,13 @@ def test_fast_move_follows_quickly():
 def test_gap_or_reset_starts_fresh():
     sm = AimSmoother(10)
     _feed(sm, [(1000, 1000)] * 20)
-    assert sm.add(0.5, 8000, 8000) == (8000, 8000)  # 0.4 s without reports: no glide from the old place
+    assert sm.add(0.7, 8000, 8000) == (8000, 8000)  # 0.6 s without reports: no glide from the old place
     sm.reset()
-    assert sm.add(0.51, 3000, 3000) == (3000, 3000)
+    assert sm.add(0.71, 3000, 3000) == (3000, 3000)
+
+
+def test_short_gaps_keep_smoothing():
+    sm = AimSmoother(5)
+    _feed(sm, [(5000, 5000)] * 20)
+    x, _ = sm.add(0.1 + 0.25, 5300, 5000)  # 0.25 s gap while the gun sees the screen poorly
+    assert 5000 < x < 5300

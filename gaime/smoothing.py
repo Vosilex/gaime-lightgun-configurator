@@ -7,7 +7,8 @@ import math
 
 STRENGTH_MIN, STRENGTH_MAX, STRENGTH_DEFAULT = 1, 10, 5
 D_CUTOFF = 1.0  # Hz, smoothing of the speed estimate
-GAP_S = 0.1  # no report for this long (sleep, gun moved away): start over instead of gliding
+GAP_S = 0.5  # no report for this long (gun lost the screen): start over instead of gliding; shorter gaps
+# happen during normal aiming when the gun sees the screen poorly (measured up to 0.26 s)
 FALLBACK_DT = 1 / 200  # the gun's usual report interval, if two reports share a timestamp
 
 
