@@ -795,3 +795,23 @@ def test_reset_buttons_sit_right_of_their_fields(setup):
         assert button.mapTo(tab, button.rect().topLeft()).x() > spin.mapTo(tab, spin.rect().topRight()).x()
     finally:
         w.hide()
+
+
+def test_reset_button_does_not_move_focus_to_the_next_field(setup):
+    from PySide6.QtCore import Qt
+    w = setup[0]
+    tab = w.gun_tabs[0]
+    w.show()
+    w.activateWindow()
+    QApplication.processEvents()
+    try:
+        tab.hold.setValue(80)
+        tab.combos["A"].setFocus()
+        QApplication.processEvents()
+        for button in tab.reset_buttons.values():
+            assert button.focusPolicy() == Qt.NoFocus
+        tab.reset_buttons["offscreen_hold"].click()
+        QApplication.processEvents()
+        assert not tab.settle.hasFocus()
+    finally:
+        w.hide()

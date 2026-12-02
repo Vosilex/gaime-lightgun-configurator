@@ -154,6 +154,7 @@ class GunTab(QWidget):
                                    ("turbo_hz", self.turbo_hz, TURBO_HZ_DEFAULT)):
             reset = QPushButton(t("reset"))
             reset.setToolTip(t("reset.tip", value=f"{default}{spin.suffix()}"))
+            reset.setFocusPolicy(Qt.NoFocus)  # it disables itself on click; focus must not jump to the next field
             reset.clicked.connect(lambda _c=False, s=spin, d=default: s.setValue(d))  # a draft edit, like typing
             self.reset_buttons[key] = reset
             row = QHBoxLayout()
