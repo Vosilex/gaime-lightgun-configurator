@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from gaime.config import (RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
+from gaime.config import (OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT, TURBO_HZ_DEFAULT, RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
                           TURBO_KINDS, Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device)
 from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
 from gaime.output_vjoy import existing_devices
@@ -148,9 +148,19 @@ class GunTab(QWidget):
         self.hold.valueChanged.connect(self.timings_changed)
         self.settle.valueChanged.connect(self.timings_changed)
         self.turbo_hz.valueChanged.connect(self.timings_changed)
-        f.addRow(t("offscreen_hold"), self.hold)
-        f.addRow(t("offscreen_settle"), self.settle)
-        f.addRow(t("turbo_hz"), self.turbo_hz)
+        self.reset_buttons: dict[str, QPushButton] = {}
+        for key, spin, default in (("offscreen_hold", self.hold, OFFSCREEN_HOLD_DEFAULT),
+                                   ("offscreen_settle", self.settle, OFFSCREEN_SETTLE_DEFAULT),
+                                   ("turbo_hz", self.turbo_hz, TURBO_HZ_DEFAULT)):
+            reset = QPushButton(t("reset"))
+            reset.setToolTip(t("reset.tip", value=f"{default}{spin.suffix()}"))
+            reset.setFocusPolicy(Qt.NoFocus)  # it disables itself on click; focus must not jump to the next field
+            reset.clicked.connect(lambda _c=False, s=spin, d=default: s.setValue(d))  # a draft edit, like typing
+            self.reset_buttons[key] = reset
+            row = QHBoxLayout()
+            row.addWidget(spin, 1)
+            row.addWidget(reset)
+            f.addRow(t(key), row)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
         self.cancel_button = QPushButton(t("mapping.cancel"))
@@ -307,6 +317,14 @@ class GunTab(QWidget):
             spin.blockSignals(True)
             spin.setValue(val)
             spin.blockSignals(False)
+        self._sync_reset_buttons()
+
+    def _sync_reset_buttons(self) -> None:
+        """'Przywróć' is active only while its field differs from the default."""
+        for key, spin, default in (("offscreen_hold", self.hold, OFFSCREEN_HOLD_DEFAULT),
+                                   ("offscreen_settle", self.settle, OFFSCREEN_SETTLE_DEFAULT),
+                                   ("turbo_hz", self.turbo_hz, TURBO_HZ_DEFAULT)):
+            self.reset_buttons[key].setEnabled(spin.value() != default)
 
     # slots ------------------------------------------------------------------------------
     def port_chosen(self) -> None:
@@ -330,6 +348,7 @@ class GunTab(QWidget):
     def timings_changed(self) -> None:
         self._set_draft({**self._mapping_state(), "hold": self.hold.value(), "settle": self.settle.value(),
                          "turbo_hz": self.turbo_hz.value()})
+        self._sync_reset_buttons()
 
     def turbo_toggled(self, name: str) -> None:
         state = self._mapping_state()

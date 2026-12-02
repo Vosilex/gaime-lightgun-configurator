@@ -757,3 +757,61 @@ def test_tray_starts_paused(app, monkeypatch):
         assert not eng.paused and eng.config.cursor_paused is False
     finally:
         w.shutdown()
+
+
+def test_reset_buttons_restore_default_timings_as_a_draft(setup):
+    w, eng, _, saves = setup
+    tab = w.gun_tabs[0]
+    p = eng.config.slots[0]
+    fields = {"offscreen_hold": (tab.hold, 50, 200), "offscreen_settle": (tab.settle, 30, 100),
+              "turbo_hz": (tab.turbo_hz, 15, 25)}
+    for key, (spin, default, other) in fields.items():
+        button = tab.reset_buttons[key]
+        assert button.text() == "Przywróć" and not button.isEnabled()
+        assert str(default) in button.toolTip()
+        spin.setValue(other)
+        assert button.isEnabled()
+    tab.save_mapping()
+    assert (p.offscreen_hold_ms, p.offscreen_settle_ms, p.turbo_hz) == (200, 100, 25)
+    saves.clear()
+    for key, (spin, default, _o) in fields.items():
+        tab.reset_buttons[key].click()
+        assert spin.value() == default and not tab.reset_buttons[key].isEnabled()
+    assert p.offscreen_hold_ms == 200 and saves == [] and tab.save_button.isEnabled()  # Save still needed
+    tab.save_mapping()
+    assert (p.offscreen_hold_ms, p.offscreen_settle_ms, p.turbo_hz) == (50, 30, 15)
+    tab.hold.setValue(80)
+    tab.cancel_mapping()
+    assert tab.hold.value() == 50 and not tab.reset_buttons["offscreen_hold"].isEnabled()
+
+
+def test_reset_buttons_sit_right_of_their_fields(setup):
+    w = setup[0]
+    tab = w.gun_tabs[0]
+    w.show()
+    QApplication.processEvents()
+    try:
+        spin, button = tab.hold, tab.reset_buttons["offscreen_hold"]
+        assert button.mapTo(tab, button.rect().topLeft()).x() > spin.mapTo(tab, spin.rect().topRight()).x()
+    finally:
+        w.hide()
+
+
+def test_reset_button_does_not_move_focus_to_the_next_field(setup):
+    from PySide6.QtCore import Qt
+    w = setup[0]
+    tab = w.gun_tabs[0]
+    w.show()
+    w.activateWindow()
+    QApplication.processEvents()
+    try:
+        tab.hold.setValue(80)
+        tab.combos["A"].setFocus()
+        QApplication.processEvents()
+        for button in tab.reset_buttons.values():
+            assert button.focusPolicy() == Qt.NoFocus
+        tab.reset_buttons["offscreen_hold"].click()
+        QApplication.processEvents()
+        assert not tab.settle.hasFocus()
+    finally:
+        w.hide()

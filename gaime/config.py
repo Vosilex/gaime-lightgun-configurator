@@ -21,6 +21,7 @@ JOY_BUTTONS = 8
 VJOY_MAX_DEVICES = 16
 RELATIVE_SCALE_MIN, RELATIVE_SCALE_MAX = 0.1, 5.0
 TURBO_HZ_MIN, TURBO_HZ_MAX, TURBO_HZ_DEFAULT = 2, 30, 15  # turbo presses per second
+OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT = 50, 30  # ms
 TURBO_KINDS = ("mouse", "key", "joy")  # actions that turbo can repeat
 
 
@@ -72,8 +73,8 @@ class Profile:
     calibration: list[list[float]] | None = None
     monitor: Monitor | None = None
     mapping: dict[str, Action] = field(default_factory=default_mapping)
-    offscreen_hold_ms: int = 50
-    offscreen_settle_ms: int = 30
+    offscreen_hold_ms: int = OFFSCREEN_HOLD_DEFAULT
+    offscreen_settle_ms: int = OFFSCREEN_SETTLE_DEFAULT
     output: str = "cursor"  # "cursor" or "vjoy:N"
     calibrations: list[CalibrationEntry] = field(default_factory=list)  # one per monitor, newest last
     turbo: list[str] = field(default_factory=list)  # gun inputs that repeat while held
@@ -237,8 +238,8 @@ def _profile_from(d: dict, slot: int) -> Profile:
         calibration=_valid_calibration(d.get("calibration")),
         monitor=Monitor(**mon) if mon else None,
         mapping=mapping,
-        offscreen_hold_ms=int(d.get("offscreen_hold_ms", 50)),
-        offscreen_settle_ms=int(d.get("offscreen_settle_ms", 30)),
+        offscreen_hold_ms=int(d.get("offscreen_hold_ms", OFFSCREEN_HOLD_DEFAULT)),
+        offscreen_settle_ms=int(d.get("offscreen_settle_ms", OFFSCREEN_SETTLE_DEFAULT)),
         output=output,
         calibrations=_calibrations_from(d),
         turbo=valid_turbo(d.get("turbo")),

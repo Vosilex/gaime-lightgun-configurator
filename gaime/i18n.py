@@ -48,6 +48,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "offscreen_hold": {"pl": "Strzał poza ekran — przytrzymanie:", "en": "Offscreen shot — hold:"},
     "offscreen_settle": {"pl": "Strzał poza ekran — odczekanie:", "en": "Offscreen shot — settle:"},
     "turbo": {"pl": "Turbo", "en": "Turbo"},
+    "reset": {"pl": "Przywróć", "en": "Reset"},
+    "reset.tip": {"pl": "Przywróć domyślne: {value}", "en": "Back to the default: {value}"},
     "turbo_hz": {"pl": "Turbo — prędkość:", "en": "Turbo — rate:"},
     "drv.winusb": {"pl": "Sterownik przycisków: <b>WinUSB</b> — do Windows trafiają tylko zmapowane klawisze. "
                          "Przy „Oddaj pistolet Windows” przyciski nie działają (to zmiana sterownika, nie HidHide).",
