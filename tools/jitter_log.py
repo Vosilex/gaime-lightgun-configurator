@@ -51,9 +51,12 @@ def _tremor(pts: list[tuple[float, float]], half: int = 25) -> list[float]:
 
 
 def analyze(samples: list[tuple[float, bool, int, int]]) -> dict:
-    """samples: (time s, in_range, x, y). Returns rate, spread, step sizes, spikes and their run lengths."""
+    """samples: (time s, in_range, x, y). Returns rate, spread, step sizes, spikes and their run lengths.
+    The camera's sleep report (10000, 10000) is counted apart and left out (the app ignores it too)."""
+    sleeps = sum(1 for s in samples if s[2] == 10000 and s[3] == 10000)
+    samples = [s for s in samples if not (s[2] == 10000 and s[3] == 10000)]
     if len(samples) < 2:
-        return {"n": len(samples)}
+        return {"n": len(samples), "sleeps": sleeps}
     ts = [s[0] for s in samples]
     pts = [(s[2], s[3]) for s in samples]
     dur = ts[-1] - ts[0]
@@ -85,7 +88,7 @@ def analyze(samples: list[tuple[float, bool, int, int]]) -> dict:
     smoothed = [sm.add(s[0], s[2], s[3]) for s in samples]
     s_steps = [_dist(a, b) for a, b in zip(smoothed, smoothed[1:])]
     return {
-        "n": len(samples), "seconds": dur, "hz": (len(samples) - 1) / dur if dur > 0 else 0.0,
+        "n": len(samples), "sleeps": sleeps, "seconds": dur, "hz": (len(samples) - 1) / dur if dur > 0 else 0.0,
         "hz_min": min(full), "hz_max": max(full),
         "in_range": sum(s[1] for s in samples) / len(samples),
         "center": center,
@@ -125,6 +128,7 @@ def summary(r: dict) -> str:
         f"{r['s_tremor_p95'] * px:.1f} px, skok 95% {r['step_p95'] * px:.1f} px -> {r['s_step_p95'] * px:.1f} px, "
         f"średnie przesunięcie {r['s_lag'] * px:.1f} px",
         "",
+        f"Uśpienie kamery (odczyt 10000, 10000, pomijany): {r['sleeps']}",
         f"Błędne odczyty (>{SPIKE} od lokalnej mediany): {r['spikes']} "
         f"({r['spikes'] / r['n'] * 100:.2f}%), serii: {len(runs)}, pojedynczych: {single}, "
         f"najdłuższa seria: {max(runs, default=0)}",
