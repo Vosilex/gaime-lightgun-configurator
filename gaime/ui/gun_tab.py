@@ -90,7 +90,7 @@ class GunTab(QWidget):
         self.relative_reset = self._reset_button(self.relative_scale, RELATIVE_SCALE_DEFAULT)
         rel.addWidget(self.relative_reset)
         rel.addStretch(1)
-        top.addRow("", self.relative_row)
+        top.addRow(self.relative_row)  # full width: no empty label column in front
         smoothing_row = QWidget()  # any output; applies at once, per gun tab
         sm = QHBoxLayout(smoothing_row)
         sm.setContentsMargins(0, 0, 0, 0)
@@ -105,7 +105,7 @@ class GunTab(QWidget):
         self.smoothing_reset = self._reset_button(self.smoothing_strength, STRENGTH_DEFAULT)
         sm.addWidget(self.smoothing_reset)
         sm.addStretch(1)
-        top.addRow("", smoothing_row)
+        top.addRow(smoothing_row)
         lay.addLayout(top)
 
         self.status = QLabel()

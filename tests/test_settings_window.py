@@ -881,3 +881,16 @@ def test_reset_buttons_for_relative_sensitivity_and_smoothing_strength(setup):
     tab.smoothing_strength.setValue(8)
     tab.smoothing_box.setChecked(False)
     assert not sm.isEnabled()  # off: nothing to reset
+
+
+def test_relative_and_smoothing_rows_start_at_the_left_edge(setup):
+    w = setup[0]
+    tab = w.gun_tabs[0]
+    w.show()
+    QApplication.processEvents()
+    try:
+        label_x = tab.relative_box.mapTo(tab, tab.relative_box.rect().topLeft()).x()
+        assert label_x < tab.port_combo.mapTo(tab, tab.port_combo.rect().topLeft()).x()  # not under the combos
+        assert tab.smoothing_box.mapTo(tab, tab.smoothing_box.rect().topLeft()).x() == label_x
+    finally:
+        w.hide()
