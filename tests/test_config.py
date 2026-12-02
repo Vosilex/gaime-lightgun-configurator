@@ -284,3 +284,13 @@ def test_turbo_settings_roundtrip_and_validation(tmp_path):
     a, b = load(path).slots
     assert (a.turbo, a.turbo_hz) == (["TRIGGER"], 30)
     assert (b.turbo, b.turbo_hz) == ([], 15)
+
+
+def test_cursor_paused_roundtrip(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    assert load(path).cursor_paused is False
+    save(Config(cursor_paused=True), path)
+    assert load(path).cursor_paused is True
+    path.write_text(json.dumps({"cursor_paused": "yes"}), encoding="utf-8")
+    assert load(path).cursor_paused is False

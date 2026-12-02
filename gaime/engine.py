@@ -97,7 +97,7 @@ class Engine:
         self._button_listener: tuple[ButtonListener, str | None] | None = None
         self._released = False
         self._hidden_ids: set[str] = set()
-        self._pause_reasons: set[str] = set()
+        self._pause_reasons: set[str] = {"user"} if config.cursor_paused else set()  # remembered user pause
         self.hidhide_error: str | None = None
 
     # lifecycle -----------------------------------------------------------------
@@ -249,6 +249,11 @@ class Engine:
         in an emulator. Paused while any reason is set."""
         with self._lock:
             (self._pause_reasons.add if on else self._pause_reasons.discard)(reason)
+            remember = reason == "user" and self.config.cursor_paused != on
+            if remember:
+                self.config.cursor_paused = on
+        if remember:
+            self._on_config_changed()  # the user's pause survives a restart
 
     def _moves_cursor(self, slot: int) -> bool:
         return not is_vjoy(self.config.slots[slot].output)

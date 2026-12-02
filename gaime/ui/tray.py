@@ -57,7 +57,7 @@ class Tray(QSystemTrayIcon):
             self.showMessage(APP_NAME, text, self.icon(), ms)
 
     def toggle_pause(self) -> None:
-        self.engine.set_paused("user", not self.engine.is_paused_by("user"))
+        self.engine.toggle_user_pause()
         self.refresh()
 
     def show_about(self) -> None:

@@ -1,6 +1,7 @@
 import ctypes
 import os
 import sys
+import threading
 from pathlib import Path
 
 ERROR_ALREADY_EXISTS = 183
@@ -55,9 +56,12 @@ def main() -> int:
         QMessageBox.critical(None, "GAIME Lightgun", i18n.t("hidhide.missing"))
         return 1
 
+    save_lock = threading.Lock()  # the pause hotkey saves from its own thread
+
     def save():
         try:
-            cfgmod.save(cfg, path)
+            with save_lock:
+                cfgmod.save(cfg, path)
         except OSError:
             pass  # unwritable APPDATA must not crash the app; settings stay in memory
 

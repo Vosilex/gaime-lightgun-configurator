@@ -707,3 +707,18 @@ def test_swap_gives_new_cursor_output_the_mode():
     eng, made = rel_engine(Config(cursor_relative=True, relative_scale=0.5))
     eng.set_output(1, "cursor")
     assert eng.output(1).modes == [(True, 0.5)]
+
+
+def test_user_pause_is_remembered_in_config_and_restored_at_start():
+    saves = []
+    eng, *_ = make_engine()
+    eng._on_config_changed = lambda: saves.append(eng.config.cursor_paused)
+    assert not eng.is_paused_by("user") and eng.config.cursor_paused is False
+    eng.toggle_user_pause()
+    assert eng.config.cursor_paused is True and saves == [True]
+    eng.set_paused("calibration", True)  # other reasons are not remembered
+    assert saves == [True]
+    eng.toggle_user_pause()
+    assert eng.config.cursor_paused is False and saves == [True, False]
+    eng2, *_ = make_engine(Config(cursor_paused=True))
+    assert eng2.paused and eng2.is_paused_by("user")
