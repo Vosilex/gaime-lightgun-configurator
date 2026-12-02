@@ -47,6 +47,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "mapping": {"pl": "Mapowanie przycisków", "en": "Button mapping"},
     "offscreen_hold": {"pl": "Strzał poza ekran — przytrzymanie:", "en": "Offscreen shot — hold:"},
     "offscreen_settle": {"pl": "Strzał poza ekran — odczekanie:", "en": "Offscreen shot — settle:"},
+    "turbo": {"pl": "Turbo", "en": "Turbo"},
+    "turbo_hz": {"pl": "Turbo — prędkość:", "en": "Turbo — rate:"},
     "drv.winusb": {"pl": "Sterownik przycisków: <b>WinUSB</b> — do Windows trafiają tylko zmapowane klawisze. "
                          "Przy „Oddaj pistolet Windows” przyciski nie działają (to zmiana sterownika, nie HidHide).",
                    "en": "Button driver: <b>WinUSB</b> — only mapped keys reach Windows. "

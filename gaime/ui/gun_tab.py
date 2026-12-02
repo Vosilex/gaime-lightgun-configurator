@@ -5,7 +5,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from gaime.config import RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device
+from gaime.config import (RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
+                          TURBO_KINDS, Action, apply_game_monitor, is_vjoy, store_calibration, vjoy_device)
 from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
 from gaime.output_vjoy import existing_devices
 from gaime.constants import INPUTS
@@ -122,12 +123,19 @@ class GunTab(QWidget):
         mp = self.mapping_group = QGroupBox(t("mapping"))
         f = QFormLayout(mp)
         self.combos: dict[str, QComboBox] = {}
+        self.turbo_boxes: dict[str, QCheckBox] = {}
         self.offscreen_hints: dict[str, QLabel] = {}
         for name in INPUTS:
             cb = QComboBox()
             cb.activated.connect(lambda _i, n=name: self.mapping_chosen(n))
             self.combos[name] = cb
-            f.addRow(input_label(name) + ":", cb)
+            turbo = QCheckBox(t("turbo"))  # repeat while held (mouse / key / joystick button only)
+            turbo.toggled.connect(lambda _on, n=name: self.turbo_toggled(n))
+            self.turbo_boxes[name] = turbo
+            row = QHBoxLayout()
+            row.addWidget(cb, 1)
+            row.addWidget(turbo)
+            f.addRow(input_label(name) + ":", row)
             hint = QLabel(t("offscreen.vjoy_hint"))  # gun 2: offscreen shot is a joystick button
             hint.setWordWrap(True)
             hint.setStyleSheet("color:#888;")
@@ -136,10 +144,13 @@ class GunTab(QWidget):
             f.addRow("", hint)
         self.hold = QSpinBox(minimum=10, maximum=500, suffix=" ms")
         self.settle = QSpinBox(minimum=0, maximum=500, suffix=" ms")
+        self.turbo_hz = QSpinBox(minimum=TURBO_HZ_MIN, maximum=TURBO_HZ_MAX, suffix=" Hz")
         self.hold.valueChanged.connect(self.timings_changed)
         self.settle.valueChanged.connect(self.timings_changed)
+        self.turbo_hz.valueChanged.connect(self.timings_changed)
         f.addRow(t("offscreen_hold"), self.hold)
         f.addRow(t("offscreen_settle"), self.settle)
+        f.addRow(t("turbo_hz"), self.turbo_hz)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
         self.cancel_button = QPushButton(t("mapping.cancel"))
@@ -155,7 +166,7 @@ class GunTab(QWidget):
         f.addRow(self.driver_info)
         right.addWidget(mp)
         right.addStretch(1)
-        self._draft: dict | None = None  # unsaved mapping edits (mapping / hold / settle)
+        self._draft: dict | None = None  # unsaved mapping edits (mapping / hold / settle / turbo)
         lay.addStretch(1)
         self.refresh()
 
@@ -191,12 +202,16 @@ class GunTab(QWidget):
         """The mapping shown in the tab: the unsaved draft if there is one, else the saved profile."""
         if self._draft is not None:
             return self._draft
+        return self._saved_state()
+
+    def _saved_state(self) -> dict:
         p = self.profile
-        return {"mapping": dict(p.mapping), "hold": p.offscreen_hold_ms, "settle": p.offscreen_settle_ms}
+        return {"mapping": dict(p.mapping), "hold": p.offscreen_hold_ms, "settle": p.offscreen_settle_ms,
+                "turbo": [n for n in INPUTS if n in p.turbo and p.mapping[n].kind in TURBO_KINDS],
+                "turbo_hz": p.turbo_hz}
 
     def _set_draft(self, draft: dict) -> None:
-        p = self.profile
-        saved = {"mapping": dict(p.mapping), "hold": p.offscreen_hold_ms, "settle": p.offscreen_settle_ms}
+        saved = self._saved_state()
         self._draft = None if draft == saved else draft
         dirty = self._draft is not None
         self.save_button.setEnabled(dirty)
@@ -208,6 +223,7 @@ class GunTab(QWidget):
         p = self.profile
         p.mapping = dict(self._draft["mapping"])
         p.offscreen_hold_ms, p.offscreen_settle_ms = self._draft["hold"], self._draft["settle"]
+        p.turbo, p.turbo_hz = list(self._draft["turbo"]), self._draft["turbo_hz"]
         self._set_draft(self._mapping_state())
         self._changed()
 
@@ -281,7 +297,13 @@ class GunTab(QWidget):
             cb.setMaxVisibleItems(cb.count())  # show every option without scrolling
             cb.blockSignals(False)
             self.offscreen_hints[name].setVisible(is_vjoy(self.profile.output) and a.kind == "offscreen")
-        for spin, val in ((self.hold, state["hold"]), (self.settle, state["settle"])):
+            box = self.turbo_boxes[name]
+            box.blockSignals(True)
+            box.setEnabled(a.kind in TURBO_KINDS)  # pause / offscreen shot / none: nothing to repeat
+            box.setChecked(a.kind in TURBO_KINDS and name in state["turbo"])
+            box.blockSignals(False)
+        for spin, val in ((self.hold, state["hold"]), (self.settle, state["settle"]),
+                          (self.turbo_hz, state["turbo_hz"])):
             spin.blockSignals(True)
             spin.setValue(val)
             spin.blockSignals(False)
@@ -301,11 +323,18 @@ class GunTab(QWidget):
                 mapping[name] = Action("key", f"0x{dlg.vk:02X}")
         elif isinstance(data, int):
             mapping[name] = CHOICES(self.profile.output)[data][1]
-        self._set_draft({**state, "mapping": mapping})  # applied only on Save
+        turbo = [n for n in state["turbo"] if n != name or mapping[n].kind in TURBO_KINDS]
+        self._set_draft({**state, "mapping": mapping, "turbo": turbo})  # applied only on Save
         self._load_profile()
 
     def timings_changed(self) -> None:
-        self._set_draft({**self._mapping_state(), "hold": self.hold.value(), "settle": self.settle.value()})
+        self._set_draft({**self._mapping_state(), "hold": self.hold.value(), "settle": self.settle.value(),
+                         "turbo_hz": self.turbo_hz.value()})
+
+    def turbo_toggled(self, name: str) -> None:
+        state = self._mapping_state()
+        on = {n for n in state["turbo"] if n != name} | ({name} if self.turbo_boxes[name].isChecked() else set())
+        self._set_draft({**state, "turbo": [n for n in INPUTS if n in on]})
 
     def fix_serial(self) -> None:
         """Set Windows' 'ignore serial number' flag for this gun model (UAC prompt); the gun must then be replugged."""

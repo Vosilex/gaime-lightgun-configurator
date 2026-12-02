@@ -678,3 +678,50 @@ def test_relative_row_follows_output_after_many_swaps(setup):
             w.tabs.setCurrentWidget(other)
             other.refresh()
             assert other.relative_row.isVisibleTo(other) == (other.profile.output == "cursor")
+
+
+# --- turbo -----------------------------------------------------------------------------------
+def test_turbo_checkbox_and_rate_are_a_draft_until_saved(setup):
+    w, eng, _, saves = setup
+    tab = w.gun_tabs[0]
+    p = eng.config.slots[0]
+    box = tab.turbo_boxes["TRIGGER"]
+    assert box.text() == "Turbo" and box.isEnabled() and not box.isChecked() and tab.turbo_hz.value() == 15
+    assert tab.turbo_hz.suffix() == " Hz" and (tab.turbo_hz.minimum(), tab.turbo_hz.maximum()) == (2, 30)
+    saves.clear()
+    box.setChecked(True)
+    tab.turbo_hz.setValue(20)
+    assert p.turbo == [] and p.turbo_hz == 15 and saves == [] and tab.save_button.isEnabled()
+    tab.save_mapping()
+    assert p.turbo == ["TRIGGER"] and p.turbo_hz == 20 and saves
+    box.setChecked(False)
+    tab.cancel_mapping()
+    assert tab.turbo_boxes["TRIGGER"].isChecked() and p.turbo == ["TRIGGER"]
+
+
+def test_turbo_unchecked_and_disabled_for_pause_offscreen_and_none(setup):
+    w, eng, _, _ = setup
+    tab = w.gun_tabs[0]
+    for text in (sw.t("act.pause"), sw.t("act.offscreen"), sw.t("act.none")):
+        choose(tab, "TRIGGER", "Mysz: lewy")
+        tab.turbo_boxes["TRIGGER"].setChecked(True)
+        choose(tab, "TRIGGER", text)
+        box = tab.turbo_boxes["TRIGGER"]
+        assert not box.isChecked() and not box.isEnabled(), text
+        choose(tab, "TRIGGER", "Mysz: lewy")
+        assert tab.turbo_boxes["TRIGGER"].isEnabled() and not tab.turbo_boxes["TRIGGER"].isChecked()
+    tab.save_mapping()
+    assert eng.config.slots[0].turbo == []
+
+
+def test_turbo_checkbox_is_right_of_the_mapping_choice(setup):
+    w = setup[0]
+    tab = w.gun_tabs[0]
+    w.show()
+    QApplication.processEvents()
+    try:
+        cb, box = tab.combos["A"], tab.turbo_boxes["A"]
+        assert box.mapTo(tab, box.rect().topLeft()).x() > cb.mapTo(tab, cb.rect().topRight()).x()
+        assert abs(box.mapTo(tab, box.rect().center()).y() - cb.mapTo(tab, cb.rect().center()).y()) < 10
+    finally:
+        w.hide()

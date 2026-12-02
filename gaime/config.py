@@ -20,6 +20,8 @@ SLOT_COUNT = 2
 JOY_BUTTONS = 8
 VJOY_MAX_DEVICES = 16
 RELATIVE_SCALE_MIN, RELATIVE_SCALE_MAX = 0.1, 5.0
+TURBO_HZ_MIN, TURBO_HZ_MAX, TURBO_HZ_DEFAULT = 2, 30, 15  # turbo presses per second
+TURBO_KINDS = ("mouse", "key", "joy")  # actions that turbo can repeat
 
 
 def is_vjoy(output: str) -> bool:
@@ -74,6 +76,8 @@ class Profile:
     offscreen_settle_ms: int = 30
     output: str = "cursor"  # "cursor" or "vjoy:N"
     calibrations: list[CalibrationEntry] = field(default_factory=list)  # one per monitor, newest last
+    turbo: list[str] = field(default_factory=list)  # gun inputs that repeat while held
+    turbo_hz: int = TURBO_HZ_DEFAULT
     calibration_transferred: bool = field(default=False, compare=False)  # active one moved from another monitor
 
     @classmethod
@@ -108,6 +112,18 @@ def valid_relative_scale(v) -> float:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return 1.0
     return round(min(max(float(v), RELATIVE_SCALE_MIN), RELATIVE_SCALE_MAX), 1)
+
+
+def valid_turbo(v) -> list[str]:
+    if not isinstance(v, list):
+        return []
+    return [name for i, name in enumerate(v) if name in INPUTS and name not in v[:i]]
+
+
+def valid_turbo_hz(v) -> int:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return TURBO_HZ_DEFAULT
+    return int(min(max(round(v), TURBO_HZ_MIN), TURBO_HZ_MAX))
 
 
 def default_path() -> Path:
@@ -224,6 +240,8 @@ def _profile_from(d: dict, slot: int) -> Profile:
         offscreen_settle_ms=int(d.get("offscreen_settle_ms", 30)),
         output=output,
         calibrations=_calibrations_from(d),
+        turbo=valid_turbo(d.get("turbo")),
+        turbo_hz=valid_turbo_hz(d.get("turbo_hz", TURBO_HZ_DEFAULT)),
     )
 
 

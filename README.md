@@ -27,6 +27,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
   - any keyboard key
   - an **offscreen shot** (for reloading in Time Crisis-style games)
   - **pause / resume the cursor**
+- **Turbo** for any button mapped to a mouse button, key or joystick button: tick *Turbo* next to it and the press repeats while you hold the button. The rate is adjustable per gun tab (2–30 Hz, default 15 Hz).
 - **Only mapped keys reach Windows**, once the gun's keyboard interface uses the WinUSB driver (optional, see below). The program detects the driver automatically.
 - **Pause shortcut** (default `Ctrl+Shift+Q`, remappable) so the gun stops moving your cursor when you're not playing. Pause stops only the aiming (the cursor, or the X/Y axes on vJoy): the trigger and buttons keep working, so you can still bind the gun's buttons in an emulator.
 - **One game monitor for both guns,** with a calibration **remembered per monitor**: switching back to a monitor restores the calibration made on it.
