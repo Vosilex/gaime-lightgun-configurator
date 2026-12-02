@@ -836,3 +836,19 @@ def test_reset_button_does_not_move_focus_to_the_next_field(setup):
         assert not tab.settle.hasFocus()
     finally:
         w.hide()
+
+
+# --- jitter filter -------------------------------------------------------------------------------
+def test_jitter_checkbox_applies_at_once_and_saves(setup):
+    w, eng, _, saves = setup
+    tab1, tab2 = w.gun_tabs
+    box = tab1.jitter_box
+    assert not box.isChecked() and "10 ms" in box.text()
+    saves.clear()
+    box.setChecked(True)
+    assert eng.config.slots[0].jitter_filter is True and saves
+    assert not tab1.save_button.isEnabled()  # not a mapping draft: no Save needed
+    assert not tab2.jitter_box.isChecked()  # per gun tab
+    eng.config.slots[1].jitter_filter = True
+    tab2._load_profile()
+    assert tab2.jitter_box.isChecked()

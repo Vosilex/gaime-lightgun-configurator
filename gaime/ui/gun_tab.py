@@ -88,6 +88,10 @@ class GunTab(QWidget):
         rel.addWidget(self.relative_scale)
         rel.addStretch(1)
         top.addRow("", self.relative_row)
+        self.jitter_box = QCheckBox(t("jitter"))  # any output; applies at once, per gun tab
+        self.jitter_box.setToolTip(t("jitter.tip"))
+        self.jitter_box.toggled.connect(lambda _on: self.jitter_changed())
+        top.addRow("", self.jitter_box)
         lay.addLayout(top)
 
         self.status = QLabel()
@@ -278,10 +282,17 @@ class GunTab(QWidget):
             widget.blockSignals(False)
         self.relative_scale.setEnabled(cfg.cursor_relative)
 
+    def jitter_changed(self) -> None:
+        self.profile.jitter_filter = self.jitter_box.isChecked()
+        self.save_config()
+
     def _load_profile(self) -> None:
         self._loaded_output = self.profile.output
         self._fill_outputs()
         self._sync_relative()
+        self.jitter_box.blockSignals(True)
+        self.jitter_box.setChecked(self.profile.jitter_filter)
+        self.jitter_box.blockSignals(False)
         state = self._mapping_state()
         self.save_button.setEnabled(self._draft is not None)
         self.cancel_button.setEnabled(self._draft is not None)

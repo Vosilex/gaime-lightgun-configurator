@@ -305,3 +305,13 @@ def test_camera_resolution_roundtrip_and_validation(tmp_path):
     for bad in ("1280x720", [1280], [0, 720], [True, 2], [1280, "720"], None):
         path.write_text(json.dumps({"camera_resolution": bad}), encoding="utf-8")
         assert load(path).camera_resolution == [640, 360], bad
+
+
+def test_jitter_filter_roundtrip(tmp_path):
+    path = tmp_path / "c.json"
+    cfg = Config()
+    cfg.slots[1].jitter_filter = True
+    save(cfg, path)
+    assert [s.jitter_filter for s in load(path).slots] == [False, True]
+    path.write_text(json.dumps({"slots": [{"jitter_filter": "yes"}]}), encoding="utf-8")
+    assert load(path).slots[0].jitter_filter is False
