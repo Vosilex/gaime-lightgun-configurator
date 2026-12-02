@@ -465,7 +465,10 @@ class Engine:
         if slot is None:
             return
         sl = self._slots[slot]
-        if not sl.offscreen and not self.paused:  # pause freezes aiming: the cursor and the vJoy X/Y axes
+        # (10000, 10000) is the camera falling asleep (~20 s still), outside the gun's normal 99-9900 range:
+        # it would park the cursor in the bottom-right corner, so the aim stays where it was
+        asleep = s.x == RAW_MAX and s.y == RAW_MAX
+        if not sl.offscreen and not self.paused and not asleep:  # pause freezes aiming: cursor and vJoy X/Y
             px, py, mon = self._to_screen(slot, s.x, s.y)
             rect = (mon.x, mon.y, mon.w, mon.h)
             if rect != sl.monitor_rect:

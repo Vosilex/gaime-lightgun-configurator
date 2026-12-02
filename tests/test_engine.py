@@ -722,3 +722,18 @@ def test_user_pause_is_remembered_in_config_and_restored_at_start():
     assert eng.config.cursor_paused is False and saves == [True, False]
     eng2, *_ = make_engine(Config(cursor_paused=True))
     assert eng2.paused and eng2.is_paused_by("user")
+
+
+def test_sleep_report_does_not_move_the_cursor_to_the_corner():
+    """When the gun's camera sleeps (~20 s still) it sends one (10000, 10000) report: outside its 99-9900 range."""
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
+    eng, out, _, _ = make_engine(cfg)
+    eng.start()
+    reader = FakeReader.instances[-1]
+    reader.on_sample(TouchSample(False, True, 5000, 5000))
+    reader.on_sample(TouchSample(False, True, 10000, 10000))
+    assert out.calls == [("move", 960, 540)] and eng.last_screen(0) == pytest.approx((960, 540))
+    reader.on_sample(TouchSample(True, True, 10000, 10000))  # the trigger still works
+    assert out.calls[-1] == ("mouse", "left", True)
+    reader.on_sample(TouchSample(True, True, 9900, 9900))  # the normal edge value still moves
+    assert out.calls[-1] == ("move", 1901, 1069)
