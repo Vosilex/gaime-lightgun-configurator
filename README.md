@@ -21,7 +21,6 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 
 - **Calibration** to the monitor your game runs on: 9 targets plus 4 check targets, steered entirely with the gun's buttons.
 - **Cursor output:** the trigger acts as a left click (remappable).
-- **Aim jitter filter** (optional, per gun): a median of the last 5 position reports drops the gun's occasional bad reports, at the cost of about 10 ms delay.
 - **Relative mouse mode** (optional) for games that read mouse movement instead of the cursor position, such as ePSXe's GunCon, with adjustable sensitivity.
 - **Button mapping** for the trigger, A, B, Coin and Pause:
   - a mouse button

@@ -9,7 +9,6 @@ from gaime.constants import INPUTS, RAW_MAX
 from gaime.devices import GunInfo, find_guns
 from gaime.geometry import Monitor, list_monitors, resolve_monitor, virtual_desktop
 from gaime.hidhide import HidHideError
-from gaime.jitter import MedianFilter
 from gaime.mapping import Mapper, Output
 from gaime.report import TouchSample
 from gaime.winusb_keys import is_winusb
@@ -43,7 +42,6 @@ class _Gun:
         self.buttons = {name: False for name in INPUTS}
         self.key_driver: str | None = None
         self.key_reader = None
-        self.jitter = MedianFilter()
 
 
 class _Slot:
@@ -143,7 +141,6 @@ class Engine:
             self._release_slot(slot)
         g.prev_trigger = False
         g.buttons = {name: False for name in INPUTS}
-        g.jitter.reset()
 
     def poll_devices(self) -> None:
         found = {g.port_id: g for g in self._find()}
@@ -468,11 +465,8 @@ class Engine:
         if slot is None:
             return
         sl = self._slots[slot]
-        x, y = g.jitter.add(s.x, s.y)  # always fed, so switching the filter on needs no warm-up
-        if not self.config.slots[slot].jitter_filter:
-            x, y = s.x, s.y
         if not sl.offscreen and not self.paused:  # pause freezes aiming: the cursor and the vJoy X/Y axes
-            px, py, mon = self._to_screen(slot, x, y)
+            px, py, mon = self._to_screen(slot, s.x, s.y)
             rect = (mon.x, mon.y, mon.w, mon.h)
             if rect != sl.monitor_rect:
                 sl.monitor_rect = rect

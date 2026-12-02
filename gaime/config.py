@@ -79,7 +79,6 @@ class Profile:
     calibrations: list[CalibrationEntry] = field(default_factory=list)  # one per monitor, newest last
     turbo: list[str] = field(default_factory=list)  # gun inputs that repeat while held
     turbo_hz: int = TURBO_HZ_DEFAULT
-    jitter_filter: bool = False  # median of the last 5 touch samples (drops garbage reports)
     calibration_transferred: bool = field(default=False, compare=False)  # active one moved from another monitor
 
     @classmethod
@@ -252,7 +251,6 @@ def _profile_from(d: dict, slot: int) -> Profile:
         calibrations=_calibrations_from(d),
         turbo=valid_turbo(d.get("turbo")),
         turbo_hz=valid_turbo_hz(d.get("turbo_hz", TURBO_HZ_DEFAULT)),
-        jitter_filter=d.get("jitter_filter") is True,
     )
 
 

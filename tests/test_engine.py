@@ -722,33 +722,3 @@ def test_user_pause_is_remembered_in_config_and_restored_at_start():
     assert eng.config.cursor_paused is False and saves == [True, False]
     eng2, *_ = make_engine(Config(cursor_paused=True))
     assert eng2.paused and eng2.is_paused_by("user")
-
-
-def test_jitter_filter_off_by_default_and_drops_spikes_when_on():
-    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM), Profile.for_slot(1)])
-    eng, out, _, _ = make_engine(cfg)
-    eng.start()
-    reader = FakeReader.instances[-1]
-    assert cfg.slots[0].jitter_filter is False
-    reader.on_sample(TouchSample(False, True, 5000, 5000))
-    reader.on_sample(TouchSample(False, True, 9900, 99))
-    assert out.calls[-1] == ("move", 1901, 11)  # off: the spike goes straight to the cursor
-    cfg.slots[0].jitter_filter = True
-    out.calls.clear()
-    for _ in range(4):
-        reader.on_sample(TouchSample(False, True, 5000, 5000))
-    reader.on_sample(TouchSample(False, True, 9900, 99))
-    assert out.calls[-1] == ("move", 960, 540)
-
-
-def test_jitter_filter_window_is_cleared_when_the_gun_is_released():
-    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM, jitter_filter=True), Profile.for_slot(1)])
-    eng, out, _, _ = make_engine(cfg)
-    eng.start()
-    reader = FakeReader.instances[-1]
-    for _ in range(5):
-        reader.on_sample(TouchSample(False, True, 1000, 1000))
-    reader.on_state("disconnected")
-    reader.on_state("active")
-    reader.on_sample(TouchSample(False, True, 5000, 5000))
-    assert out.calls[-1] == ("move", 960, 540)  # no stale samples from before the disconnect

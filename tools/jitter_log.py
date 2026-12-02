@@ -10,12 +10,25 @@ import csv
 import statistics
 import sys
 import time
+from collections import deque
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from gaime.jitter import MedianFilter  # noqa: E402
 
 SPIKE = 300  # raw units (3% of the screen) away from the local median = a bad report, not hand or gun drift
+
+
+class MedianFilter:
+    """Median of the last `size` samples per axis: shows what such a filter would change."""
+
+    def __init__(self, size: int = 5):
+        self._xs: deque[int] = deque(maxlen=size)
+        self._ys: deque[int] = deque(maxlen=size)
+
+    def add(self, x: int, y: int) -> tuple[int, int]:
+        self._xs.append(x)
+        self._ys.append(y)
+        return sorted(self._xs)[len(self._xs) // 2], sorted(self._ys)[len(self._ys) // 2]
 
 
 def _pct(values: list[float], p: float) -> float:
