@@ -116,10 +116,10 @@ def main() -> int:
     holder["hotkey"] = GlobalHotkey(engine.toggle_user_pause, *cfg.pause_hotkey)
     if not holder["hotkey"].start():
         tray.notify(i18n.t("hotkey.taken", hotkey=hotkey_text(*cfg.pause_hotkey)), important=True)
-    if all(p.calibration is None for p in cfg.slots):
-        tray.show_settings()
-    else:
+    if cfg.start_minimized:
         tray.notify(i18n.t("tray.started"))
+    else:
+        tray.show_settings()
     if sys.stdout:
         print(i18n.t("tray.started"), flush=True)
     code = app.exec()

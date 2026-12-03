@@ -74,6 +74,11 @@ class SettingsWindow(QWidget):
         self.autostart_box.setChecked(self.autostart.is_enabled())
         self.autostart_box.toggled.connect(self.autostart_toggled)
         bottom.addWidget(self.autostart_box)
+        self.minimized_box = QCheckBox(t("start_minimized"))
+        self.minimized_box.setToolTip(t("start_minimized.tip"))
+        self.minimized_box.setChecked(self.engine.config.start_minimized)
+        self.minimized_box.toggled.connect(self.start_minimized_toggled)
+        bottom.addWidget(self.minimized_box)
         self.notify_box = QCheckBox(t("notifications_off"))
         self.notify_box.setChecked(not self.engine.config.notifications)
         self.notify_box.toggled.connect(self.notifications_toggled)
@@ -257,6 +262,10 @@ class SettingsWindow(QWidget):
     def show_about(self) -> None:
         from gaime.ui.about import AboutDialog
         AboutDialog(self).exec()
+
+    def start_minimized_toggled(self, on: bool) -> None:
+        self.engine.config.start_minimized = on
+        self.save_config()
 
     def notifications_toggled(self, off: bool) -> None:
         self.engine.config.notifications = not off

@@ -396,3 +396,13 @@ def test_pad_gestures_roundtrip_and_validation(tmp_path):
     assert (s.pad_gestures, s.pad_gesture_pct) == (False, 10)
     path.write_text(json.dumps({"slots": [{"pad_gesture_pct": "x"}, {"pad_gesture_pct": 150}]}), encoding="utf-8")
     assert [s.pad_gesture_pct for s in load(path).slots] == [40, 90]
+
+
+def test_start_minimized_roundtrip(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    assert load(path).start_minimized is False
+    save(Config(start_minimized=True), path)
+    assert load(path).start_minimized is True
+    path.write_text(json.dumps({"start_minimized": "yes"}), encoding="utf-8")
+    assert load(path).start_minimized is False
