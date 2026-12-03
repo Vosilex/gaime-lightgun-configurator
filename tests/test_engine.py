@@ -857,3 +857,17 @@ def test_pad_output_gets_the_tabs_gestures_at_start_and_on_change():
     eng.set_pad_gestures(0, False, 50)
     assert eng.output(0).gestures == (False, 50) and saves
     assert (cfg.slots[0].pad_gestures, cfg.slots[0].pad_gesture_pct) == (False, 50)
+
+
+def test_pad_output_gets_the_tabs_gesture_target_at_start_and_on_change():
+    class TargetOutput(FakeOutput):
+        def set_gesture_target(self, target):
+            self.target = target
+    cfg = Config(slots=[Profile(PORT, output="x360:1", pad_gesture_target="dpad"), Profile.for_slot(1)])
+    saves = []
+    eng = Engine(cfg, FakeHidHide(), output_factory=lambda spec: TargetOutput() if spec.startswith("x360") else FakeOutput(),
+                 find=lambda: [GUN], reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080),
+                 spawn=lambda fn: fn(), key_driver=lambda p: None, on_config_changed=lambda: saves.append(1))
+    assert eng.output(0).target == "dpad"
+    eng.set_pad_gesture_target(0, "stick")
+    assert eng.output(0).target == "stick" and cfg.slots[0].pad_gesture_target == "stick" and saves

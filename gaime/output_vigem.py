@@ -25,6 +25,8 @@ RELOAD_BUTTON = "Y"  # "offscreen shot" on a pad: bind it to the emulator's Relo
 RETRY_S = 5.0  # how often a missing bus is checked again
 TICK_S = 0.01  # velocity aiming: the stick is recomputed every 10 ms
 _FLICK = {"up": (0, AXIS_MAX), "down": (0, AXIS_MIN), "left": (AXIS_MIN, 0), "right": (AXIS_MAX, 0)}
+_DPAD = {"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT"}
+GESTURE_TARGETS = ("stick", "dpad")  # the stick that does not aim, or the d-pad
 _BUTTON_FLAGS = {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LEFT_SHOULDER", "RB": "RIGHT_SHOULDER",
                  "BACK": "BACK", "START": "START", "LS": "LEFT_THUMB", "RS": "RIGHT_THUMB",
                  "UP": "DPAD_UP", "DOWN": "DPAD_DOWN", "LEFT": "DPAD_LEFT", "RIGHT": "DPAD_RIGHT"}
@@ -85,6 +87,8 @@ class X360Output:
         self.velocity: VelocityStick | None = None  # velocity aiming on
         self.gestures: SwipeDetector | None = None  # swipe gestures on (they flick the other stick)
         self._flick_until: float | None = None
+        self.gesture_target = "stick"
+        self._flicked: tuple[str, str] | None = None  # ("stick", side) or ("dpad", button) held by a gesture
         self._lock = threading.RLock()  # gun threads (buttons, turbo) and the velocity ticker share the pad
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -101,7 +105,7 @@ class X360Output:
         """The bus is gone: forget the pad without calling the driver (a call could crash Windows)."""
         with self._lock:
             self._pad, self._lib, self._status = None, None, status
-            self._flick_until, self._last_stick = None, (0, 0)
+            self._flick_until, self._flicked, self._last_stick = None, None, (0, 0)
         self._sync_ticker()
 
     def poll(self) -> None:
@@ -167,22 +171,43 @@ class X360Output:
                 self._release_flick()
         self._sync_ticker()
 
+    def set_gesture_target(self, target: str) -> None:
+        """Where a gesture goes: "stick" (the stick that does not aim) or "dpad"."""
+        if target not in GESTURE_TARGETS:
+            return
+        with self._lock:
+            if target != self.gesture_target:
+                self._release_flick()
+                self.gesture_target = target
+
     def _other_side(self) -> str:
         return "left" if self.stick == "right" else "right"
 
     def _flick(self, direction: str) -> None:
         if self._pad is None:
             return
-        self._stick(self._other_side())(*_FLICK[direction])
+        self._release_flick()
+        if self.gesture_target == "dpad":
+            self._flicked = ("dpad", _DPAD[direction])
+            self.pad_button(_DPAD[direction], True)
+        else:
+            self._flicked = ("stick", self._other_side())
+            self._stick(self._other_side())(*_FLICK[direction])
+            self._send_update()
         self._flick_until = self._clock() + FLICK_S
-        self._send_update()
 
     def _release_flick(self) -> None:
         if self._flick_until is None:
             return
         self._flick_until = None
-        if self._pad is not None:
-            self._stick(self._other_side())(0, 0)
+        flicked, self._flicked = self._flicked, None
+        if self._pad is None or flicked is None:
+            return
+        kind, what = flicked
+        if kind == "dpad":
+            self.pad_button(what, False)
+        else:
+            self._stick(what)(0, 0)
             self._send_update()
 
     def _sync_ticker(self) -> None:

@@ -355,6 +355,8 @@ class Engine:
             output.set_velocity(profile.pad_velocity, profile.pad_velocity_scale, profile.pad_deadzone)
         if hasattr(output, "set_gestures"):
             output.set_gestures(profile.pad_gestures, profile.pad_gesture_pct, profile.pad_gesture_ms)
+        if hasattr(output, "set_gesture_target"):
+            output.set_gesture_target(profile.pad_gesture_target)
 
     def set_pad_stick(self, slot: int, side: str) -> None:
         """Which stick of the Xbox pad aims ("left" / "right"); per gun tab, applied at once."""
@@ -370,6 +372,14 @@ class Engine:
             p.pad_gestures, p.pad_gesture_pct = on, threshold_pct
             if window_ms is not None:
                 p.pad_gesture_ms = window_ms
+            self._apply_pad_stick(p, self._slots[slot].output)
+        self._on_config_changed()
+
+    def set_pad_gesture_target(self, slot: int, target: str) -> None:
+        """Xbox pad: gestures flick the stick that does not aim ("stick") or press the d-pad ("dpad")."""
+        with self._lock:
+            p = self.config.slots[slot]
+            p.pad_gesture_target = target
             self._apply_pad_stick(p, self._slots[slot].output)
         self._on_config_changed()
 

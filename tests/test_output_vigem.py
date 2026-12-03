@@ -397,3 +397,28 @@ def test_no_pad_offered_when_the_bus_is_stale(bus, monkeypatch):
     assert not vigem_available()
     bus.add(BUS)  # reinstalled while running: still not offered (the old connection is dead)
     assert not vigem_available()
+
+
+def test_dpad_gestures_press_the_dpad_instead_of_the_stick():
+    out, pad, clock = gesture_pad()
+    out.set_gesture_target("dpad")
+    sweep_right(out, clock)
+    assert BUTTONS.XUSB_GAMEPAD_DPAD_RIGHT in pad.buttons and pad.stick == (0, 0)
+    clock.t += 0.2
+    out.tick()
+    assert BUTTONS.XUSB_GAMEPAD_DPAD_RIGHT not in pad.buttons
+
+
+def test_switching_the_gesture_target_releases_a_held_gesture():
+    out, pad, clock = gesture_pad()
+    out.set_gesture_target("dpad")
+    sweep_right(out, clock)
+    out.set_gesture_target("stick")
+    assert pad.buttons == set() and out.gesture_target == "stick"
+    clock.t += 1
+    sweep_right(out, clock)
+    assert pad.stick == (AXIS_MAX, 0)
+    out.set_gesture_target("dpad")
+    assert pad.stick == (0, 0)
+    out.set_gesture_target("nose")  # unknown: ignored
+    assert out.gesture_target == "dpad"

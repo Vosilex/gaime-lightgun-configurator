@@ -1128,3 +1128,20 @@ def test_gesture_sweep_time_is_adjustable_with_a_reset(setup):
     assert eng.config.slots[0].pad_gesture_ms == 500 and saves and tab1.gesture_window_reset.isEnabled()
     tab1.gesture_window_reset.click()
     assert eng.config.slots[0].pad_gesture_ms == 300
+
+
+def test_gesture_target_choice_shown_only_for_xbox_pads(setup, monkeypatch):
+    monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: True)
+    w, eng, _, saves = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    assert not tab1.gesture_target.isVisibleTo(tab1)  # cursor: arrow keys, nothing to choose
+    tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
+    tab1.output_chosen()
+    assert tab1.gesture_target.isVisibleTo(tab1) and tab1.gesture_target.currentData() == "stick"
+    items = [tab1.gesture_target.itemText(i) for i in range(tab1.gesture_target.count())]
+    assert items == ["przeciwną gałkę", "krzyżak (d-pad)"]
+    tab1.gestures_box.setChecked(True)
+    saves.clear()
+    tab1.gesture_target.setCurrentIndex(tab1.gesture_target.findData("dpad"))
+    assert eng.config.slots[0].pad_gesture_target == "dpad" and saves

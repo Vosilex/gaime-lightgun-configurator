@@ -463,3 +463,15 @@ def test_pad_gesture_time_roundtrip_and_validation(tmp_path):
     assert load(path).slots[0].pad_gesture_ms == 450
     path.write_text(json.dumps({"slots": [{"pad_gesture_ms": 5}, {"pad_gesture_ms": "x"}]}), encoding="utf-8")
     assert [s.pad_gesture_ms for s in load(path).slots] == [100, 300]
+
+
+def test_pad_gesture_target_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    assert load(path).slots[0].pad_gesture_target == "stick"
+    cfg = Config()
+    cfg.slots[0].pad_gesture_target = "dpad"
+    save(cfg, path)
+    assert load(path).slots[0].pad_gesture_target == "dpad"
+    path.write_text(json.dumps({"slots": [{"pad_gesture_target": "mouse"}]}), encoding="utf-8")
+    assert load(path).slots[0].pad_gesture_target == "stick"

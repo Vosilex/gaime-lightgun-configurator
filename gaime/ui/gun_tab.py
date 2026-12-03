@@ -165,8 +165,19 @@ class GunTab(QWidget):
         gs.addWidget(self.gesture_window)
         self.gesture_window_reset = self._reset_button(self.gesture_window, WINDOW_DEFAULT_MS)
         gs.addWidget(self.gesture_window_reset)
+        self.gesture_target_label = QLabel(t("pad.gestures.target"))  # Xbox pad only
+        gt = QHBoxLayout()  # own line: the threshold row is already long
+        gt.addWidget(self.gesture_target_label)
+        self.gesture_target = QComboBox()
+        for target in ("stick", "dpad"):
+            self.gesture_target.addItem(t(f"pad.gestures.target.{target}"), target)
+        self.gesture_target.setToolTip(t("pad.gestures.target.tip"))
+        self.gesture_target.currentIndexChanged.connect(lambda _i: self.gesture_target_chosen())
+        gt.addWidget(self.gesture_target)
+        gt.addStretch(1)
         gs.addStretch(1)
         gr.addLayout(gs)
+        gr.addLayout(gt)
         top.addRow(self.gestures_row)
         smoothing_row = QWidget()  # any output; applies at once, per gun tab
         sm = QHBoxLayout(smoothing_row)
@@ -568,7 +579,14 @@ class GunTab(QWidget):
             widget.blockSignals(False)
         self._enable_velocity_fields(p.pad_velocity, p.pad_velocity_scale, p.pad_deadzone)
 
+    def gesture_target_chosen(self) -> None:
+        target = self.gesture_target.currentData()
+        if target and target != self.profile.pad_gesture_target:
+            self.engine.set_pad_gesture_target(self.slot, target)
+            self.save_config()
+
     def _enable_gesture_fields(self, on: bool, pct: int, window_ms: int) -> None:
+        self.gesture_target.setEnabled(on)
         self.gesture_threshold.setEnabled(on)
         self.gesture_threshold_reset.setEnabled(on and pct != THRESHOLD_DEFAULT)
         self.gesture_window.setEnabled(on)
@@ -586,9 +604,13 @@ class GunTab(QWidget):
         kind = "pad" if is_x360(p.output) else "vjoy" if is_vjoy(p.output) else "cursor"
         self.gestures_box.setText(t(f"{kind}.gestures"))
         self.gestures_box.setToolTip(t(f"{'pad' if kind == 'pad' else 'cursor'}.gestures.tip"))
-        widgets = (self.gestures_box, self.gesture_threshold, self.gesture_window)
+        pad = is_x360(p.output)
+        self.gesture_target_label.setVisible(pad)
+        self.gesture_target.setVisible(pad)
+        widgets = (self.gestures_box, self.gesture_threshold, self.gesture_window, self.gesture_target)
         for widget in widgets:
             widget.blockSignals(True)
+        self.gesture_target.setCurrentIndex(max(self.gesture_target.findData(p.pad_gesture_target), 0))
         self.gestures_box.setChecked(p.pad_gestures)
         self.gesture_threshold.setValue(p.pad_gesture_pct)
         self.gesture_window.setValue(p.pad_gesture_ms)
