@@ -1,8 +1,10 @@
 """Joystick output through ViGEmBus: a virtual Xbox 360 pad (aim -> right or left stick, buttons -> pad buttons).
 
 Uses the `vgamepad` library and its bundled ViGEmClient.dll. Importing vgamepad connects to the ViGEmBus
-driver and raises when the driver is missing, so the import itself is the availability check. The pad exists
-only while a gun tab uses it: it is plugged on poll() and unplugged on close().
+driver once and keeps that connection until the program ends. Using it after the driver was uninstalled can crash
+Windows (blue screen), so the bus is checked read-only (gaime.vigem_bus) before vgamepad is imported and on every
+poll; once a bus vgamepad connected to has disappeared, vgamepad is never touched again until a restart.
+The pad exists only while a gun tab uses it: it is plugged on poll() and unplugged on close().
 
 Two aiming modes: position (the stick covers the screen, for emulators with lightgun support) and velocity
 (the stick deflection follows how fast the aim point moves, for games where the stick moves the crosshair).
@@ -13,6 +15,7 @@ import time
 
 from gaime.pad_gesture import FLICK_S, SwipeDetector
 from gaime.pad_velocity import VelocityStick
+from gaime.vigem_bus import bus_paths
 
 log = logging.getLogger(__name__)
 
@@ -27,25 +30,49 @@ _BUTTON_FLAGS = {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LEFT_SHOULDER", 
                  "UP": "DPAD_UP", "DOWN": "DPAD_DOWN", "LEFT": "DPAD_LEFT", "RIGHT": "DPAD_RIGHT"}
 
 
+_connected: frozenset[str] | None = None  # the buses present when vgamepad connected (it connects once)
+_stale = False  # a bus vgamepad connected to has disappeared: its connection is dead until a restart
+
+
+def bus_state() -> str:
+    """"ok", "missing" (no bus) or "stale" (the driver was removed after vgamepad connected: restart needed)."""
+    global _stale
+    paths = bus_paths()
+    if _connected is not None and _connected - paths:
+        _stale = True
+    if _stale:
+        return "stale"
+    return "ok" if paths else "missing"
+
+
 def load_vgamepad():
     """The vgamepad module (connected to ViGEmBus), or None when the bus or the library is missing."""
+    global _connected
+    if bus_state() != "ok":
+        return None  # never import (connect) without a bus, never use a connection to a removed one
+    paths = bus_paths()
     try:
         import vgamepad
     except Exception:  # noqa: BLE001 - the library raises RuntimeError/OSError/ImportError when the bus is missing
         return None
+    if _connected is None:
+        _connected = paths
     return vgamepad
 
 
 def vigem_available(loader=None) -> bool:
-    return (loader or load_vgamepad)() is not None
+    if loader is not None:
+        return loader() is not None
+    return bus_state() == "ok" and load_vgamepad() is not None
 
 
 class X360Output:
     offscreen_needs_move = False  # the stick covers exactly the screen: offscreen = a dedicated button
 
-    def __init__(self, pad_id: int = 1, loader=None, send=None, clock=time.monotonic, ticker: bool = True):
+    def __init__(self, pad_id: int = 1, loader=None, send=None, clock=time.monotonic, ticker: bool = True, bus=None):
         self.pad_id = pad_id  # our numbering ("Pad Xbox N"), not the XInput user index
         self._loader = loader
+        self._bus = bus  # bus_state, replaceable in tests
         self._send = send
         self._clock = clock
         self._ticker = ticker  # tests drive tick() themselves
@@ -67,8 +94,27 @@ class X360Output:
     def status(self) -> str:
         return self._status
 
+    def _bus_state(self) -> str:
+        return (self._bus or bus_state)()
+
+    def _drop_pad(self, status: str) -> None:
+        """The bus is gone: forget the pad without calling the driver (a call could crash Windows)."""
+        with self._lock:
+            self._pad, self._lib, self._status = None, None, status
+            self._flick_until, self._last_stick = None, (0, 0)
+        self._sync_ticker()
+
     def poll(self) -> None:
-        """Plug the virtual pad if it is not plugged yet (the bus may have been installed meanwhile)."""
+        """Plug the virtual pad if it is not plugged yet (the bus may have been installed meanwhile); every second,
+        check the bus is still there."""
+        state = self._bus_state()
+        if state != "ok":
+            status = "restart_needed" if state == "stale" else "not_installed"
+            if self._pad is not None:
+                log.warning("ViGEmBus %s: pad %d dropped without touching the driver", state, self.pad_id)
+            if self._pad is not None or self._status != status:
+                self._drop_pad(status)
+            return
         if self._pad is not None:
             return
         if self._status == "not_installed" and self._clock() < self._retry_at:
@@ -247,6 +293,9 @@ class X360Output:
 
     def close(self) -> None:
         """Release everything and unplug the pad (slot left without a gun, output changed, app exit)."""
+        state = self._bus_state() if self._pad is not None else "ok"
+        if state != "ok":
+            self._drop_pad("restart_needed" if state == "stale" else "not_installed")
         with self._lock:
             if self._pad is not None:
                 try:

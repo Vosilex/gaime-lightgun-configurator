@@ -300,3 +300,100 @@ def test_gestures_off_by_default_and_ticker_runs_for_gestures_alone():
     assert out._thread is not None
     out.close()
     assert out._thread is None
+
+
+# The ViGEmBus driver uninstalled while the program runs -------------------------------------------------------
+import gaime.output_vigem as ov  # noqa: E402
+from gaime.output_vigem import bus_state as real_bus_state  # noqa: E402  (conftest stubs the module's one)
+from gaime.output_vigem import load_vgamepad as real_load_vgamepad  # noqa: E402
+
+BUS = r"\?\root#system#0001#{96e42b22-f5e9-42f8-b043-ed0f932f014f}"
+
+
+@pytest.fixture
+def bus(monkeypatch):
+    present = {BUS}
+    monkeypatch.setattr(ov, "bus_paths", lambda: frozenset(present))
+    monkeypatch.setattr(ov, "_connected", None)
+    monkeypatch.setattr(ov, "_stale", False)
+    return present
+
+
+def test_bus_state_turns_stale_once_a_connected_bus_disappears(bus):
+    assert real_bus_state() == "ok"
+    ov._connected = frozenset({BUS})  # vgamepad connected to it
+    bus.clear()
+    assert real_bus_state() == "stale"
+    bus.add(BUS)  # reinstalled: vgamepad's connection is still the dead one
+    assert real_bus_state() == "stale"
+
+
+def test_bus_missing_before_vgamepad_connected_is_not_stale(bus):
+    bus.clear()
+    assert real_bus_state() == "missing"
+    bus.add(BUS)
+    assert real_bus_state() == "ok"
+
+
+def test_vgamepad_is_never_imported_without_a_bus(bus, monkeypatch):
+    monkeypatch.setitem(__import__("sys").modules, "vgamepad", None)  # any import attempt raises, never the real one
+    monkeypatch.setattr(ov, "bus_state", real_bus_state)
+    bus.clear()
+    imports = []
+    real_import = __import__
+
+    def spy(name, *a, **k):
+        imports.append(name)
+        return real_import(name, *a, **k)
+    monkeypatch.setattr("builtins.__import__", spy)
+    assert real_load_vgamepad() is None
+    monkeypatch.setattr("builtins.__import__", real_import)
+    assert "vgamepad" not in imports and ov._connected is None
+
+
+def test_uninstalled_bus_drops_the_pad_without_calling_the_driver():
+    state = {"v": "ok"}
+    lib = FakeLib()
+    out = X360Output(1, loader=lambda: lib, send=FakeSend(), ticker=False, bus=lambda: state["v"])
+    out.poll()
+    pad = lib.pads[-1]
+    out.set_monitor((0, 0, 1000, 500))
+    out.move(0, 0)
+    updates = pad.updates
+    state["v"] = "stale"
+    out.poll()
+    assert out.status() == "restart_needed" and out._pad is None
+    out.move(500, 250)
+    out.pad_button("A", True)
+    out.close()
+    out.poll()
+    assert pad.updates == updates and len(lib.pads) == 1  # nothing more reached the driver, no new pad
+
+
+def test_missing_bus_never_plugs_a_pad_and_reports_not_installed():
+    lib = FakeLib()
+    out = X360Output(1, loader=lambda: lib, send=FakeSend(), ticker=False, bus=lambda: "missing")
+    out.poll()
+    assert out.status() == "not_installed" and lib.pads == []
+
+
+def test_close_after_the_bus_vanished_does_not_reset_the_pad():
+    state = {"v": "ok"}
+    lib = FakeLib()
+    out = X360Output(1, loader=lambda: lib, send=FakeSend(), ticker=False, bus=lambda: state["v"])
+    out.poll()
+    pad = lib.pads[-1]
+    updates = pad.updates
+    state["v"] = "missing"
+    out.close()
+    assert pad.updates == updates and out.status() == "not_installed"
+
+
+def test_no_pad_offered_when_the_bus_is_stale(bus, monkeypatch):
+    monkeypatch.setattr(ov, "bus_state", real_bus_state)
+    monkeypatch.setattr(ov, "load_vgamepad", lambda: pytest.fail("vgamepad must not be touched"))
+    ov._connected = frozenset({BUS})
+    bus.clear()
+    assert not vigem_available()
+    bus.add(BUS)  # reinstalled while running: still not offered (the old connection is dead)
+    assert not vigem_available()

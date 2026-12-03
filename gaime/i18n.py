@@ -75,6 +75,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "pad.status": {"pl": "Pad Xbox: {status}", "en": "Xbox pad: {status}"},
     "pad.ok": {"pl": "gotowy", "en": "ready"},
     "pad.free": {"pl": "wolny (podłączany, gdy zakładka ma pistolet)", "en": "free (plugged in when this tab has a gun)"},
+    "pad.restart_needed": {"pl": "ViGEmBus został odinstalowany podczas pracy programu — uruchom program ponownie",
+                           "en": "ViGEmBus was uninstalled while the program was running — restart the program"},
     "pad.not_installed": {"pl": "ViGEmBus nie jest zainstalowany albo nie działa", "en": "ViGEmBus is not installed or not working"},
     "offscreen.pad_hint": {"pl": "Wysyła przycisk Y pada — w emulatorze przypisz go do przeładowania (Reload).",
                            "en": "Sends the pad's Y button — bind it to Reload in the emulator."},
