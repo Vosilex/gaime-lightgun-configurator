@@ -11,3 +11,4 @@ def _no_real_hardware(monkeypatch):
     monkeypatch.setattr(gaime.output_vjoy, "load_vjoy", lambda *a, **k: None)  # never the real vJoy
     import gaime.output_vigem
     monkeypatch.setattr(gaime.output_vigem, "load_vgamepad", lambda: None)  # never a real ViGEm pad
+    monkeypatch.setattr(gaime.output_vigem, "bus_state", lambda: "ok")  # the bus check is tested on its own
