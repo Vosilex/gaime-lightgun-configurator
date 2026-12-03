@@ -969,15 +969,17 @@ def test_velocity_aiming_shown_only_for_xbox_pads_and_applied_at_once(setup, mon
     assert (p.pad_velocity_scale, p.pad_deadzone) == (1.0, 20)
 
 
-def test_gestures_shown_only_for_xbox_pads_off_by_default_and_applied_at_once(setup, monkeypatch):
+def test_gestures_shown_for_pads_and_the_cursor_off_by_default_and_applied_at_once(setup, monkeypatch):
     monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: True)
     w, eng, _, saves = setup
-    tab1 = w.gun_tabs[0]
+    tab1, tab2 = w.gun_tabs
     tab1._load_profile()
-    assert not tab1.gestures_row.isVisibleTo(tab1)
+    assert tab1.gestures_row.isVisibleTo(tab1) and "strzałkę" in tab1.gestures_box.text()  # cursor: arrow keys
+    tab2._load_profile()
+    assert not tab2.gestures_row.isVisibleTo(tab2)  # vJoy: no gestures
     tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
     tab1.output_chosen()
-    assert tab1.gestures_row.isVisibleTo(tab1)
+    assert tab1.gestures_row.isVisibleTo(tab1) and "gałkę" in tab1.gestures_box.text()
     assert not tab1.gestures_box.isChecked() and not tab1.gesture_threshold.isEnabled()
     assert tab1.gesture_threshold.value() == 40
     saves.clear()
@@ -1113,3 +1115,16 @@ def test_start_minimized_box_next_to_autostart_saves_the_choice(setup):
     assert eng.config.start_minimized and saves
     w.minimized_box.setChecked(False)
     assert not eng.config.start_minimized
+
+
+def test_gesture_sweep_time_is_adjustable_with_a_reset(setup):
+    w, eng, _, saves = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    assert tab1.gesture_window.value() == 300 and not tab1.gesture_window.isEnabled()
+    tab1.gestures_box.setChecked(True)
+    saves.clear()
+    tab1.gesture_window.setValue(500)
+    assert eng.config.slots[0].pad_gesture_ms == 500 and saves and tab1.gesture_window_reset.isEnabled()
+    tab1.gesture_window_reset.click()
+    assert eng.config.slots[0].pad_gesture_ms == 300

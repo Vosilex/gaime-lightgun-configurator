@@ -8,7 +8,8 @@ from gaime.constants import INPUTS
 from gaime.geometry import Monitor
 from gaime.hotkey import DEFAULT_HOTKEY, valid_hotkey
 from gaime.i18n import LANGUAGES
-from gaime.pad_gesture import THRESHOLD_DEFAULT, THRESHOLD_MAX, THRESHOLD_MIN
+from gaime.pad_gesture import (THRESHOLD_DEFAULT, THRESHOLD_MAX, THRESHOLD_MIN, WINDOW_DEFAULT_MS, WINDOW_MAX_MS,
+                               WINDOW_MIN_MS)
 from gaime.pad_velocity import DEADZONE_DEFAULT, DEADZONE_MAX, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN
 
 
@@ -110,6 +111,7 @@ class Profile:
     pad_deadzone: int = DEADZONE_DEFAULT  # % of the stick the game ignores
     pad_gestures: bool = False  # Xbox pad output: a fast sweep flicks the other stick (gaime.pad_gesture)
     pad_gesture_pct: int = THRESHOLD_DEFAULT  # % of the screen a sweep must cover
+    pad_gesture_ms: int = WINDOW_DEFAULT_MS  # ... within this time
     calibration_transferred: bool = field(default=False, compare=False)  # active one moved from another monitor
 
     @classmethod
@@ -177,6 +179,12 @@ def valid_pad_deadzone(v) -> int:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return DEADZONE_DEFAULT
     return int(min(max(round(v), 0), DEADZONE_MAX))
+
+
+def valid_pad_gesture_ms(v) -> int:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return WINDOW_DEFAULT_MS
+    return int(min(max(round(v), WINDOW_MIN_MS), WINDOW_MAX_MS))
 
 
 def valid_pad_gesture_pct(v) -> int:
@@ -317,6 +325,7 @@ def _profile_from(d: dict, slot: int) -> Profile:
         pad_deadzone=valid_pad_deadzone(d.get("pad_deadzone", DEADZONE_DEFAULT)),
         pad_gestures=d.get("pad_gestures") is True,
         pad_gesture_pct=valid_pad_gesture_pct(d.get("pad_gesture_pct", THRESHOLD_DEFAULT)),
+        pad_gesture_ms=valid_pad_gesture_ms(d.get("pad_gesture_ms", WINDOW_DEFAULT_MS)),
     )
 
 

@@ -45,3 +45,14 @@ def test_one_sweep_triggers_once_and_the_threshold_applies():
     assert sweep(detector(), 0, (0, 250), (1000, 250), 0.25) == ["right"]  # not again for the rest of the sweep
     assert sweep(detector(pct=20), 0, (400, 250), (600, 250), 0.1) == ["right"]
     assert WINDOW_S == 0.3
+
+
+def test_a_longer_sweep_time_accepts_slower_sweeps():
+    assert sweep(SwipeDetectorAt(40, 200), 0, (100, 250), (900, 250), 0.6) == []  # 40 % needs 0.3 s > 0.2 s
+    assert sweep(SwipeDetectorAt(40, 600), 0, (100, 250), (900, 250), 0.6) == ["right"]
+
+
+def SwipeDetectorAt(pct, window_ms):  # noqa: N802
+    d = SwipeDetector(pct, window_ms)
+    d.set_screen(1000, 500)
+    return d

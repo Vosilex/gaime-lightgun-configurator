@@ -810,8 +810,8 @@ class StickOutput(FakeOutput):
     def set_velocity(self, on, scale, deadzone):
         self.velocity = (on, scale, deadzone)
 
-    def set_gestures(self, on, pct):
-        self.gestures = (on, pct)
+    def set_gestures(self, on, pct, window_ms=300):
+        self.gestures = (on, pct) if window_ms == 300 else (on, pct, window_ms)
 
 
 def test_pad_output_gets_the_tabs_stick_at_start_after_a_swap_and_on_change():

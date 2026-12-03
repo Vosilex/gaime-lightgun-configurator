@@ -354,7 +354,7 @@ class Engine:
         if hasattr(output, "set_velocity"):
             output.set_velocity(profile.pad_velocity, profile.pad_velocity_scale, profile.pad_deadzone)
         if hasattr(output, "set_gestures"):
-            output.set_gestures(profile.pad_gestures, profile.pad_gesture_pct)
+            output.set_gestures(profile.pad_gestures, profile.pad_gesture_pct, profile.pad_gesture_ms)
 
     def set_pad_stick(self, slot: int, side: str) -> None:
         """Which stick of the Xbox pad aims ("left" / "right"); per gun tab, applied at once."""
@@ -363,11 +363,13 @@ class Engine:
             self._apply_pad_stick(self.config.slots[slot], self._slots[slot].output)
         self._on_config_changed()
 
-    def set_pad_gestures(self, slot: int, on: bool, threshold_pct: int) -> None:
-        """Swipe gestures of the Xbox pad (a fast sweep flicks the other stick); applied at once."""
+    def set_pad_gestures(self, slot: int, on: bool, threshold_pct: int, window_ms: int | None = None) -> None:
+        """Swipe gestures (pad: a fast sweep flicks the other stick; cursor: it taps an arrow); applied at once."""
         with self._lock:
             p = self.config.slots[slot]
             p.pad_gestures, p.pad_gesture_pct = on, threshold_pct
+            if window_ms is not None:
+                p.pad_gesture_ms = window_ms
             self._apply_pad_stick(p, self._slots[slot].output)
         self._on_config_changed()
 

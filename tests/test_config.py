@@ -451,3 +451,15 @@ def test_saves_are_forced_to_disk_before_replacing(tmp_path, monkeypatch):
     monkeypatch.setattr(c.os, "fsync", lambda fd: synced.append(fd) or real(fd))
     save(Config(), tmp_path / "config.json")
     assert synced and not (tmp_path / "config.json.tmp").exists()
+
+
+def test_pad_gesture_time_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    assert load(path).slots[0].pad_gesture_ms == 300
+    cfg = Config()
+    cfg.slots[0].pad_gesture_ms = 450
+    save(cfg, path)
+    assert load(path).slots[0].pad_gesture_ms == 450
+    path.write_text(json.dumps({"slots": [{"pad_gesture_ms": 5}, {"pad_gesture_ms": "x"}]}), encoding="utf-8")
+    assert [s.pad_gesture_ms for s in load(path).slots] == [100, 300]

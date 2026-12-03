@@ -7,7 +7,8 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from gaime.pad_gesture import THRESHOLD_DEFAULT, THRESHOLD_MAX, THRESHOLD_MIN
+from gaime.pad_gesture import (THRESHOLD_DEFAULT, THRESHOLD_MAX, THRESHOLD_MIN, WINDOW_DEFAULT_MS, WINDOW_MAX_MS,
+                               WINDOW_MIN_MS)
 from gaime.pad_velocity import DEADZONE_DEFAULT, DEADZONE_MAX, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN
 from gaime.config import (RELATIVE_SCALE_DEFAULT, OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT, TURBO_HZ_DEFAULT, RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
                           TURBO_KINDS, Action, apply_game_monitor, is_joystick, is_vjoy, is_x360, store_calibration,
@@ -155,6 +156,15 @@ class GunTab(QWidget):
         gs.addWidget(self.gesture_threshold)
         self.gesture_threshold_reset = self._reset_button(self.gesture_threshold, THRESHOLD_DEFAULT)
         gs.addWidget(self.gesture_threshold_reset)
+        window_label = QLabel(t("pad.gestures.window"))
+        window_label.setToolTip(t("pad.gestures.window.tip"))
+        gs.addWidget(window_label)
+        self.gesture_window = QSpinBox(minimum=WINDOW_MIN_MS, maximum=WINDOW_MAX_MS, singleStep=50, suffix=" ms")
+        self.gesture_window.setToolTip(t("pad.gestures.window.tip"))
+        self.gesture_window.valueChanged.connect(lambda _v: self.gestures_changed())
+        gs.addWidget(self.gesture_window)
+        self.gesture_window_reset = self._reset_button(self.gesture_window, WINDOW_DEFAULT_MS)
+        gs.addWidget(self.gesture_window_reset)
         gs.addStretch(1)
         gr.addLayout(gs)
         top.addRow(self.gestures_row)
@@ -558,26 +568,33 @@ class GunTab(QWidget):
             widget.blockSignals(False)
         self._enable_velocity_fields(p.pad_velocity, p.pad_velocity_scale, p.pad_deadzone)
 
-    def _enable_gesture_fields(self, on: bool, pct: int) -> None:
+    def _enable_gesture_fields(self, on: bool, pct: int, window_ms: int) -> None:
         self.gesture_threshold.setEnabled(on)
         self.gesture_threshold_reset.setEnabled(on and pct != THRESHOLD_DEFAULT)
+        self.gesture_window.setEnabled(on)
+        self.gesture_window_reset.setEnabled(on and window_ms != WINDOW_DEFAULT_MS)
 
     def gestures_changed(self) -> None:
-        on, pct = self.gestures_box.isChecked(), self.gesture_threshold.value()
-        self._enable_gesture_fields(on, pct)
-        self.engine.set_pad_gestures(self.slot, on, pct)
+        on, pct, window_ms = self.gestures_box.isChecked(), self.gesture_threshold.value(), self.gesture_window.value()
+        self._enable_gesture_fields(on, pct, window_ms)
+        self.engine.set_pad_gestures(self.slot, on, pct, window_ms)
         self.save_config()
 
     def _sync_gestures(self) -> None:
         p = self.profile
-        self.gestures_row.setVisible(is_x360(p.output))
-        for widget in (self.gestures_box, self.gesture_threshold):
+        self.gestures_row.setVisible(is_x360(p.output) or p.output == "cursor")
+        kind = "pad" if is_x360(p.output) else "cursor"
+        self.gestures_box.setText(t(f"{kind}.gestures"))
+        self.gestures_box.setToolTip(t(f"{kind}.gestures.tip"))
+        widgets = (self.gestures_box, self.gesture_threshold, self.gesture_window)
+        for widget in widgets:
             widget.blockSignals(True)
         self.gestures_box.setChecked(p.pad_gestures)
         self.gesture_threshold.setValue(p.pad_gesture_pct)
-        for widget in (self.gestures_box, self.gesture_threshold):
+        self.gesture_window.setValue(p.pad_gesture_ms)
+        for widget in widgets:
             widget.blockSignals(False)
-        self._enable_gesture_fields(p.pad_gestures, p.pad_gesture_pct)
+        self._enable_gesture_fields(p.pad_gestures, p.pad_gesture_pct, p.pad_gesture_ms)
 
     def smoothing_changed(self) -> None:
         self.profile.smoothing = self.smoothing_box.isChecked()
