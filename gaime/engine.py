@@ -416,6 +416,29 @@ class Engine:
             return False
         return self.monitor_for(slot)[1]
 
+    def apply_profile_file(self, slot: int, loaded, pads_available: bool) -> dict:
+        """Apply a loaded profile file (gaime.profile_file) to `slot` at once: output kind first (swapping with the
+        other tab like a manual choice), then the mapping panel and the aiming options.
+        Returns {"output", "pad_missing", "dropped"} for the tab to report."""
+        from gaime import profile_file
+        with self._lock:
+            spec = profile_file.pick_output(loaded.kind, slot, self.config.slots, pads_available)
+        if spec is not None and spec != self.config.slots[slot].output:
+            self.set_output(slot, spec)
+        with self._lock:
+            p = self.config.slots[slot]
+            fields, dropped = profile_file.resolve(loaded, p.output, slot)
+            for k, v in fields.items():
+                setattr(p, k, v)
+            self._release_slot(slot)
+            sl = self._slots[slot]
+            sl.mapper, sl.monitor_rect = None, None
+            self._apply_pad_stick(p, sl.output)  # smoothing is read from the profile on every sample
+        if self.config.slots[slot].output == "cursor":
+            self.set_cursor_mode(loaded.cursor_relative, loaded.relative_scale)
+        self._on_config_changed()
+        return {"output": self.config.slots[slot].output, "pad_missing": spec is None, "dropped": dropped}
+
     def profile_changed(self, slot: int) -> None:
         with self._lock:
             self._release_slot(slot)

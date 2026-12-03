@@ -988,3 +988,33 @@ def test_gestures_shown_only_for_xbox_pads_off_by_default_and_applied_at_once(se
     assert eng.config.slots[0].pad_gesture_pct == 25 and tab1.gesture_threshold_reset.isEnabled()
     tab1.gesture_threshold_reset.click()
     assert eng.config.slots[0].pad_gesture_pct == 40
+
+
+def test_profile_file_save_and_load_from_the_tab(setup, monkeypatch, tmp_path):
+    w, eng, _, saves = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    path = str(tmp_path / "gra")
+    monkeypatch.setattr("gaime.ui.gun_tab.QFileDialog.getSaveFileName", lambda *a, **k: (path, ""))
+    monkeypatch.setattr("gaime.ui.gun_tab.QFileDialog.getOpenFileName", lambda *a, **k: (path + ".json", ""))
+    monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: True)
+    choose(tab1, "B", "Strzał poza ekran")  # an unsaved edit is what the file gets
+    tab1.save_profile_file()
+    assert (tmp_path / "gra.json").exists() and "gra" in tab1.profile_note.text()
+    tab1.cancel_mapping()
+    assert eng.config.slots[0].mapping["B"].kind != "offscreen"
+    saves.clear()
+    tab1.load_profile_file()
+    assert eng.config.slots[0].mapping["B"].kind == "offscreen" and saves  # applied at once
+    assert not tab1.save_button.isEnabled() and "Wczytano" in tab1.profile_note.text()
+
+
+def test_loading_a_wrong_file_shows_an_error_and_changes_nothing(setup, monkeypatch, tmp_path):
+    w, eng, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    bad = tmp_path / "x.json"
+    bad.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr("gaime.ui.gun_tab.QFileDialog.getOpenFileName", lambda *a, **k: (str(bad), ""))
+    before = dict(eng.config.slots[0].mapping)
+    tab1.load_profile_file()
+    assert "nie jest plik" in tab1.profile_note.text() and eng.config.slots[0].mapping == before
