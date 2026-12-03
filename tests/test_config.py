@@ -406,3 +406,48 @@ def test_start_minimized_roundtrip(tmp_path):
     assert load(path).start_minimized is True
     path.write_text(json.dumps({"start_minimized": "yes"}), encoding="utf-8")
     assert load(path).start_minimized is False
+
+
+def _calibrated():
+    from gaime.config import store_calibration
+    from gaime.geometry import Monitor
+    cfg = Config()
+    store_calibration(cfg.slots[0], Monitor("DISPLAY1", 0, 0, 1920, 1080, True), [[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]])
+    return cfg
+
+
+def test_zeroed_config_after_a_crash_falls_back_to_the_previous_save(tmp_path):
+    p = tmp_path / "config.json"
+    save(_calibrated(), p)
+    cfg2 = _calibrated()
+    cfg2.language = "en"
+    save(cfg2, p)  # the first save becomes .bak
+    assert (tmp_path / "config.json.bak").exists()
+    p.write_bytes(b"\x00" * 5412)  # what a power loss left behind
+    loaded = load(p)
+    assert loaded.slots[0].calibration is not None and loaded.language == "pl"  # the previous save
+    assert (tmp_path / "config.json.bad").read_bytes() == b"\x00" * 5412
+
+
+def test_broken_config_and_backup_give_defaults(tmp_path):
+    p = tmp_path / "config.json"
+    p.write_bytes(b"\xff\xfe garbage")
+    (tmp_path / "config.json.bak").write_text("[]", encoding="utf-8")
+    assert load(p) == Config()
+
+
+def test_backup_alone_is_used(tmp_path):
+    p = tmp_path / "config.json"
+    save(_calibrated(), p)
+    save(_calibrated(), p)
+    p.unlink()  # e.g. renamed to .bad by an earlier start
+    assert load(p).slots[0].calibration is not None
+
+
+def test_saves_are_forced_to_disk_before_replacing(tmp_path, monkeypatch):
+    import gaime.config as c
+    synced = []
+    real = c.os.fsync
+    monkeypatch.setattr(c.os, "fsync", lambda fd: synced.append(fd) or real(fd))
+    save(Config(), tmp_path / "config.json")
+    assert synced and not (tmp_path / "config.json.tmp").exists()
