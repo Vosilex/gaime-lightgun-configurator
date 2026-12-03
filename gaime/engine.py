@@ -434,7 +434,7 @@ class Engine:
             sl = self._slots[slot]
             sl.mapper, sl.monitor_rect = None, None
             self._apply_pad_stick(p, sl.output)  # smoothing is read from the profile on every sample
-        if self.config.slots[slot].output == "cursor":
+        if self.config.slots[slot].output == "cursor" and loaded.cursor_relative is not None:
             self.set_cursor_mode(loaded.cursor_relative, loaded.relative_scale)
         self._on_config_changed()
         return {"output": self.config.slots[slot].output, "pad_missing": spec is None, "dropped": dropped}

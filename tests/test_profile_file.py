@@ -61,7 +61,7 @@ def test_bad_values_are_validated(tmp_path):
     path.write_text(json.dumps({"gaime_profile": 1, "output": "laser", "turbo_hz": 999, "pad_deadzone": "x",
                                 "mapping": {"A": {"kind": "mouse", "value": "nose"}}}), encoding="utf-8")
     loaded = pf.read(path)
-    assert loaded.kind == "cursor"
+    assert loaded.kind is None  # unknown output: the tab keeps its own
     fields, _ = pf.resolve(loaded, "cursor", 0)
     assert fields["mapping"]["A"] == Action("none") and fields["pad_deadzone"] == 20 and fields["turbo_hz"] <= 30
 

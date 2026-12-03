@@ -203,6 +203,25 @@ class GunTab(QWidget):
         row.addWidget(self.cal_button, 0, Qt.AlignVCenter)
         lay.addWidget(cal)
 
+        prof = QGroupBox(t("profile"))  # the whole tab configuration to / from a file (e.g. one file per game)
+        pv = QVBoxLayout(prof)
+        prow = QHBoxLayout()
+        self.profile_save_button = QPushButton(t("profile.save"))
+        self.profile_save_button.setToolTip(t("profile.save.tip"))
+        self.profile_save_button.clicked.connect(lambda _c=False: self.save_profile_file())
+        prow.addWidget(self.profile_save_button)
+        self.profile_load_button = QPushButton(t("profile.load"))
+        self.profile_load_button.setToolTip(t("profile.load.tip"))
+        self.profile_load_button.clicked.connect(lambda _c=False: self.load_profile_file())
+        prow.addWidget(self.profile_load_button)
+        prow.addStretch(1)
+        pv.addLayout(prow)
+        self.profile_note = QLabel()
+        self.profile_note.setWordWrap(True)
+        self.profile_note.setVisible(False)
+        pv.addWidget(self.profile_note)
+        lay.addWidget(prof)
+
         mp = self.mapping_group = QGroupBox(t("mapping"))
         f = QFormLayout(mp)
         self.combos: dict[str, QComboBox] = {}
@@ -242,14 +261,14 @@ class GunTab(QWidget):
             row.addWidget(reset)
             f.addRow(t(key), row)
         buttons = QHBoxLayout()
-        self.profile_save_button = QPushButton(t("profile.save"))
-        self.profile_save_button.setToolTip(t("profile.save.tip"))
-        self.profile_save_button.clicked.connect(lambda _c=False: self.save_profile_file())
-        buttons.addWidget(self.profile_save_button)
-        self.profile_load_button = QPushButton(t("profile.load"))
-        self.profile_load_button.setToolTip(t("profile.load.tip"))
-        self.profile_load_button.clicked.connect(lambda _c=False: self.load_profile_file())
-        buttons.addWidget(self.profile_load_button)
+        self.mapping_save_file_button = QPushButton(t("mapping.file_save"))
+        self.mapping_save_file_button.setToolTip(t("mapping.file_save.tip"))
+        self.mapping_save_file_button.clicked.connect(lambda _c=False: self.save_mapping_file())
+        buttons.addWidget(self.mapping_save_file_button)
+        self.mapping_load_file_button = QPushButton(t("mapping.file_load"))
+        self.mapping_load_file_button.setToolTip(t("mapping.file_load.tip"))
+        self.mapping_load_file_button.clicked.connect(lambda _c=False: self.load_mapping_file())
+        buttons.addWidget(self.mapping_load_file_button)
         buttons.addStretch(1)
         self.cancel_button = QPushButton(t("mapping.cancel"))
         self.cancel_button.clicked.connect(self.cancel_mapping)
@@ -258,10 +277,10 @@ class GunTab(QWidget):
         self.save_button.clicked.connect(self.save_mapping)
         buttons.addWidget(self.save_button)
         f.addRow(buttons)
-        self.profile_note = QLabel()
-        self.profile_note.setWordWrap(True)
-        self.profile_note.setVisible(False)
-        f.addRow(self.profile_note)
+        self.mapping_note = QLabel()
+        self.mapping_note.setWordWrap(True)
+        self.mapping_note.setVisible(False)
+        f.addRow(self.mapping_note)
         self.driver_info = QLabel()
         self.driver_info.setWordWrap(True)
         self.driver_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -330,10 +349,73 @@ class GunTab(QWidget):
         self._changed()
 
     # profile files ------------------------------------------------------------------------
+    @staticmethod
+    def _message(label: QLabel, text: str, error: bool = False) -> None:
+        label.setStyleSheet("color:#c33;" if error else "color:#888;")
+        label.setText(text)
+        label.setVisible(bool(text))
+
     def _profile_message(self, text: str, error: bool = False) -> None:
-        self.profile_note.setStyleSheet("color:#c33;" if error else "color:#888;")
-        self.profile_note.setText(text)
-        self.profile_note.setVisible(bool(text))
+        self._message(self.profile_note, text, error)
+
+    def _shown_profile(self):
+        """The tab's profile as shown: unsaved mapping edits included."""
+        st = self._mapping_state()
+        return replace(self.profile, mapping=dict(st["mapping"]), offscreen_hold_ms=st["hold"],
+                       offscreen_settle_ms=st["settle"], turbo=list(st["turbo"]), turbo_hz=st["turbo_hz"])
+
+    def _ask_save_path(self, title: str) -> Path | None:
+        path, _ = QFileDialog.getSaveFileName(self, title, self._profile_dialog_dir(), t("profile.filter"))
+        if not path:
+            return None
+        return Path(path) if Path(path).suffix.lower() == ".json" else Path(path + ".json")
+
+    def _ask_load(self, title: str, label: QLabel):
+        """(path, loaded file) or None (cancelled, or an error shown in `label`)."""
+        path, _ = QFileDialog.getOpenFileName(self, title, self._profile_dialog_dir(), t("profile.filter"))
+        if not path:
+            return None
+        try:
+            return Path(path), profile_file.read(Path(path))
+        except profile_file.ProfileFileError as e:
+            msg = t("profile.not_profile") if "not a GAIME" in str(e) else str(e)
+            self._message(label, t("profile.error", error=msg), error=True)
+            return None
+
+    def save_mapping_file(self) -> None:
+        """Save only the mapping panel (as shown, unsaved edits included)."""
+        path = self._ask_save_path(t("mapping.file_save"))
+        if path is None:
+            return
+        try:
+            profile_file.write(path, profile_file.export_mapping(self._shown_profile()))
+        except OSError as e:
+            self._message(self.mapping_note, t("profile.error", error=e), error=True)
+            return
+        self._message(self.mapping_note, t("profile.saved", name=path.stem))
+
+    def load_mapping_file(self) -> None:
+        """Load the mapping (from a mapping or a profile file) as unsaved edits: Save applies it, Cancel undoes it."""
+        got = self._ask_load(t("mapping.file_load"), self.mapping_note)
+        if got is None:
+            return
+        path, loaded = got
+        fields, dropped = profile_file.resolve(loaded, self.profile.output, self.slot, profile_file.MAPPING_FIELDS)
+        if not fields:
+            self._message(self.mapping_note, t("mapping.file_none"), error=True)
+            return
+        st = dict(self._mapping_state())
+        mapping = fields.get("mapping", st["mapping"])
+        st.update(mapping=dict(mapping), hold=fields.get("offscreen_hold_ms", st["hold"]),
+                  settle=fields.get("offscreen_settle_ms", st["settle"]), turbo_hz=fields.get("turbo_hz", st["turbo_hz"]))
+        turbo = fields.get("turbo", st["turbo"])
+        st["turbo"] = [n for n in INPUTS if n in turbo and mapping[n].kind in TURBO_KINDS]
+        self._set_draft(st)
+        self._load_profile()
+        lines = [t("mapping.file_loaded", name=path.stem)]
+        if dropped:
+            lines.append(t("profile.dropped", n=dropped))
+        self._message(self.mapping_note, " ".join(lines), error=bool(dropped))
 
     def _profile_dialog_dir(self) -> str:
         d = profile_file.default_dir()
@@ -345,15 +427,11 @@ class GunTab(QWidget):
 
     def save_profile_file(self) -> None:
         """Save what the tab shows (unsaved mapping edits included) to a file."""
-        path, _ = QFileDialog.getSaveFileName(self, t("profile.save"), self._profile_dialog_dir(), t("profile.filter"))
-        if not path:
+        path = self._ask_save_path(t("profile.save"))
+        if path is None:
             return
-        path = Path(path) if Path(path).suffix.lower() == ".json" else Path(path + ".json")
-        st = self._mapping_state()
-        shown = replace(self.profile, mapping=dict(st["mapping"]), offscreen_hold_ms=st["hold"],
-                        offscreen_settle_ms=st["settle"], turbo=list(st["turbo"]), turbo_hz=st["turbo_hz"])
         try:
-            profile_file.write(path, profile_file.export(shown, self.engine.config))
+            profile_file.write(path, profile_file.export(self._shown_profile(), self.engine.config))
         except OSError as e:
             self._profile_message(t("profile.error", error=e), error=True)
             return
@@ -361,20 +439,15 @@ class GunTab(QWidget):
 
     def load_profile_file(self) -> None:
         """Load a profile file into this tab and apply it at once (unsaved mapping edits are dropped)."""
-        path, _ = QFileDialog.getOpenFileName(self, t("profile.load"), self._profile_dialog_dir(), t("profile.filter"))
-        if not path:
+        got = self._ask_load(t("profile.load"), self.profile_note)
+        if got is None:
             return
-        try:
-            loaded = profile_file.read(Path(path))
-        except profile_file.ProfileFileError as e:
-            msg = t("profile.not_profile") if "not a GAIME" in str(e) else str(e)
-            self._profile_message(t("profile.error", error=msg), error=True)
-            return
+        path, loaded = got
         self._draft = None
         result = self.engine.apply_profile_file(self.slot, loaded, vigem_available())
         self.save_config()
         self._load_profile()
-        lines = [t("profile.loaded", name=Path(path).stem)]
+        lines = [t("profile.loaded", name=path.stem)]
         if result["pad_missing"]:
             lines.append(t("profile.pad_missing"))
         if result["dropped"]:

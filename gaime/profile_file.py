@@ -4,6 +4,9 @@ A file holds the button mapping panel (mapping, turbo, offscreen timings), the o
 Xbox pad, not the device number: loading keeps the tab's own device where it can) and the aiming options (pad
 stick, velocity aiming, gestures, smoothing, relative mouse). Calibration, monitor and the chosen gun stay with the
 tab: they belong to the machine, not to the game.
+
+A mapping file is the same format with only the mapping panel's fields. Loading applies only the fields a file
+has: a mapping file loaded as a profile changes only the mapping, and the mapping can be taken from a full profile.
 """
 import json
 import os
@@ -15,8 +18,9 @@ from gaime.config import (VJOY_MAX_DEVICES, X360_MAX_PADS, Config, Profile, _pro
 
 FORMAT = 1
 KINDS = ("cursor", "vjoy", "x360")
-FIELDS = ("mapping", "offscreen_hold_ms", "offscreen_settle_ms", "turbo", "turbo_hz", "smoothing", "smoothing_strength",
-          "pad_stick", "pad_velocity", "pad_velocity_scale", "pad_deadzone", "pad_gestures", "pad_gesture_pct")
+MAPPING_FIELDS = ("mapping", "offscreen_hold_ms", "offscreen_settle_ms", "turbo", "turbo_hz")
+FIELDS = MAPPING_FIELDS + ("smoothing", "smoothing_strength", "pad_stick", "pad_velocity", "pad_velocity_scale",
+                           "pad_deadzone", "pad_gestures", "pad_gesture_pct")
 
 
 class ProfileFileError(Exception):
@@ -32,9 +36,16 @@ def output_kind(output: str) -> str:
 
 
 def export(p: Profile, cfg: Config) -> dict:
+    """The full profile: mapping panel, output kind and aiming options."""
     d = asdict(p)
     return {"gaime_profile": FORMAT, "output": output_kind(p.output), **{k: d[k] for k in FIELDS},
             "cursor_relative": cfg.cursor_relative, "relative_scale": cfg.relative_scale}
+
+
+def export_mapping(p: Profile) -> dict:
+    """Only the mapping panel (buttons, turbo, offscreen timings)."""
+    d = asdict(p)
+    return {"gaime_profile": FORMAT, **{k: d[k] for k in MAPPING_FIELDS}}
 
 
 def write(path: Path, data: dict) -> None:
@@ -47,9 +58,9 @@ def write(path: Path, data: dict) -> None:
 
 @dataclass
 class LoadedProfile:
-    kind: str
+    kind: str | None  # None: the file has no output (a mapping file): the tab keeps its own
     raw: dict  # the file's fields; validated against the output they are applied to (resolve())
-    cursor_relative: bool
+    cursor_relative: bool | None  # None: not in the file
     relative_scale: float
 
 
@@ -60,15 +71,18 @@ def read(path: Path) -> LoadedProfile:
         raise ProfileFileError(str(e)) from e
     if not isinstance(d, dict) or d.get("gaime_profile") != FORMAT:
         raise ProfileFileError("not a GAIME profile file")
-    kind = d.get("output") if d.get("output") in KINDS else "cursor"
-    return LoadedProfile(kind, {k: d[k] for k in FIELDS if k in d}, d.get("cursor_relative") is True,
+    kind = d.get("output") if d.get("output") in KINDS else None
+    relative = (d.get("cursor_relative") is True) if "cursor_relative" in d else None
+    return LoadedProfile(kind, {k: d[k] for k in FIELDS if k in d}, relative,
                          valid_relative_scale(d.get("relative_scale", 1.0)))
 
 
-def pick_output(kind: str, slot: int, slots: list[Profile], pads_available: bool) -> str | None:
+def pick_output(kind: str | None, slot: int, slots: list[Profile], pads_available: bool) -> str | None:
     """The output this tab gets for a profile of `kind`: its own device if it already has one of that kind, else
     the first one no other tab uses. None: an Xbox pad without ViGEmBus (the tab keeps its output)."""
     current = slots[slot].output
+    if kind is None:
+        return current
     if kind == "cursor":
         return "cursor"
     if output_kind(current) == kind:
@@ -80,11 +94,14 @@ def pick_output(kind: str, slot: int, slots: list[Profile], pads_available: bool
     return next((f"{kind}:{n}" for n in range(1, count + 1) if f"{kind}:{n}" not in used), f"{kind}:1")
 
 
-def resolve(loaded: LoadedProfile, output: str, slot: int) -> tuple[dict, int]:
-    """The profile fields validated for `output`, and how many button actions that output cannot do (dropped)."""
+def resolve(loaded: LoadedProfile, output: str, slot: int, only=FIELDS) -> tuple[dict, int]:
+    """The file's fields (those in `only`) validated for `output`, and how many button actions that output cannot
+    do (dropped)."""
     p = _profile_from({**loaded.raw, "output": output}, slot)
-    wanted = sum(1 for v in (loaded.raw.get("mapping") or {}).values() if isinstance(v, dict) and v.get("kind") != "none")
-    kept = sum(1 for a in p.mapping.values() if a.kind != "none")
-    fields = {k: getattr(p, k) for k in FIELDS}
-    fields["turbo"] = [n for n in fields["turbo"] if n in p.mapping]
-    return fields, max(wanted - kept, 0)
+    fields = {k: getattr(p, k) for k in only if k in loaded.raw}
+    dropped = 0
+    if "mapping" in fields:
+        raw = loaded.raw["mapping"] if isinstance(loaded.raw["mapping"], dict) else {}
+        wanted = sum(1 for k, v in raw.items() if k in p.mapping and isinstance(v, dict) and v.get("kind") != "none")
+        dropped = max(wanted - sum(1 for a in p.mapping.values() if a.kind != "none"), 0)
+    return fields, dropped

@@ -1018,3 +1018,70 @@ def test_loading_a_wrong_file_shows_an_error_and_changes_nothing(setup, monkeypa
     before = dict(eng.config.slots[0].mapping)
     tab1.load_profile_file()
     assert "nie jest plik" in tab1.profile_note.text() and eng.config.slots[0].mapping == before
+
+
+def _dialogs(monkeypatch, save_to=None, open_from=None):
+    if save_to is not None:
+        monkeypatch.setattr("gaime.ui.gun_tab.QFileDialog.getSaveFileName", lambda *a, **k: (str(save_to), ""))
+    if open_from is not None:
+        monkeypatch.setattr("gaime.ui.gun_tab.QFileDialog.getOpenFileName", lambda *a, **k: (str(open_from), ""))
+
+
+def test_profile_buttons_sit_outside_the_mapping_panel(setup):
+    w, _, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    assert tab1.profile_save_button.text() == "Zapisz profil" and tab1.profile_load_button.text() == "Wczytaj profil"
+    assert not tab1.mapping_group.isAncestorOf(tab1.profile_save_button)
+    assert tab1.mapping_group.isAncestorOf(tab1.mapping_save_file_button)
+    assert tab1.mapping_load_file_button.text() == "Wczytaj z pliku…"
+
+
+def test_mapping_file_holds_only_the_mapping_and_loads_as_unsaved_edits(setup, monkeypatch, tmp_path):
+    import json
+    w, eng, _, saves = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    path = tmp_path / "mapa.json"
+    _dialogs(monkeypatch, save_to=path, open_from=path)
+    choose(tab1, "B", "Strzał poza ekran")
+    tab1.save_mapping_file()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["mapping"]["B"]["kind"] == "offscreen" and "output" not in data and "pad_velocity" not in data
+    tab1.cancel_mapping()
+    saves.clear()
+    tab1.load_mapping_file()
+    assert eng.config.slots[0].mapping["B"].kind != "offscreen" and not saves  # not applied yet
+    assert tab1.save_button.isEnabled() and tab1.cancel_button.isEnabled() and "Zapisz" in tab1.mapping_note.text()
+    tab1.save_mapping()
+    assert eng.config.slots[0].mapping["B"].kind == "offscreen"
+
+
+def test_mapping_loaded_from_a_full_profile_keeps_the_output(setup, monkeypatch, tmp_path):
+    from gaime import profile_file as pf
+    from gaime.config import Action, Profile, default_mapping
+    w, eng, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    path = tmp_path / "pad.json"
+    pad = Profile(output="x360:1", mapping={**default_mapping("x360:1"), "B": Action("key", "20")}, pad_velocity=True)
+    pf.write(path, pf.export(pad, eng.config))
+    _dialogs(monkeypatch, open_from=path)
+    tab1.load_mapping_file()
+    assert eng.config.slots[0].output == "cursor" and not eng.config.slots[0].pad_velocity
+    assert tab1._draft["mapping"]["B"] == Action("key", "20") and "brak" in tab1.mapping_note.text()
+    tab1.cancel_mapping()
+    assert tab1._draft is None
+
+
+def test_a_mapping_file_loaded_as_a_profile_changes_only_the_mapping(setup, monkeypatch, tmp_path):
+    from gaime import profile_file as pf
+    from gaime.config import Action, Profile, default_mapping
+    w, eng, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    eng.config.slots[0].smoothing = True
+    path = tmp_path / "mapa.json"
+    pf.write(path, pf.export_mapping(Profile(mapping={**default_mapping(), "A": Action("key", "41")})))
+    _dialogs(monkeypatch, open_from=path)
+    tab1.load_profile_file()
+    p = eng.config.slots[0]
+    assert p.mapping["A"] == Action("key", "41") and p.output == "cursor" and p.smoothing
