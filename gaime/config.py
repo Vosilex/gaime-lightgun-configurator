@@ -347,13 +347,49 @@ def _migrated_profile(profiles: list) -> list:
     return list(pick)
 
 
+def backup_path(path: Path) -> Path:
+    return path.with_name(path.name + ".bak")
+
+
+def write_durable(path: Path, text: str, backup: bool = False) -> None:
+    """Write `text` so a crash or power loss leaves either the old file or the new one, never a broken one: the data
+    is forced to disk (fsync) before the new file replaces the old. With backup, the old file is kept as .bak."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    if backup and path.exists():
+        os.replace(path, backup_path(path))  # the previous save, already on disk
+    os.replace(tmp, path)
+
+
 def load(path: Path) -> Config:
-    if not path.exists():
+    """The saved settings. A broken file (e.g. zeros after a crash) is kept as .bad and the previous save (.bak)
+    is used instead; defaults only when neither can be read."""
+    if not path.exists() and not backup_path(path).exists():
         return Config()
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        return Config()
+    for candidate in (path, backup_path(path)):
+        if not candidate.exists():
+            continue
+        try:
+            text = candidate.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            cfg = None
+        else:
+            cfg = _parse(text)
+        if cfg is not None:
+            return cfg
+        if candidate == path:
+            try:
+                os.replace(path, path.with_name(path.name + ".bad"))
+            except OSError:
+                pass
+    return Config()
+
+
+def _parse(text: str) -> "Config | None":
     try:
         d = json.loads(text)
         raw = d["slots"] if "slots" in d else _migrated_profile(d.get("profiles", []))
@@ -379,8 +415,7 @@ def load(path: Path) -> Config:
         apply_game_monitor(cfg)
         return cfg
     except (ValueError, KeyError, TypeError, AttributeError):
-        os.replace(path, path.with_name(path.name + ".bad"))
-        return Config()
+        return None
 
 
 def save(cfg: Config, path: Path) -> None:
@@ -392,6 +427,4 @@ def save(cfg: Config, path: Path) -> None:
             "cursor_paused": cfg.cursor_paused, "camera_resolution": list(cfg.camera_resolution),
             "game_monitor": asdict(cfg.game_monitor) if cfg.game_monitor else None,
             "slots": [{k: v for k, v in asdict(p).items() if k != "calibration_transferred"} for p in cfg.slots]}
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    write_durable(path, json.dumps(data, indent=2, ensure_ascii=False), backup=True)

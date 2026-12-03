@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from gaime.config import (VJOY_MAX_DEVICES, X360_MAX_PADS, Config, Profile, _profile_from, is_vjoy, is_x360,
-                          valid_relative_scale)
+                          valid_relative_scale, write_durable)
 
 FORMAT = 1
 KINDS = ("cursor", "vjoy", "x360")
@@ -51,9 +51,7 @@ def export_mapping(p: Profile) -> dict:
 def write(path: Path, data: dict) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    write_durable(path, json.dumps(data, indent=2, ensure_ascii=False))
 
 
 @dataclass
