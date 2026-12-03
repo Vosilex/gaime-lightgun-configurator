@@ -128,6 +128,7 @@ def _default_slots() -> list[Profile]:
 class Config:
     slots: list[Profile] = field(default_factory=_default_slots)
     autostart: bool = False
+    start_minimized: bool = False  # start hidden in the tray instead of opening the settings window
     language: str = "pl"
     notifications: bool = True
     last_tab: int = 0  # settings window tab shown last
@@ -365,6 +366,7 @@ def load(path: Path) -> Config:
             next((s.calibrations[-1].monitor for s in slots if s.calibrations), None))
         lang = d.get("language", "pl")
         cfg = Config(slots=slots, autostart=bool(d.get("autostart", False)),
+                      start_minimized=d.get("start_minimized") is True,
                       language=lang if lang in LANGUAGES else "pl",
                       notifications=bool(d.get("notifications", True)),
                       last_tab=d["last_tab"] if isinstance(d.get("last_tab"), int) else 0,
@@ -383,7 +385,7 @@ def load(path: Path) -> Config:
 
 def save(cfg: Config, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = {"autostart": cfg.autostart, "language": cfg.language, "notifications": cfg.notifications,
+    data = {"autostart": cfg.autostart, "start_minimized": cfg.start_minimized, "language": cfg.language, "notifications": cfg.notifications,
             "last_tab": cfg.last_tab,
             "pause_hotkey": list(cfg.pause_hotkey),
             "cursor_relative": cfg.cursor_relative, "relative_scale": cfg.relative_scale,

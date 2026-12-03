@@ -1103,3 +1103,13 @@ def test_file_messages_hide_after_a_few_seconds(setup, monkeypatch, tmp_path):
     tab1.load_mapping_file()
     timer = tab1.mapping_note.property("hide_timer")
     assert tab1.mapping_note.isVisibleTo(tab1) and timer.interval() == gun_tab.WARNING_S * 1000
+
+
+def test_start_minimized_box_next_to_autostart_saves_the_choice(setup):
+    w, eng, _, saves = setup
+    assert w.minimized_box.text() == "Uruchom zminimalizowany" and not w.minimized_box.isChecked()
+    saves.clear()
+    w.minimized_box.setChecked(True)
+    assert eng.config.start_minimized and saves
+    w.minimized_box.setChecked(False)
+    assert not eng.config.start_minimized
