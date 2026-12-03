@@ -1085,3 +1085,21 @@ def test_a_mapping_file_loaded_as_a_profile_changes_only_the_mapping(setup, monk
     tab1.load_profile_file()
     p = eng.config.slots[0]
     assert p.mapping["A"] == Action("key", "41") and p.output == "cursor" and p.smoothing
+
+
+def test_file_messages_hide_after_a_few_seconds(setup, monkeypatch, tmp_path):
+    from gaime.ui import gun_tab
+    w, _, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    _dialogs(monkeypatch, save_to=tmp_path / "p.json")
+    tab1.save_profile_file()
+    timer = tab1.profile_note.property("hide_timer")
+    assert tab1.profile_note.isVisibleTo(tab1) and timer.isActive() and timer.interval() == gun_tab.MESSAGE_S * 1000
+    timer.timeout.emit()
+    assert not tab1.profile_note.isVisibleTo(tab1)
+    bad = tmp_path / "x.json"
+    bad.write_text("{}", encoding="utf-8")
+    _dialogs(monkeypatch, open_from=bad)
+    tab1.load_mapping_file()
+    timer = tab1.mapping_note.property("hide_timer")
+    assert tab1.mapping_note.isVisibleTo(tab1) and timer.interval() == gun_tab.WARNING_S * 1000

@@ -3,7 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
@@ -23,6 +23,8 @@ from gaime.ui.calibration_window import CalibrationWindow
 from gaime.ui.labels import CHOICES, action_label, input_label, key_choice, port_label
 from gaime.winusb_keys import is_winusb
 
+MESSAGE_S = 4  # "profile saved / loaded" stays this long
+WARNING_S = 10  # errors and "loaded, but ..." warnings stay longer
 STATE_COLOR = {"active": "#2e7d32", "connecting": "#f9a825", "needs_replug": "#c62828",
                "disconnected": "#757575", "released": "#757575", "unassigned": "#757575"}
 
@@ -351,9 +353,16 @@ class GunTab(QWidget):
     # profile files ------------------------------------------------------------------------
     @staticmethod
     def _message(label: QLabel, text: str, error: bool = False) -> None:
+        """Show a file message for a few seconds (warnings and errors longer)."""
         label.setStyleSheet("color:#c33;" if error else "color:#888;")
         label.setText(text)
         label.setVisible(bool(text))
+        timer = label.property("hide_timer")
+        if timer is None:
+            timer = QTimer(label, singleShot=True)
+            timer.timeout.connect(lambda: label.setVisible(False))
+            label.setProperty("hide_timer", timer)
+        timer.start(round((WARNING_S if error else MESSAGE_S) * 1000))
 
     def _profile_message(self, text: str, error: bool = False) -> None:
         self._message(self.profile_note, text, error)
