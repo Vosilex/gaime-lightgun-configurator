@@ -173,3 +173,64 @@ def test_existing_devices():
     assert existing_devices(dll=Dll()) == [1, 3]
     assert existing_devices(dll=FakeVJoyDll(enabled=False)) == []
     assert existing_devices(loader=lambda: None) == []
+
+
+class Clock:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+class FakeTimer:
+    made = []
+
+    def __init__(self, delay, fn):
+        self.delay, self.fn, self.cancelled = delay, fn, False
+        FakeTimer.made.append(self)
+
+    def start(self):
+        pass
+
+    def cancel(self):
+        self.cancelled = True
+
+
+def gesture_vjoy(dll=None):
+    clock, send = Clock(), FakeSend()
+    o = VJoyOutput(1, dll=dll or FakeVJoyDll(), send=send, clock=clock, timer=FakeTimer)
+    o.poll()
+    o.set_monitor((0, 0, 1000, 500))
+    o.set_gestures(True, 40, 300)
+    return o, clock, send
+
+
+def sweep_up(o, clock):
+    for i in range(31):
+        o.move(500, 450 - 400 * i / 30)
+        clock.t += 0.005
+
+
+def test_vjoy_swipe_taps_an_arrow_key_and_still_moves_the_axes():
+    o, clock, send = gesture_vjoy()
+    sweep_up(o, clock)
+    assert send.calls == [("key", 0x26, True)]  # up arrow
+    FakeTimer.made[-1].fn()
+    assert send.calls[-1] == ("key", 0x26, False)
+    assert axes(o._dll)  # the aim still went to the axes
+
+
+def test_vjoy_gestures_off_by_default_and_close_releases_a_held_arrow():
+    o, _ = ready()
+    assert o.gestures is None
+    o, clock, send = gesture_vjoy()
+    sweep_up(o, clock)
+    o.close()
+    assert send.calls == [("key", 0x26, True), ("key", 0x26, False)]
+
+
+def test_vjoy_gestures_work_without_the_vjoy_device():
+    o, clock, send = gesture_vjoy(FakeVJoyDll(enabled=False))
+    sweep_up(o, clock)
+    assert send.calls[0] == ("key", 0x26, True)

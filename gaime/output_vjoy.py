@@ -5,6 +5,11 @@ Uses the vJoyInterface.dll installed with vJoy (not bundled: it must match the i
 import ctypes
 import logging
 import os
+import threading
+import time
+
+from gaime.arrow_gestures import ArrowGestures
+from gaime.pad_gesture import WINDOW_DEFAULT_MS
 
 log = logging.getLogger(__name__)
 
@@ -51,8 +56,10 @@ def existing_devices(dll=None, loader=None) -> list[int]:
 
 class VJoyOutput:
     offscreen_needs_move = False  # the axes cover exactly the screen: offscreen = a dedicated button
-    def __init__(self, device_id: int = 1, dll=None, send=None, loader=None):
+    def __init__(self, device_id: int = 1, dll=None, send=None, loader=None, clock=time.monotonic,
+                 timer=threading.Timer):
         self.device_id = device_id
+        self._arrows = ArrowGestures(lambda vk, down: self.key(vk, down), clock, timer)
         self._dll = dll
         self._loader = (loader or (lambda: load_vjoy())) if dll is None else None
         self._send = send
@@ -106,10 +113,19 @@ class VJoyOutput:
     def _axis(self, p: float, origin: int, size: int) -> int:
         return min(max(round((p - origin) / max(size - 1, 1) * AXIS_MAX), 0), AXIS_MAX)
 
+    def set_gestures(self, on: bool, threshold_pct: int, window_ms: int = WINDOW_DEFAULT_MS) -> None:
+        """Swipe gestures on/off: a fast sweep of the gun taps the arrow key in its direction."""
+        self._arrows.set(on, threshold_pct, window_ms)
+
+    @property
+    def gestures(self):
+        return self._arrows.detector
+
     def move(self, px: float, py: float) -> None:
+        x, y, w, h = self._rect
+        self._arrows.feed(w, h, px, py)  # arrows are keys: they work even when the vJoy device is missing
         if not self._ok():
             return
-        x, y, w, h = self._rect
         self._dll.SetAxis(self._axis(px, x, w), self.device_id, AXIS_X)
         self._dll.SetAxis(self._axis(py, y, h), self.device_id, AXIS_Y)
 
@@ -136,6 +152,7 @@ class VJoyOutput:
 
     def close(self) -> None:
         """Release buttons, centre the axes and give the device back (slot left without a gun, app exit)."""
+        self._arrows.release()
         if not self._ok():
             return
         for n in sorted(self._held):

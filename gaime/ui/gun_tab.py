@@ -582,10 +582,10 @@ class GunTab(QWidget):
 
     def _sync_gestures(self) -> None:
         p = self.profile
-        self.gestures_row.setVisible(is_x360(p.output) or p.output == "cursor")
-        kind = "pad" if is_x360(p.output) else "cursor"
+        self.gestures_row.setVisible(True)  # pad: flicks the other stick; cursor and vJoy: arrow keys
+        kind = "pad" if is_x360(p.output) else "vjoy" if is_vjoy(p.output) else "cursor"
         self.gestures_box.setText(t(f"{kind}.gestures"))
-        self.gestures_box.setToolTip(t(f"{kind}.gestures.tip"))
+        self.gestures_box.setToolTip(t(f"{'pad' if kind == 'pad' else 'cursor'}.gestures.tip"))
         widgets = (self.gestures_box, self.gesture_threshold, self.gesture_window)
         for widget in widgets:
             widget.blockSignals(True)
