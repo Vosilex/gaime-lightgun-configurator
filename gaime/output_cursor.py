@@ -4,7 +4,7 @@ import threading
 import time
 
 from gaime.geometry import to_absolute, virtual_desktop
-from gaime.pad_gesture import FLICK_S, SwipeDetector
+from gaime.pad_gesture import FLICK_S, WINDOW_DEFAULT_MS, SwipeDetector
 
 INPUT_MOUSE, INPUT_KEYBOARD = 0, 1
 MOUSEEVENTF_MOVE = 0x0001
@@ -66,13 +66,13 @@ class CursorOutput:
         self.relative, self.scale = relative, scale
         self._last, self._rest = None, [0.0, 0.0]  # the next move only sets the reference point
 
-    def set_gestures(self, on: bool, threshold_pct: int) -> None:
+    def set_gestures(self, on: bool, threshold_pct: int, window_ms: int = WINDOW_DEFAULT_MS) -> None:
         """Swipe gestures on/off: a fast sweep of the gun taps the arrow key in its direction (games that read
         dodges from fast mouse swipes, e.g. Blue Estate, also take the arrows)."""
         if on:
             if self.gestures is None:
                 self.gestures = SwipeDetector()
-            self.gestures.threshold = threshold_pct / 100
+            self.gestures.threshold, self.gestures.window = threshold_pct / 100, window_ms / 1000
         else:
             self.gestures = None
             self._release_arrow()

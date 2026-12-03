@@ -1115,3 +1115,16 @@ def test_start_minimized_box_next_to_autostart_saves_the_choice(setup):
     assert eng.config.start_minimized and saves
     w.minimized_box.setChecked(False)
     assert not eng.config.start_minimized
+
+
+def test_gesture_sweep_time_is_adjustable_with_a_reset(setup):
+    w, eng, _, saves = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    assert tab1.gesture_window.value() == 300 and not tab1.gesture_window.isEnabled()
+    tab1.gestures_box.setChecked(True)
+    saves.clear()
+    tab1.gesture_window.setValue(500)
+    assert eng.config.slots[0].pad_gesture_ms == 500 and saves and tab1.gesture_window_reset.isEnabled()
+    tab1.gesture_window_reset.click()
+    assert eng.config.slots[0].pad_gesture_ms == 300

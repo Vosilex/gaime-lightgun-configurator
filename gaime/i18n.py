@@ -72,10 +72,15 @@ STRINGS: dict[str, dict[str, str]] = {
                          "en": "Sweeping the gun up, down, left or right briefly flicks the stick that does not aim that way. "
                                "Turn on only in games that read gestures from it."},
     "pad.gestures.threshold": {"pl": "Próg machnięcia:", "en": "Sweep threshold:"},
-    "pad.gestures.threshold.tip": {"pl": "Jaką część ekranu musi przebyć celownik w 0,3 s. Zmniejsz, jeśli gesty nie wchodzą; "
-                                         "zwiększ, jeśli wchodzą przy zwykłym celowaniu.",
-                                   "en": "How much of the screen the aim must cross within 0.3 s. Lower it if gestures do not register; "
-                                         "raise it if they trigger during normal aiming."},
+    "pad.gestures.threshold.tip": {"pl": "Jaką część ekranu musi przebyć celownik w czasie machnięcia. Zmniejsz, jeśli gesty nie "
+                                         "wchodzą; zwiększ, jeśli wchodzą przy zwykłym celowaniu.",
+                                   "en": "How much of the screen the aim must cross within the sweep time. Lower it if gestures do "
+                                         "not register; raise it if they trigger during normal aiming."},
+    "pad.gestures.window": {"pl": "Czas machnięcia:", "en": "Sweep time:"},
+    "pad.gestures.window.tip": {"pl": "W jakim czasie celownik musi przebyć próg. Zwiększ, jeśli wolniejsze machnięcia nie wchodzą; "
+                                      "zmniejsz, jeśli gesty wchodzą przy zwykłym celowaniu.",
+                                "en": "How quickly the aim must cross the threshold. Raise it if slower sweeps do not register; "
+                                      "lower it if gestures trigger during normal aiming."},
     "pad.stick.tip": {"pl": "W grach na PC kamerą i celownikiem steruje zwykle prawa gałka, a ruchem postaci lewa.",
                       "en": "In PC games the right stick usually moves the camera and crosshair, the left one the character."},
     "pad.status": {"pl": "Pad Xbox: {status}", "en": "Xbox pad: {status}"},

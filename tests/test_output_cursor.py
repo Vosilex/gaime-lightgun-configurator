@@ -124,3 +124,13 @@ def test_arrow_keys_are_sent_as_extended_keys():
     assert sent[0] == (0x26, KEYEVENTF_EXTENDEDKEY)
     assert sent[1] == (0x26, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP)
     assert sent[2] == (0x41, 0)
+
+
+def test_cursor_gestures_take_the_sweep_time():
+    out, clock, keys = gesture_cursor()
+    out.set_gestures(True, 40, 600)
+    assert out.gestures.window == 0.6
+    for i in range(61):
+        out.move(100 + 800 * i / 60, 250)  # 80 % in 0.6 s: 40 % in 0.3 s, fine for 600 ms
+        clock.t += 0.01
+    assert keys and keys[0] == (0x27, True)

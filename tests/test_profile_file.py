@@ -82,8 +82,8 @@ class PadOutput(FakeOutput):
     def set_velocity(self, on, scale, deadzone):
         self.velocity = (on, scale, deadzone)
 
-    def set_gestures(self, on, pct):
-        self.gestures = (on, pct)
+    def set_gestures(self, on, pct, window_ms=300):
+        self.gestures = (on, pct) if window_ms == 300 else (on, pct, window_ms)
 
 
 def engine(cfg):

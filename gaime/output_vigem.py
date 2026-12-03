@@ -13,7 +13,7 @@ import logging
 import threading
 import time
 
-from gaime.pad_gesture import FLICK_S, SwipeDetector
+from gaime.pad_gesture import FLICK_S, WINDOW_DEFAULT_MS, SwipeDetector
 from gaime.pad_velocity import VelocityStick
 from gaime.vigem_bus import bus_paths
 
@@ -155,13 +155,13 @@ class X360Output:
                 self._set_stick_value(0, 0)
         self._sync_ticker()
 
-    def set_gestures(self, on: bool, threshold_pct: int) -> None:
+    def set_gestures(self, on: bool, threshold_pct: int, window_ms: int = WINDOW_DEFAULT_MS) -> None:
         """Swipe gestures on/off: a fast sweep of the gun flicks the other stick in its direction."""
         with self._lock:
             if on:
                 if self.gestures is None:
                     self.gestures = SwipeDetector()
-                self.gestures.threshold = threshold_pct / 100
+                self.gestures.threshold, self.gestures.window = threshold_pct / 100, window_ms / 1000
             elif self.gestures is not None:
                 self.gestures = None
                 self._release_flick()
