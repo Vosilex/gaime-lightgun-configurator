@@ -67,6 +67,8 @@ STRINGS: dict[str, dict[str, str]] = {
                                   "Włącz tylko w grach, które przyjmują gesty ze strzałek.",
                             "en": "Sweeping the gun up, down, left or right briefly taps the arrow key that way. "
                                   "Turn on only in games that take gestures from the arrow keys."},
+    "vjoy.gestures": {"pl": "Gesty: szybkie machnięcie naciska strzałkę na klawiaturze",
+                      "en": "Gestures: a fast sweep taps an arrow key on the keyboard"},
     "pad.gestures.tip": {"pl": "Machnięcie pistoletem w górę, w dół, w lewo lub w prawo na chwilę wychyla w tę stronę gałkę, "
                                "która nie celuje. Włącz tylko w grach, które czytają z niej gesty.",
                          "en": "Sweeping the gun up, down, left or right briefly flicks the stick that does not aim that way. "

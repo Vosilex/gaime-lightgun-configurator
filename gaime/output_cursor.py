@@ -4,7 +4,8 @@ import threading
 import time
 
 from gaime.geometry import to_absolute, virtual_desktop
-from gaime.pad_gesture import FLICK_S, WINDOW_DEFAULT_MS, SwipeDetector
+from gaime.arrow_gestures import ARROWS, ArrowGestures  # noqa: F401 - ARROWS re-exported
+from gaime.pad_gesture import WINDOW_DEFAULT_MS
 
 INPUT_MOUSE, INPUT_KEYBOARD = 0, 1
 MOUSEEVENTF_MOVE = 0x0001
@@ -14,7 +15,6 @@ KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002
 # keys a real keyboard sends with the E0 prefix; without the flag their scan code is the numpad one
 _EXTENDED_VKS = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5C, 0x5D, 0x6F, 0xA3, 0xA5}
-ARROWS = {"left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28}  # gestures: a swipe taps the arrow its way
 _BUTTONS = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010), "middle": (0x0020, 0x0040)}
 ULONG_PTR = ctypes.c_size_t
 
@@ -48,9 +48,7 @@ class CursorOutput:
         self._vdesk = vdesk
         self._clock, self._timer = clock, timer
         self._rect = (0, 0, 1, 1)
-        self.gestures: SwipeDetector | None = None  # swipe gestures on (a fast sweep taps an arrow key)
-        self._gesture_lock = threading.Lock()
-        self._held: tuple[int, object] | None = None  # (arrow vk, its release timer)
+        self._arrows = ArrowGestures(lambda vk, down: self.key(vk, down), clock, timer)
         self.relative = False  # relative deltas for DirectInput games (e.g. ePSXe's GunCon)
         self.scale = 1.0
         self._last: tuple[float, float] | None = None
@@ -69,41 +67,18 @@ class CursorOutput:
     def set_gestures(self, on: bool, threshold_pct: int, window_ms: int = WINDOW_DEFAULT_MS) -> None:
         """Swipe gestures on/off: a fast sweep of the gun taps the arrow key in its direction (games that read
         dodges from fast mouse swipes, e.g. Blue Estate, also take the arrows)."""
-        if on:
-            if self.gestures is None:
-                self.gestures = SwipeDetector()
-            self.gestures.threshold, self.gestures.window = threshold_pct / 100, window_ms / 1000
-        else:
-            self.gestures = None
-            self._release_arrow()
+        self._arrows.set(on, threshold_pct, window_ms)
 
-    def _tap_arrow(self, direction: str) -> None:
-        self._release_arrow()
-        vk = ARROWS[direction]
-        timer = self._timer(FLICK_S, self._release_arrow)
-        with self._gesture_lock:
-            self._held = (vk, timer)
-        self.key(vk, True)
-        timer.daemon = True
-        timer.start()
-
-    def _release_arrow(self) -> None:
-        with self._gesture_lock:
-            held, self._held = self._held, None
-        if held is not None:
-            held[1].cancel()
-            self.key(held[0], False)
+    @property
+    def gestures(self):
+        """The swipe detector while gestures are on, else None."""
+        return self._arrows.detector
 
     def close(self) -> None:
-        self._release_arrow()
+        self._arrows.release()
 
     def move(self, px: float, py: float) -> None:
-        if self.gestures is not None:
-            _, _, w, h = self._rect
-            self.gestures.set_screen(w, h)
-            direction = self.gestures.add(self._clock(), px, py)
-            if direction:
-                self._tap_arrow(direction)
+        self._arrows.feed(self._rect[2], self._rect[3], px, py)
         if self.relative:
             self._move_relative(px, py)
             return
