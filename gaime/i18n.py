@@ -59,8 +59,8 @@ STRINGS: dict[str, dict[str, str]] = {
                                 "zmniejsz, jeśli celownik skacze.",
                           "en": "The part of the deflection the game ignores. Raise it if small gun moves do not move the crosshair; "
                                 "lower it if the crosshair jumps."},
-    "pad.gestures": {"pl": "Gesty: szybkie machnięcie wychyla drugą gałkę (np. uniki w Blue Estate)",
-                     "en": "Gestures: a fast sweep flicks the other stick (e.g. dodges in Blue Estate)"},
+    "pad.gestures": {"pl": "Gesty: szybkie machnięcie wychyla drugą gałkę lub naciska krzyżak (np. uniki w Blue Estate)",
+                     "en": "Gestures: a fast sweep flicks the other stick or presses the d-pad (e.g. dodges in Blue Estate)"},
     "cursor.gestures": {"pl": "Gesty: szybkie machnięcie naciska strzałkę (np. uniki w Blue Estate)",
                         "en": "Gestures: a fast sweep taps an arrow key (e.g. dodges in Blue Estate)"},
     "cursor.gestures.tip": {"pl": "Machnięcie pistoletem w górę, w dół, w lewo lub w prawo na chwilę naciska strzałkę w tę stronę. "
@@ -69,6 +69,13 @@ STRINGS: dict[str, dict[str, str]] = {
                                   "Turn on only in games that take gestures from the arrow keys."},
     "vjoy.gestures": {"pl": "Gesty: szybkie machnięcie naciska strzałkę na klawiaturze",
                       "en": "Gestures: a fast sweep taps an arrow key on the keyboard"},
+    "pad.gestures.target": {"pl": "Gest na:", "en": "Gesture to:"},
+    "pad.gestures.target.stick": {"pl": "przeciwną gałkę", "en": "the other stick"},
+    "pad.gestures.target.dpad": {"pl": "krzyżak (d-pad)", "en": "the d-pad"},
+    "pad.gestures.target.tip": {"pl": "Przeciwna gałka: wychyla na chwilę gałkę, która nie celuje. Krzyżak: naciska na chwilę "
+                                      "krzyżak w kierunku machnięcia.",
+                                "en": "The other stick: briefly flicks the stick that does not aim. The d-pad: briefly presses "
+                                      "the d-pad in the sweep's direction."},
     "pad.gestures.tip": {"pl": "Machnięcie pistoletem w górę, w dół, w lewo lub w prawo na chwilę wychyla w tę stronę gałkę, "
                                "która nie celuje. Włącz tylko w grach, które czytają z niej gesty.",
                          "en": "Sweeping the gun up, down, left or right briefly flicks the stick that does not aim that way. "
