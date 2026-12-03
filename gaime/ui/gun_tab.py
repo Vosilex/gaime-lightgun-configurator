@@ -570,7 +570,10 @@ class GunTab(QWidget):
 
     def _sync_gestures(self) -> None:
         p = self.profile
-        self.gestures_row.setVisible(is_x360(p.output))
+        self.gestures_row.setVisible(is_x360(p.output) or p.output == "cursor")
+        kind = "pad" if is_x360(p.output) else "cursor"
+        self.gestures_box.setText(t(f"{kind}.gestures"))
+        self.gestures_box.setToolTip(t(f"{kind}.gestures.tip"))
         for widget in (self.gestures_box, self.gesture_threshold):
             widget.blockSignals(True)
         self.gestures_box.setChecked(p.pad_gestures)

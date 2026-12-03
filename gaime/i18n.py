@@ -61,6 +61,12 @@ STRINGS: dict[str, dict[str, str]] = {
                                 "lower it if the crosshair jumps."},
     "pad.gestures": {"pl": "Gesty: szybkie machnięcie wychyla drugą gałkę (np. uniki w Blue Estate)",
                      "en": "Gestures: a fast sweep flicks the other stick (e.g. dodges in Blue Estate)"},
+    "cursor.gestures": {"pl": "Gesty: szybkie machnięcie naciska strzałkę (np. uniki w Blue Estate)",
+                        "en": "Gestures: a fast sweep taps an arrow key (e.g. dodges in Blue Estate)"},
+    "cursor.gestures.tip": {"pl": "Machnięcie pistoletem w górę, w dół, w lewo lub w prawo na chwilę naciska strzałkę w tę stronę. "
+                                  "Włącz tylko w grach, które przyjmują gesty ze strzałek.",
+                            "en": "Sweeping the gun up, down, left or right briefly taps the arrow key that way. "
+                                  "Turn on only in games that take gestures from the arrow keys."},
     "pad.gestures.tip": {"pl": "Machnięcie pistoletem w górę, w dół, w lewo lub w prawo na chwilę wychyla w tę stronę gałkę, "
                                "która nie celuje. Włącz tylko w grach, które czytają z niej gesty.",
                          "en": "Sweeping the gun up, down, left or right briefly flicks the stick that does not aim that way. "
