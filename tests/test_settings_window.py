@@ -1162,6 +1162,6 @@ def test_gun_status_header_follows_the_language(setup):
     i18n.set_language("en")
     try:
         tab1.refresh()
-        assert "<b>Gun 1</b>" in tab1.status.text()
+        assert "<b>Light gun 1</b>" in tab1.status.text()
     finally:
         i18n.set_language("pl")

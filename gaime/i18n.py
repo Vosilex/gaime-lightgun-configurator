@@ -12,9 +12,9 @@ _current = "pl"
 STRINGS: dict[str, dict[str, str]] = {
     # settings window
     "settings.title": {"pl": "GAIME Lightgun — ustawienia", "en": "GAIME Lightgun — settings"},
-    "tab.gun": {"pl": "Pistolet", "en": "Gun"},
-    "tab.gun_n": {"pl": "Pistolet {n}", "en": "Gun {n}"},
-    "gun.select": {"pl": "Pistolet:", "en": "Gun:"},
+    "tab.gun": {"pl": "Pistolet", "en": "Light gun"},
+    "tab.gun_n": {"pl": "Pistolet {n}", "en": "Light gun {n}"},
+    "gun.select": {"pl": "Pistolet:", "en": "Light gun:"},
     "gun.none": {"pl": "Brak", "en": "None"},
     "gun.port": {"pl": "Port USB {n} — {state}", "en": "USB port {n} — {state}"},
     "gun.output": {"pl": "Wyjście:", "en": "Output:"},
@@ -24,11 +24,11 @@ STRINGS: dict[str, dict[str, str]] = {
     "cursor.scale": {"pl": "Czułość:", "en": "Sensitivity:"},
     "gun.output.vjoy_n": {"pl": "vJoy Device {n}", "en": "vJoy Device {n}"},
     "gun.unassigned": {"pl": "Ta zakładka nie ma przypisanego pistoletu — wybierz go z listy powyżej.",
-                       "en": "No gun is assigned to this tab — pick one in the list above."},
+                       "en": "No light gun is assigned to this tab — pick one in the list above."},
     "vjoy.ok": {"pl": "gotowy", "en": "ready"},
     "offscreen.vjoy_hint": {"pl": "W emulatorze przypisz ten przycisk do przeładowania (Reload).",
                             "en": "In the emulator, bind this button to Reload."},
-    "vjoy.free": {"pl": "wolny (używany, gdy zakładka ma pistolet)", "en": "free (used when this tab has a gun)"},
+    "vjoy.free": {"pl": "wolny (używany, gdy zakładka ma pistolet)", "en": "free (used when this tab has a light gun)"},
     "vjoy.not_installed": {"pl": "nie zainstalowany — zainstaluj vJoy (github.com/jshafer817/vJoy)",
                            "en": "not installed — install vJoy (github.com/jshafer817/vJoy)"},
     "vjoy.busy": {"pl": "używany przez inny program", "en": "used by another program"},
@@ -56,13 +56,13 @@ STRINGS: dict[str, dict[str, str]] = {
                      "en": "Velocity aiming (games where the stick moves the crosshair)"},
     "pad.velocity.tip": {"pl": "Gałka wychyla się tym mocniej, im szybciej przesuwasz pistolet; nieruchomy pistolet = gałka w środku. "
                                "Gra nie wie, gdzie celuje pistolet, więc celownik w grze poprawiasz ruchem jak padem.",
-                         "en": "The stick deflects more the faster you move the gun; a still gun leaves it centred. "
-                               "The game does not know where the gun points, so you correct the crosshair by moving, as with a pad."},
+                         "en": "The stick deflects more the faster you move the light gun; a still light gun leaves it centred. "
+                               "The game does not know where the light gun points, so you correct the crosshair by moving, as with a pad."},
     "pad.velocity.scale": {"pl": "Czułość:", "en": "Sensitivity:"},
     "pad.deadzone": {"pl": "Martwa strefa gry:", "en": "Game deadzone:"},
     "pad.deadzone.tip": {"pl": "Część wychylenia, którą gra ignoruje. Zwiększ, jeśli małe ruchy pistoletu nie ruszają celownika; "
                                 "zmniejsz, jeśli celownik skacze.",
-                          "en": "The part of the deflection the game ignores. Raise it if small gun moves do not move the crosshair; "
+                          "en": "The part of the deflection the game ignores. Raise it if small light gun moves do not move the crosshair; "
                                 "lower it if the crosshair jumps."},
     "pad.gestures": {"pl": "Gesty: szybkie machnięcie wychyla drugą gałkę lub naciska krzyżak (np. uniki w Blue Estate)",
                      "en": "Gestures: a fast sweep flicks the other stick or presses the d-pad (e.g. dodges in Blue Estate)"},
@@ -70,7 +70,7 @@ STRINGS: dict[str, dict[str, str]] = {
                         "en": "Gestures: a fast sweep taps an arrow key (e.g. dodges in Blue Estate)"},
     "cursor.gestures.tip": {"pl": "Machnięcie pistoletem w górę, w dół, w lewo lub w prawo na chwilę naciska strzałkę w tę stronę. "
                                   "Włącz tylko w grach, które przyjmują gesty ze strzałek.",
-                            "en": "Sweeping the gun up, down, left or right briefly taps the arrow key that way. "
+                            "en": "Sweeping the light gun up, down, left or right briefly taps the arrow key that way. "
                                   "Turn on only in games that take gestures from the arrow keys."},
     "vjoy.gestures": {"pl": "Gesty: szybkie machnięcie naciska strzałkę na klawiaturze",
                       "en": "Gestures: a fast sweep taps an arrow key on the keyboard"},
@@ -83,7 +83,7 @@ STRINGS: dict[str, dict[str, str]] = {
                                       "the d-pad in the sweep's direction."},
     "pad.gestures.tip": {"pl": "Machnięcie pistoletem w górę, w dół, w lewo lub w prawo na chwilę wychyla w tę stronę gałkę, "
                                "która nie celuje. Włącz tylko w grach, które czytają z niej gesty.",
-                         "en": "Sweeping the gun up, down, left or right briefly flicks the stick that does not aim that way. "
+                         "en": "Sweeping the light gun up, down, left or right briefly flicks the stick that does not aim that way. "
                                "Turn on only in games that read gestures from it."},
     "pad.gestures.threshold": {"pl": "Próg machnięcia:", "en": "Sweep threshold:"},
     "pad.gestures.threshold.tip": {"pl": "Jaką część ekranu musi przebyć celownik w czasie machnięcia. Zmniejsz, jeśli gesty nie "
@@ -99,13 +99,13 @@ STRINGS: dict[str, dict[str, str]] = {
                       "en": "In PC games the right stick usually moves the camera and crosshair, the left one the character."},
     "pad.status": {"pl": "Pad Xbox: {status}", "en": "Xbox pad: {status}"},
     "pad.ok": {"pl": "gotowy", "en": "ready"},
-    "pad.free": {"pl": "wolny (podłączany, gdy zakładka ma pistolet)", "en": "free (plugged in when this tab has a gun)"},
+    "pad.free": {"pl": "wolny (podłączany, gdy zakładka ma pistolet)", "en": "free (plugged in when this tab has a light gun)"},
     "pad.restart_needed": {"pl": "ViGEmBus został odinstalowany podczas pracy programu — uruchom program ponownie",
                            "en": "ViGEmBus was uninstalled while the program was running — restart the program"},
     "pad.not_installed": {"pl": "ViGEmBus nie jest zainstalowany albo nie działa", "en": "ViGEmBus is not installed or not working"},
     "offscreen.pad_hint": {"pl": "Wysyła przycisk Y pada — w emulatorze przypisz go do przeładowania (Reload).",
                            "en": "Sends the pad's Y button — bind it to Reload in the emulator."},
-    "state.unassigned": {"pl": "brak pistoletu", "en": "no gun"},
+    "state.unassigned": {"pl": "brak pistoletu", "en": "no light gun"},
     "tray.slot_state": {"pl": "P{n}: {state}", "en": "G{n}: {state}"},
     "tab.camera": {"pl": "Kamera", "en": "Camera"},
     "live": {"pl": "Na żywo", "en": "Live"},
@@ -160,14 +160,14 @@ STRINGS: dict[str, dict[str, str]] = {
     "drv.winusb": {"pl": "Sterownik przycisków: <b>WinUSB</b> — do Windows trafiają tylko zmapowane klawisze. "
                          "Przy „Oddaj pistolet Windows” przyciski nie działają (to zmiana sterownika, nie HidHide).",
                    "en": "Button driver: <b>WinUSB</b> — only mapped keys reach Windows. "
-                         "“Give the gun back to Windows” does not restore the buttons (driver change, not HidHide)."},
+                         "“Give the light gun back to Windows” does not restore the buttons (driver change, not HidHide)."},
     "drv.other": {"pl": "Sterownik przycisków: <b>{name}</b> — Windows dostaje też oryginalne klawisze (Spacja, B, C, Q).<br>"
                         "Aby wysyłać tylko zmapowane klawisze, zainstaluj WinUSB programem <b>Zadig</b> (zadig.akeo.ie): "
                         "Options → List All Devices, wybierz urządzenie „<b>HID Interface</b>” z USB ID <b>2E2C 0631 00</b> (pistolet ma kilka pozycji „HID Interface” — liczy się końcówka <b>00</b>), "
                         "docelowy sterownik WinUSB → Replace Driver. Program przełączy się sam.",
                   "en": "Button driver: <b>{name}</b> — Windows also receives the original keys (Space, B, C, Q).<br>"
                         "To send only mapped keys, install WinUSB with <b>Zadig</b> (zadig.akeo.ie): "
-                        "Options → List All Devices, pick the device “<b>HID Interface</b>” with USB ID <b>2E2C 0631 00</b> (the gun has several “HID Interface” entries — the <b>00</b> at the end is what matters), "
+                        "Options → List All Devices, pick the device “<b>HID Interface</b>” with USB ID <b>2E2C 0631 00</b> (the light gun has several “HID Interface” entries — the <b>00</b> at the end is what matters), "
                         "target driver WinUSB → Replace Driver. The program switches automatically."},
     "drv.unknown": {"pl": "nieznany", "en": "unknown"},
     "autostart": {"pl": "Uruchamiaj z Windows", "en": "Start with Windows"},
@@ -176,34 +176,34 @@ STRINGS: dict[str, dict[str, str]] = {
                             "en": "The program starts hidden in the tray; open the window from the tray icon."},
     "notifications_off": {"pl": "Wyłącz powiadomienia Windows", "en": "Turn off Windows notifications"},
     "language": {"pl": "Język:", "en": "Language:"},
-    "release": {"pl": "Oddaj pistolet Windows", "en": "Give the gun back to Windows"},
-    "take": {"pl": "Przejmij pistolet", "en": "Take over the gun"},
+    "release": {"pl": "Oddaj pistolet Windows", "en": "Give the light gun back to Windows"},
+    "take": {"pl": "Przejmij pistolet", "en": "Take over the light gun"},
     "note.taken": {"pl": "Pistolet przejęty. Jeśli stan to „odłącz i podłącz”, podłącz go ponownie.",
-                   "en": "Gun taken over. If the state says “unplug and replug”, plug it in again."},
+                   "en": "Light gun taken over. If the state says “unplug and replug”, plug it in again."},
     "note.released": {"pl": "Pistolet oddany Windows. Odłącz i podłącz go, aby znów działał jak zwykły dotyk.",
-                      "en": "Gun given back to Windows. Unplug and replug it to use it as a plain touch device."},
+                      "en": "Light gun given back to Windows. Unplug and replug it to use it as a plain touch device."},
     "note.recalibrate_size": {"pl": "Monitor gry ma inne wymiary niż ten z kalibracji — dla najlepszej dokładności skalibruj ponownie.",
                               "en": "The game monitor has a different size than the calibrated one — calibrate again for best accuracy."},
     "serial.missing": {"pl": "Windows nie ma ustawienia „ignoruj numer seryjny” dla tego pistoletu — przy każdym podłączeniu "
                              "dostaje on nowy identyfikator i program nie może go przejąć. Kliknij „Napraw”, potem odłącz i podłącz pistolet.",
-                       "en": "Windows lacks the “ignore serial number” setting for this gun — it gets a new ID on every plug-in, "
-                             "so the program cannot take it over. Click “Fix”, then unplug and replug the gun."},
+                       "en": "Windows lacks the “ignore serial number” setting for this light gun — it gets a new ID on every plug-in, "
+                             "so the program cannot take it over. Click “Fix”, then unplug and replug the light gun."},
     "serial.fix": {"pl": "Napraw (wymaga uprawnień administratora)", "en": "Fix (needs administrator rights)"},
-    "serial.fixed": {"pl": "Ustawienie dodane — odłącz i podłącz pistolet.", "en": "Setting added — unplug and replug the gun."},
+    "serial.fixed": {"pl": "Ustawienie dodane — odłącz i podłącz pistolet.", "en": "Setting added — unplug and replug the light gun."},
     "serial.fix_failed": {"pl": "Nie udało się dodać ustawienia (anulowano okno administratora?). Możesz też uruchomić "
                                 "tools\\ignore-serial.ps1 jako administrator.",
                           "en": "Could not add the setting (administrator prompt cancelled?). You can also run "
                                 "tools\\ignore-serial.ps1 as administrator."},
     "no_gun": {"pl": "Nie wykryto pistoletu GAIME. Podłącz go do USB.",
-               "en": "No GAIME gun detected. Plug it into USB."},
+               "en": "No GAIME light gun detected. Plug it into USB."},
     "state": {"pl": "Stan:", "en": "State:"},
     "state.active": {"pl": "aktywny", "en": "active"},
     "state.connecting": {"pl": "łączenie…", "en": "connecting…"},
-    "state.needs_replug": {"pl": "odłącz i podłącz pistolet ponownie", "en": "unplug and replug the gun"},
+    "state.needs_replug": {"pl": "odłącz i podłącz pistolet ponownie", "en": "unplug and replug the light gun"},
     "state.disconnected": {"pl": "odłączony", "en": "disconnected"},
     "state.released": {"pl": "oddany Windows (program go nie używa)", "en": "given back to Windows (not used)"},
     "cal.none": {"pl": "Brak kalibracji — pozycja liczona w przybliżeniu. Skalibruj pistolet.",
-                 "en": "Not calibrated — position is approximate. Calibrate the gun."},
+                 "en": "Not calibrated — position is approximate. Calibrate the light gun."},
     "cal.transferred": {"pl": "Kalibracja przeniesiona z innego monitora — skalibruj na tym monitorze, żeby była dokładna.",
                         "en": "Calibration moved from another monitor — calibrate on this monitor for accuracy."},
     "cal.stale": {"pl": "Monitor zmienił się od kalibracji — skalibruj ponownie.",
@@ -232,9 +232,9 @@ STRINGS: dict[str, dict[str, str]] = {
     "cal.target": {"pl": "Wyceluj w środek celu i naciśnij spust ({n}/{total})",
                    "en": "Aim at the centre of the target and pull the trigger ({n}/{total})"},
     "cal.keys": {"pl": "Pistolet: [B] — powtórz poprzedni cel · przytrzymaj [Pauzę] — anuluj      (klawiatura: [Backspace], [Esc])",
-                 "en": "Gun: [B] — redo previous target · hold [Pause] — cancel      (keyboard: [Backspace], [Esc])"},
+                 "en": "Light gun: [B] — redo previous target · hold [Pause] — cancel      (keyboard: [Backspace], [Esc])"},
     "cal.cancelling": {"pl": "Anulowanie… puść Pauzę, aby kontynuować", "en": "Cancelling… release Pause to continue"},
-    "cal.rejected": {"pl": "Trzymaj pistolet nieruchomo — spróbuj ponownie", "en": "Hold the gun still — try again"},
+    "cal.rejected": {"pl": "Trzymaj pistolet nieruchomo — spróbuj ponownie", "en": "Hold the light gun still — try again"},
     "cal.repeat": {"pl": "Ten strzał nie pasuje do pozostałych — strzel jeszcze raz w cel {n}",
                    "en": "That shot does not match the others — shoot target {n} again"},
     "cal.error": {"pl": "Kalibracja nieudana ({msg}) — zaczynamy od nowa",
@@ -242,9 +242,9 @@ STRINGS: dict[str, dict[str, str]] = {
     "cal.test": {"pl": "Test: strzelaj w szare cele — błąd do 3% szerokości ekranu to wynik dobry",
                  "en": "Test: shoot the grey targets — an error up to 3% of screen width is good"},
     "cal.test_keys": {"pl": "Pistolet: [A] — zapisz · [B] — kalibruj ponownie · przytrzymaj [Pauzę] — anuluj      (klawiatura: [Enter], [R], [Esc])",
-                      "en": "Gun: [A] — save · [B] — calibrate again · hold [Pause] — cancel      (keyboard: [Enter], [R], [Esc])"},
+                      "en": "Light gun: [A] — save · [B] — calibrate again · hold [Pause] — cancel      (keyboard: [Enter], [R], [Esc])"},
     "paused_user": {"pl": "Kursor wstrzymany — pistolet nie porusza myszą, osiami vJoy ani gałką pada ({hotkey}, aby wznowić).",
-                    "en": "Cursor paused — the gun does not move the mouse, the vJoy axes or the pad stick ({hotkey} to resume)."},
+                    "en": "Cursor paused — the light gun does not move the mouse, the vJoy axes or the pad stick ({hotkey} to resume)."},
     "hotkey.hint": {"pl": "{hotkey} — wstrzymaj / wznów kursor",
                     "en": "{hotkey} — pause / resume cursor"},
     "pause.pause": {"pl": "Wstrzymaj kursor", "en": "Pause cursor"},
@@ -276,29 +276,29 @@ STRINGS: dict[str, dict[str, str]] = {
                          "Program tylko czyta dane z pistoletu i niczego w nim nie zmienia.<br>"
                          "Projekt niezależny, niezwiązany z producentem pistoletu.",
                    "en": "Calibration and button-mapping tool for the GAIME v1 lightgun on Windows: runs in the background, "
-                         "drives the cursor in emulators and games, lets you remap the buttons and pause the gun with a shortcut.<br><br>"
-                         "The program only reads from the gun and never changes anything on it.<br>"
-                         "Independent project, not affiliated with the gun's manufacturer."},
+                         "drives the cursor in emulators and games, lets you remap the buttons and pause the light gun with a shortcut.<br><br>"
+                         "The program only reads from the light gun and never changes anything on it.<br>"
+                         "Independent project, not affiliated with the light gun's manufacturer."},
     "about.close": {"pl": "Zamknij", "en": "Close"},
     "tray.quit": {"pl": "Wyjście", "en": "Quit"},
     "tray.active": {"pl": "GAIME: aktywny", "en": "GAIME: active"},
     "tray.connecting": {"pl": "GAIME: łączenie…", "en": "GAIME: connecting…"},
     "tray.needs_replug": {"pl": "GAIME: wymaga ponownego podłączenia", "en": "GAIME: needs a replug"},
-    "tray.released": {"pl": "GAIME: pistolet oddany Windows", "en": "GAIME: gun given back to Windows"},
-    "tray.disconnected": {"pl": "GAIME: pistolet odłączony", "en": "GAIME: gun disconnected"},
-    "tray.none": {"pl": "GAIME: brak pistoletu", "en": "GAIME: no gun"},
+    "tray.released": {"pl": "GAIME: pistolet oddany Windows", "en": "GAIME: light gun given back to Windows"},
+    "tray.disconnected": {"pl": "GAIME: pistolet odłączony", "en": "GAIME: light gun disconnected"},
+    "tray.none": {"pl": "GAIME: brak pistoletu", "en": "GAIME: no light gun"},
     # camera tab
     "cam.info": {"pl": "Podgląd kamery pistoletu (tylko odczyt). Bez komend do pistoletu kamera wysyła "
                        "obraz testowy: przesuwające się poziome pasy.",
-                 "en": "Gun camera preview (read-only). Without commands to the gun the camera sends "
+                 "en": "Light gun camera preview (read-only). Without commands to the light gun the camera sends "
                        "a test pattern: scrolling horizontal bands."},
     "cam.select": {"pl": "Kamera:", "en": "Camera:"},
     "cam.resolution": {"pl": "Rozdzielczość:", "en": "Resolution:"},
     "cam.resolution_item": {"pl": "{w}×{h} · do {fps} kl/s", "en": "{w}×{h} · up to {fps} fps"},
     "cam.port": {"pl": "Port USB {n}", "en": "USB port {n}"},
-    "cam.unknown_port": {"pl": "Kamera pistoletu", "en": "Gun camera"},
+    "cam.unknown_port": {"pl": "Kamera pistoletu", "en": "Light gun camera"},
     "cam.missing": {"pl": "Nie znaleziono kamery pistoletu (Dashine UVC).",
-                    "en": "Gun camera not found (Dashine UVC)."},
+                    "en": "Light gun camera not found (Dashine UVC)."},
     "cam.stream": {"pl": "Strumień", "en": "Stream"},
     "cam.s.resolution": {"pl": "Rozdzielczość:", "en": "Resolution:"},
     "cam.s.fps": {"pl": "Klatki/s:", "en": "Frames/s:"},
@@ -308,7 +308,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "cam.s.uniform": {"pl": "Wiersze jednolite:", "en": "Uniform rows:"},
     "cam.device": {"pl": "Informacje o kamerze", "en": "Camera information"},
     "cam.device_note": {"pl": "Z danych Windows i standardowych deskryptorów USB — nic nie jest wysyłane do pistoletu.",
-                        "en": "From Windows' records and the standard USB descriptors — nothing is sent to the gun."},
+                        "en": "From Windows' records and the standard USB descriptors — nothing is sent to the light gun."},
     "cam.copy": {"pl": "Kopiuj", "en": "Copy"},
     "cam.reread": {"pl": "Odczytaj ponownie", "en": "Read again"},
     "cam.r.usb": {"pl": "Urządzenie USB", "en": "USB device"},
@@ -348,7 +348,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "cam.r.none": {"pl": "brak", "en": "none"},
     "cam.r.unknown": {"pl": "nieznana", "en": "unknown"},
     "cam.r.unreadable": {"pl": "nie do odczytania (pistolet go nie zwraca)",
-                         "en": "unreadable (the gun does not return it)"},
+                         "en": "unreadable (the light gun does not return it)"},
     "cam.r.error": {"pl": "Błąd odczytu", "en": "Read error"},
     "cam.uniform_yes": {"pl": "tak (obraz testowy)", "en": "yes (test pattern)"},
     "cam.uniform_no": {"pl": "nie", "en": "no"},
@@ -356,7 +356,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "hidhide.missing": {"pl": "Nie znaleziono HidHide — zainstaluj HidHide (github.com/nefarius/HidHide).\n"
                               "Bez niego program nie może przejąć pistoletu.",
                         "en": "HidHide not found — install HidHide (github.com/nefarius/HidHide).\n"
-                              "Without it the program cannot take over the gun."},
+                              "Without it the program cannot take over the light gun."},
 }
 
 
