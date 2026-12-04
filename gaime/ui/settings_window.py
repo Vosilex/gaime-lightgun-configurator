@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabe
 from gaime.config import SLOT_COUNT, apply_game_monitor
 from gaime.geometry import list_monitors
 from gaime.hotkey import DEFAULT_HOTKEY, hotkey_text, valid_hotkey, win_mods_from_qt
-from gaime.i18n import LANGUAGE_NAMES, LANGUAGES, current, t
+from gaime.i18n import LANGUAGE_NAMES, current, languages_sorted, t
 from gaime.ui.assets import app_icon
 from gaime.ui.gun_tab import GunTab
 from gaime.ui.widgets import RefreshingComboBox
@@ -96,9 +96,9 @@ class SettingsWindow(QWidget):
         bottom2 = QHBoxLayout()
         bottom2.addWidget(QLabel(t("language")))
         self.lang_combo = QComboBox()
-        for code in LANGUAGES:
+        for code in languages_sorted():  # alphabetical, each name in its own language
             self.lang_combo.addItem(LANGUAGE_NAMES[code], code)
-        self.lang_combo.setCurrentIndex(LANGUAGES.index(current()))
+        self.lang_combo.setCurrentIndex(max(self.lang_combo.findData(current()), 0))
         self.lang_combo.activated.connect(lambda _i: self.on_language(self.lang_combo.currentData()))
         bottom2.addWidget(self.lang_combo)
         bottom2.addStretch(1)

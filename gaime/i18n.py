@@ -1,7 +1,12 @@
-"""UI translations. Polish is the default; English is the second language."""
+"""UI translations. The language follows Windows' display language until the user picks one; English when
+Windows uses a language the program does not have."""
+import ctypes
+import locale
+import sys
 
 LANGUAGES = ("pl", "en")
-LANGUAGE_NAMES = {"pl": "Polski", "en": "English"}
+LANGUAGE_NAMES = {"pl": "Polski", "en": "English"}  # each in its own language, whatever the UI language
+FALLBACK = "en"
 _current = "pl"
 
 STRINGS: dict[str, dict[str, str]] = {
@@ -355,9 +360,27 @@ STRINGS: dict[str, dict[str, str]] = {
 }
 
 
-def set_language(code: str) -> None:
+def set_language(code: str | None) -> None:
     global _current
-    _current = code if code in LANGUAGES else "pl"
+    _current = code if code in LANGUAGES else FALLBACK
+
+
+def system_language(langid=None) -> str:
+    """Windows' display language if the program has it, else English."""
+    try:
+        if langid is None:
+            if sys.platform != "win32":
+                return FALLBACK
+            langid = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        code = locale.windows_locale.get(langid, "")[:2].lower()
+    except Exception:  # noqa: BLE001 - never let a locale query stop the program
+        return FALLBACK
+    return code if code in LANGUAGES else FALLBACK
+
+
+def languages_sorted() -> list[str]:
+    """Language codes in the alphabetical order of their own names (English, Polski, ...)."""
+    return sorted(LANGUAGES, key=lambda c: LANGUAGE_NAMES[c].casefold())
 
 
 def current() -> str:

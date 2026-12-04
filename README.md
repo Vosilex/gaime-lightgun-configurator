@@ -35,7 +35,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 - **Pause shortcut** (default `Ctrl+Shift+Q`, remappable) so the gun stops moving your cursor when you're not playing. Pause stops only the aiming (the cursor, the X/Y axes on vJoy, or the stick on an Xbox pad): the trigger and buttons keep working, so you can still bind the gun's buttons in an emulator.
 - **One game monitor for both guns,** with a calibration **remembered per monitor**: switching back to a monitor restores the calibration made on it.
 - **Two guns, output per gun:** each gun drives either the mouse cursor or its own **vJoy** virtual joystick, so a game can see separate players.
-- Polish and English interface, tray notifications that you can turn off, start with Windows, start minimized (straight to the tray instead of opening the settings window).
+- Polish and English interface (follows the Windows display language until you pick one; English when Windows uses another language), tray notifications that you can turn off, start with Windows, start minimized (straight to the tray instead of opening the settings window).
 - A read-only preview of the gun's camera stream (diagnostics only, see [Limitations](#limitations)), with live stream statistics and the camera's details (USB and UVC descriptors, video formats, bandwidth, driver), read from Windows and the standard USB descriptors without sending anything to the gun. The preview resolution is selectable (default 640×360 at 30 fps; 1280×720 and 1920×1080 stream at 10 and 5 fps). It applies only to this preview: games choose their own format when they open the camera.
 
 ## Requirements

@@ -1145,3 +1145,9 @@ def test_gesture_target_choice_shown_only_for_xbox_pads(setup, monkeypatch):
     saves.clear()
     tab1.gesture_target.setCurrentIndex(tab1.gesture_target.findData("dpad"))
     assert eng.config.slots[0].pad_gesture_target == "dpad" and saves
+
+
+def test_language_combo_is_alphabetical_with_native_names(setup):
+    w, _, _, _ = setup
+    items = [w.lang_combo.itemText(i) for i in range(w.lang_combo.count())]
+    assert items == ["English", "Polski"] and w.lang_combo.currentData() == "pl"

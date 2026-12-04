@@ -425,7 +425,7 @@ def test_zeroed_config_after_a_crash_falls_back_to_the_previous_save(tmp_path):
     assert (tmp_path / "config.json.bak").exists()
     p.write_bytes(b"\x00" * 5412)  # what a power loss left behind
     loaded = load(p)
-    assert loaded.slots[0].calibration is not None and loaded.language == "pl"  # the previous save
+    assert loaded.slots[0].calibration is not None and loaded.language is None  # the previous save
     assert (tmp_path / "config.json.bad").read_bytes() == b"\x00" * 5412
 
 

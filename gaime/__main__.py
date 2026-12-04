@@ -50,7 +50,7 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)
     path = cfgmod.default_path()
     cfg = cfgmod.load(path)
-    i18n.set_language(cfg.language)
+    i18n.set_language(cfg.language or i18n.system_language())
     hidhide = HidHide()
     if not hidhide.is_installed():
         QMessageBox.critical(None, "GAIME Lightgun", i18n.t("hidhide.missing"))
