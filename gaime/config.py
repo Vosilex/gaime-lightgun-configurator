@@ -132,7 +132,7 @@ class Config:
     slots: list[Profile] = field(default_factory=_default_slots)
     autostart: bool = False
     start_minimized: bool = False  # start hidden in the tray instead of opening the settings window
-    language: str = "pl"
+    language: str | None = None  # None: not chosen yet, follow Windows' display language
     notifications: bool = True
     last_tab: int = 0  # settings window tab shown last
     game_monitor: Monitor | None = None  # shared by all gun tabs; None = the primary monitor
@@ -411,10 +411,10 @@ def _parse(text: str) -> "Config | None":
         game_monitor = Monitor(**gm) if isinstance(gm, dict) else next(  # migration: tab 1's monitor, then tab 2's
             (Monitor(**m) for m in raw_monitors if isinstance(m, dict)),
             next((s.calibrations[-1].monitor for s in slots if s.calibrations), None))
-        lang = d.get("language", "pl")
+        lang = d.get("language")
         cfg = Config(slots=slots, autostart=bool(d.get("autostart", False)),
                       start_minimized=d.get("start_minimized") is True,
-                      language=lang if lang in LANGUAGES else "pl",
+                      language=lang if lang in LANGUAGES else None,
                       notifications=bool(d.get("notifications", True)),
                       last_tab=d["last_tab"] if isinstance(d.get("last_tab"), int) else 0,
                       pause_hotkey=_valid_hotkey_value(d.get("pause_hotkey")),

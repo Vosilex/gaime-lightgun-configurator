@@ -790,7 +790,7 @@ class GunTab(QWidget):
             result = getattr(self, "_serial_fix_result", None)
             if result:
                 note += f"<br><span style='color:#888'>{t(result)}</span>"
-            self.status.setText(f"<b>{self.profile.name}</b> — {port_label(self.port, state)}"
+            self.status.setText(f"<b>{t('tab.gun_n', n=self.slot + 1)}</b> — {port_label(self.port, state)}"
                                 f"<br>{t('state')} <span style='color:{color}'><b>{t('state.' + state)}</b></span>"
                                 f"{extra}{note}")
             raw = self.engine.last_raw(self.port)
