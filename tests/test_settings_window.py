@@ -1151,3 +1151,17 @@ def test_language_combo_is_alphabetical_with_native_names(setup):
     w, _, _, _ = setup
     items = [w.lang_combo.itemText(i) for i in range(w.lang_combo.count())]
     assert items == ["English", "Polski"] and w.lang_combo.currentData() == "pl"
+
+
+def test_gun_status_header_follows_the_language(setup):
+    from gaime import i18n
+    w, _, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    tab1.refresh()
+    assert "<b>Pistolet 1</b>" in tab1.status.text()
+    i18n.set_language("en")
+    try:
+        tab1.refresh()
+        assert "<b>Gun 1</b>" in tab1.status.text()
+    finally:
+        i18n.set_language("pl")
