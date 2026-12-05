@@ -745,7 +745,8 @@ class GunTab(QWidget):
             return
         mon, _ = self.engine.monitor_for(self.slot)
         self.cal_window = CalibrationWindow(self.engine, self.port, mon, self._calibration_test_done,
-                                            test_only=self.profile.calibration)
+                                            test_only=self.profile.calibration, smoothing=self.profile.smoothing,
+                                            smoothing_strength=self.profile.smoothing_strength)
 
     def _calibration_test_done(self, _h) -> None:
         self.cal_window = None

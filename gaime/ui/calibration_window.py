@@ -14,7 +14,9 @@ from gaime.calibration import (CANCEL_HOLD_S, TARGETS_FRAC, CalibrationSession, 
 from gaime.config import default_path
 from gaime.geometry import Monitor, pick_screen
 from gaime.i18n import t
+from gaime.smoothing import STRENGTH_DEFAULT, AimSmoother
 
+RAW_SLEEP = 10000  # (10000, 10000): the gun's camera falling asleep
 CHECK_FRAC = [(0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7)]
 FLASH_MS = 1200
 ACCEPT_PCT = 3.0  # owner accepted 1-3% after field measurement
@@ -39,12 +41,16 @@ def _screen_for(monitor: Monitor):
 
 class CalibrationWindow(QWidget):
     def __init__(self, engine, port_id: str, monitor: Monitor,
-                 on_done: Callable[[list[list[float]] | None], None], test_only: list[list[float]] | None = None):
+                 on_done: Callable[[list[list[float]] | None], None], test_only: list[list[float]] | None = None,
+                 smoothing: bool = False, smoothing_strength: int = STRENGTH_DEFAULT):
         """test_only: skip the targets and check this saved calibration on the 4 test targets; it is never changed
-        (on_done always gets None)."""
+        (on_done always gets None). There the crosshair can be smoothed like in games (A toggles it, starting from
+        the tab's setting); the error % is always measured on the raw shot, so it judges the calibration alone."""
         super().__init__()
         self.engine, self.port_id, self.mon, self.on_done = engine, port_id, monitor, on_done
         self.test_only = test_only
+        self.smoothing = bool(test_only) and smoothing
+        self.smoother = AimSmoother(smoothing_strength)
         self.targets = [(monitor.x + fx * monitor.w, monitor.y + fy * monitor.h) for fx, fy in TARGETS_FRAC]
         self.checks = [(monitor.x + fx * monitor.w, monitor.y + fy * monitor.h) for fx, fy in CHECK_FRAC]
         self._queue: deque = deque()
@@ -91,7 +97,7 @@ class CalibrationWindow(QWidget):
             elif self.h is None:
                 self._feed_calibration(*item)
             else:
-                self._feed_test(*item[1:])
+                self._feed_test(*item[1:], ts=item[0])
         if self._pause_down_at is not None and time.monotonic() - self._pause_down_at >= CANCEL_HOLD_S:
             self._finish(None)
             return
@@ -106,7 +112,9 @@ class CalibrationWindow(QWidget):
         elif action == "undo":
             self.session.undo()
         elif action == "save":
-            if not self.test_only:  # test only: nothing to save, Pause / Esc close
+            if self.test_only:  # test only: nothing to save; A toggles the smoothing
+                self._toggle_smoothing()
+            else:
                 self._finish(self.h)
         elif action == "restart":
             self._restart()  # test only: clears the shots
@@ -126,10 +134,22 @@ class CalibrationWindow(QWidget):
             self.h = ev[1]
             self._prev_trig = trig
 
-    def _feed_test(self, x, y, trig) -> None:
-        self.cursor = apply_homography(self.h, x, y)
+    def _toggle_smoothing(self) -> None:
+        self.smoothing = not self.smoothing
+        self.smoother.reset()
+
+    def _feed_test(self, x, y, trig, ts=None) -> None:
+        if x == RAW_SLEEP and y == RAW_SLEEP:  # the camera fell asleep: not an aim point (the engine skips it too)
+            self.smoother.reset()
+            return
+        raw_point = apply_homography(self.h, x, y)
+        if self.smoothing:
+            sx, sy = self.smoother.add(time.monotonic() if ts is None else ts, x, y)
+            self.cursor = apply_homography(self.h, sx, sy)
+        else:
+            self.cursor = raw_point
         if trig and not self._prev_trig:
-            self.shots.append(self.cursor)
+            self.shots.append(raw_point)
             i = min(range(len(self.checks)), key=lambda k: (self.checks[k][0] - self.cursor[0]) ** 2
                     + (self.checks[k][1] - self.cursor[1]) ** 2)
             self.check_err[i] = error_pct(self.h, (x, y), self.checks[i], self.mon.w)
@@ -167,6 +187,8 @@ class CalibrationWindow(QWidget):
             self.session.undo()
         elif self.h is not None and not self.test_only and k in (Qt.Key_Return, Qt.Key_Enter):
             self._finish(self.h)
+        elif self.test_only and k == Qt.Key_S:
+            self._toggle_smoothing()
         elif self.h is not None and k == Qt.Key_R:
             self._restart()
         self.update()
@@ -228,6 +250,9 @@ class CalibrationWindow(QWidget):
                 self._target(p, self._local(*self.cursor), "#00bcd4")
             self._text(p, 0.12, t("cal.test"))
             self._keys_text(p, 0.18, t("cal.check_keys" if self.test_only else "cal.test_keys"))
+            if self.test_only:
+                state = t("cal.smoothing_on", n=self.smoother.strength) if self.smoothing else t("cal.smoothing_off")
+                self._text(p, 0.26, state, "#00bcd4" if self.smoothing else "#aaaaaa")
         if self._pause_down_at is not None:
             self._text(p, 0.38, t("cal.cancelling"), "#f44336")
         if self.msg:

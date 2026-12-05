@@ -118,10 +118,13 @@ STRINGS: dict[str, dict[str, str]] = {
     "cal.check": {"pl": "Test kalibracji", "en": "Calibration test"},
     "cal.check.tip": {"pl": "Sprawdza obecną kalibrację na 4 celach testowych, bez jej zmieniania.",
                       "en": "Checks the current calibration on the 4 test targets without changing it."},
-    "cal.check_keys": {"pl": "Pistolet: [B] — wyczyść strzały · przytrzymaj [Pauzę] — zamknij      "
-                             "(klawiatura: [R], [Esc])",
-                       "en": "Light gun: [B] — clear shots · hold [Pause] — close      "
-                             "(keyboard: [R], [Esc])"},
+    "cal.check_keys": {"pl": "Pistolet: [A] — wygładzanie wł./wył. · [B] — wyczyść strzały · przytrzymaj [Pauzę] — zamknij      "
+                             "(klawiatura: [S], [R], [Esc])",
+                       "en": "Light gun: [A] — smoothing on/off · [B] — clear shots · hold [Pause] — close      "
+                             "(keyboard: [S], [R], [Esc])"},
+    "cal.smoothing_on": {"pl": "Wygładzanie celownika: włączone (siła {n}) — błąd liczony z surowego strzału",
+                         "en": "Aim smoothing: on (strength {n}) — the error is measured on the raw shot"},
+    "cal.smoothing_off": {"pl": "Wygładzanie celownika: wyłączone", "en": "Aim smoothing: off"},
     "mapping.save": {"pl": "Zapisz", "en": "Save"},
     "profile": {"pl": "Profil", "en": "Profile"},
     "profile.save": {"pl": "Zapisz profil", "en": "Save profile"},
