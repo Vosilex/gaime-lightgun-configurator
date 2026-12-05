@@ -224,6 +224,10 @@ class GunTab(QWidget):
         self.cal_button = QPushButton(t("calibrate"))
         self.cal_button.clicked.connect(self.start_calibration)
         row.addWidget(self.cal_button, 0, Qt.AlignVCenter)
+        self.cal_test_button = QPushButton(t("cal.check"))  # only for a calibration made on the game monitor
+        self.cal_test_button.setToolTip(t("cal.check.tip"))
+        self.cal_test_button.clicked.connect(self.start_calibration_test)
+        row.addWidget(self.cal_test_button, 0, Qt.AlignVCenter)
         lay.addWidget(cal)
 
         prof = QGroupBox(t("profile"))  # the whole tab configuration to / from a file (e.g. one file per game)
@@ -729,6 +733,24 @@ class GunTab(QWidget):
         self._cal_monitor, _ = self.engine.monitor_for(self.slot)  # always the shared game monitor
         self.cal_window = CalibrationWindow(self.engine, self.port, self._cal_monitor, self._calibration_done)
 
+    def _calibration_testable(self) -> bool:
+        """A calibration made on the current game monitor (not missing, outdated or moved from another monitor)."""
+        p = self.profile
+        return (p.calibration is not None and not p.calibration_transferred
+                and not self.engine.calibration_stale(self.slot))
+
+    def start_calibration_test(self) -> None:
+        """The 4 test targets with the saved calibration; nothing is changed."""
+        if self.cal_window is not None or not self.port or self.engine.calibrating or not self._calibration_testable():
+            return
+        mon, _ = self.engine.monitor_for(self.slot)
+        self.cal_window = CalibrationWindow(self.engine, self.port, mon, self._calibration_test_done,
+                                            test_only=self.profile.calibration, smoothing=self.profile.smoothing,
+                                            smoothing_strength=self.profile.smoothing_strength)
+
+    def _calibration_test_done(self, _h) -> None:
+        self.cal_window = None
+
     def _calibration_done(self, h) -> None:
         """Remember the calibration for the game monitor (replacing an older one for it)."""
         self.cal_window = None
@@ -768,6 +790,7 @@ class GunTab(QWidget):
             self._load_profile()
         has_gun = self.port is not None
         self.cal_button.setEnabled(has_gun and not self.engine.calibrating)
+        self.cal_test_button.setEnabled(has_gun and not self.engine.calibrating and self._calibration_testable())
         if not has_gun:
             self.serial_fix_button.setVisible(False)
             self.status.setText(t("gun.unassigned"))
