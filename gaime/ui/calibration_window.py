@@ -39,9 +39,12 @@ def _screen_for(monitor: Monitor):
 
 class CalibrationWindow(QWidget):
     def __init__(self, engine, port_id: str, monitor: Monitor,
-                 on_done: Callable[[list[list[float]] | None], None]):
+                 on_done: Callable[[list[list[float]] | None], None], test_only: list[list[float]] | None = None):
+        """test_only: skip the targets and check this saved calibration on the 4 test targets; it is never changed
+        (on_done always gets None)."""
         super().__init__()
         self.engine, self.port_id, self.mon, self.on_done = engine, port_id, monitor, on_done
+        self.test_only = test_only
         self.targets = [(monitor.x + fx * monitor.w, monitor.y + fy * monitor.h) for fx, fy in TARGETS_FRAC]
         self.checks = [(monitor.x + fx * monitor.w, monitor.y + fy * monitor.h) for fx, fy in CHECK_FRAC]
         self._queue: deque = deque()
@@ -63,7 +66,7 @@ class CalibrationWindow(QWidget):
     # state -------------------------------------------------------------------------
     def _restart(self) -> None:
         self.session = CalibrationSession(self.targets)
-        self.h = None
+        self.h = self.test_only
         self.shots: list[tuple[float, float]] = []
         self.check_err: list[float | None] = [None] * len(self.checks)
         self.cursor = None
@@ -103,9 +106,9 @@ class CalibrationWindow(QWidget):
         elif action == "undo":
             self.session.undo()
         elif action == "save":
-            self._finish(self.h)
+            self._finish(None if self.test_only else self.h)  # test only: A closes
         elif action == "restart":
-            self._restart()
+            self._restart()  # test only: clears the shots
 
     def _feed_calibration(self, ts, x, y, trig) -> None:
         ev = self.session.feed(ts, x, y, trig)
@@ -146,7 +149,8 @@ class CalibrationWindow(QWidget):
         if self._finished:
             return
         self._finished = True
-        self._write_diagnostics(saved=result is not None)
+        if self.test_only is None:  # keep the last real calibration's diagnostics
+            self._write_diagnostics(saved=result is not None)
         self.engine.set_raw_listener(None)
         self.engine.set_button_listener(None)
         self._timer.stop()
@@ -161,7 +165,7 @@ class CalibrationWindow(QWidget):
         elif self.h is None and k == Qt.Key_Backspace:
             self.session.undo()
         elif self.h is not None and k in (Qt.Key_Return, Qt.Key_Enter):
-            self._finish(self.h)
+            self._finish(None if self.test_only else self.h)
         elif self.h is not None and k == Qt.Key_R:
             self._restart()
         self.update()
@@ -222,7 +226,7 @@ class CalibrationWindow(QWidget):
             if self.cursor:
                 self._target(p, self._local(*self.cursor), "#00bcd4")
             self._text(p, 0.12, t("cal.test"))
-            self._keys_text(p, 0.18, t("cal.test_keys"))
+            self._keys_text(p, 0.18, t("cal.check_keys" if self.test_only else "cal.test_keys"))
         if self._pause_down_at is not None:
             self._text(p, 0.38, t("cal.cancelling"), "#f44336")
         if self.msg:

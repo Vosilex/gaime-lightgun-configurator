@@ -122,3 +122,50 @@ def test_calibration_key_hints_mark_keys():
     from gaime.i18n import t
     for key in ("cal.keys", "cal.test_keys"):
         assert "[B]" in t(key) and "[Esc]" in t(key)
+
+
+H = [[0.192, 0, 0], [0, 0.108, 0], [0, 0, 1.0]]  # raw 0..10000 -> 1920x1080
+
+
+@pytest.fixture
+def check(app, tmp_path, monkeypatch):
+    monkeypatch.setattr(cw, "default_path", lambda: tmp_path / "config.json")
+    eng, results = FakeEngine(), []
+    w = cw.CalibrationWindow(eng, "p", MON, results.append, test_only=H)
+    yield w, eng, results, tmp_path
+    if not w._finished:
+        w._finish(None)
+
+
+def test_test_only_starts_on_the_test_targets_with_the_saved_calibration(check):
+    w, eng, _, _ = check
+    assert w.h == H
+    x, y = w.checks[0]
+    eng.raw(0.0, x / 0.192, y / 0.108, False)
+    eng.raw(0.1, x / 0.192, y / 0.108, True)
+    w._drain()
+    assert w.check_err[0] is not None and w.check_err[0] < 0.5
+
+
+def test_test_only_never_returns_a_calibration_and_keeps_the_diagnostics(check):
+    w, eng, results, tmp_path = check
+    eng.buttons("p", "A", True)  # A closes in test-only mode
+    w._drain()
+    assert results == [None] and w._finished
+    assert not (tmp_path / "last_calibration.json").exists()
+
+
+def test_test_only_b_clears_the_shots_and_enter_closes(check):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtCore import QEvent
+    w, eng, results, _ = check
+    x, y = w.checks[1]
+    eng.raw(0.0, x / 0.192, y / 0.108, True)
+    w._drain()
+    assert w.shots
+    eng.buttons("p", "B", True)
+    w._drain()
+    assert not w.shots and w.h == H and w.check_err == [None] * 4
+    w.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
+    assert results == [None]

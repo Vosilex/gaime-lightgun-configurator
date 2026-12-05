@@ -1165,3 +1165,28 @@ def test_gun_status_header_follows_the_language(setup):
         assert "<b>Light gun 1</b>" in tab1.status.text()
     finally:
         i18n.set_language("pl")
+
+
+def test_calibration_test_button_only_for_a_calibration_on_the_game_monitor(setup, monkeypatch):
+    w, eng, _, saves = setup
+    tab1, tab2 = w.gun_tabs
+    tab1.refresh()
+    assert tab1.cal_test_button.text() == "Test kalibracji" and tab1.cal_test_button.isEnabled()
+    opened = []
+
+    class FakeWindow:
+        def __init__(self, engine, port, mon, on_done, test_only=None):
+            opened.append((mon, test_only))
+            self.on_done = on_done
+    monkeypatch.setattr("gaime.ui.gun_tab.CalibrationWindow", FakeWindow)
+    before = [row[:] for row in eng.config.slots[0].calibration]
+    tab1.start_calibration_test()
+    assert opened == [(PRIM, eng.config.slots[0].calibration)]
+    tab1.cal_window.on_done(None)
+    assert tab1.cal_window is None and eng.config.slots[0].calibration == before
+    w.monitor_combo.setCurrentIndex(w.monitor_combo.findData(SEC.device))
+    w.game_monitor_chosen()  # moved over proportionally: not a calibration made there
+    tab1.refresh()
+    assert not tab1.cal_test_button.isEnabled()
+    tab2.refresh()
+    assert not tab2.cal_test_button.isEnabled()  # no gun / no calibration

@@ -99,6 +99,8 @@ You never need the keyboard during calibration:
 
 The keyboard also works: Backspace (redo), Enter (save), R (calibrate again), Esc (cancel).
 
+To check an existing calibration later, press **Calibration test** next to Calibrate. It shows only the 4 check targets, using the saved calibration, and never changes it: A or Enter closes, B or R clears the shots, holding Pause or Esc closes. The button is active only for a calibration made on the current game monitor.
+
 ### 5. Optional: send only the mapped keys (WinUSB)
 
 By default the gun's buttons also arrive in Windows as their original keys (Space, B, C, Q), so a remapped button sends both. To fix that, give the gun's **keyboard interface only** the WinUSB driver:

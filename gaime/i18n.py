@@ -115,6 +115,13 @@ STRINGS: dict[str, dict[str, str]] = {
     "game_monitor": {"pl": "Monitor gry:", "en": "Game monitor:"},
     "primary": {"pl": "(główny)", "en": "(primary)"},
     "calibrate": {"pl": "Kalibruj", "en": "Calibrate"},
+    "cal.check": {"pl": "Test kalibracji", "en": "Calibration test"},
+    "cal.check.tip": {"pl": "Sprawdza obecną kalibrację na 4 celach testowych, bez jej zmieniania.",
+                      "en": "Checks the current calibration on the 4 test targets without changing it."},
+    "cal.check_keys": {"pl": "Pistolet: [A] — zamknij · [B] — wyczyść strzały · przytrzymaj [Pauzę] — zamknij      "
+                             "(klawiatura: [Enter], [R], [Esc])",
+                       "en": "Light gun: [A] — close · [B] — clear shots · hold [Pause] — close      "
+                             "(keyboard: [Enter], [R], [Esc])"},
     "mapping.save": {"pl": "Zapisz", "en": "Save"},
     "profile": {"pl": "Profil", "en": "Profile"},
     "profile.save": {"pl": "Zapisz profil", "en": "Save profile"},
