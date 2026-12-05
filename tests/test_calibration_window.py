@@ -171,7 +171,7 @@ def test_test_only_b_clears_the_shots(check):
     assert not w.shots and w.h == H and w.check_err == [None] * 4 and results == []
 
 
-def test_test_only_smoothing_starts_from_the_tab_and_a_or_s_toggles_it(app, tmp_path, monkeypatch):
+def test_test_only_smoothing_starts_from_the_tab_and_a_or_enter_toggles_it(app, tmp_path, monkeypatch):
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QKeyEvent
     monkeypatch.setattr(cw, "default_path", lambda: tmp_path / "config.json")
@@ -183,8 +183,8 @@ def test_test_only_smoothing_starts_from_the_tab_and_a_or_s_toggles_it(app, tmp_
         eng.buttons("p", "A", False)
         w._drain()
         assert not w.smoothing and not w._finished
-        w.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_S, Qt.NoModifier))
-        assert w.smoothing
+        w.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
+        assert w.smoothing and not w._finished
     finally:
         w._finish(None)
 

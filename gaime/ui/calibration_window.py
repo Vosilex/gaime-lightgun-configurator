@@ -187,7 +187,7 @@ class CalibrationWindow(QWidget):
             self.session.undo()
         elif self.h is not None and not self.test_only and k in (Qt.Key_Return, Qt.Key_Enter):
             self._finish(self.h)
-        elif self.test_only and k == Qt.Key_S:
+        elif self.test_only and k in (Qt.Key_Return, Qt.Key_Enter):
             self._toggle_smoothing()
         elif self.h is not None and k == Qt.Key_R:
             self._restart()
@@ -252,7 +252,7 @@ class CalibrationWindow(QWidget):
             self._keys_text(p, 0.18, t("cal.check_keys" if self.test_only else "cal.test_keys"))
             if self.test_only:
                 state = t("cal.smoothing_on", n=self.smoother.strength) if self.smoothing else t("cal.smoothing_off")
-                self._text(p, 0.26, state, "#00bcd4" if self.smoothing else "#aaaaaa")
+                self._text(p, 0.9, state, "#00bcd4" if self.smoothing else "#aaaaaa")
         if self._pause_down_at is not None:
             self._text(p, 0.38, t("cal.cancelling"), "#f44336")
         if self.msg:

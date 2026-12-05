@@ -119,9 +119,9 @@ STRINGS: dict[str, dict[str, str]] = {
     "cal.check.tip": {"pl": "Sprawdza obecną kalibrację na 4 celach testowych, bez jej zmieniania.",
                       "en": "Checks the current calibration on the 4 test targets without changing it."},
     "cal.check_keys": {"pl": "Pistolet: [A] — wygładzanie wł./wył. · [B] — wyczyść strzały · przytrzymaj [Pauzę] — zamknij      "
-                             "(klawiatura: [S], [R], [Esc])",
+                             "(klawiatura: [Enter], [R], [Esc])",
                        "en": "Light gun: [A] — smoothing on/off · [B] — clear shots · hold [Pause] — close      "
-                             "(keyboard: [S], [R], [Esc])"},
+                             "(keyboard: [Enter], [R], [Esc])"},
     "cal.smoothing_on": {"pl": "Wygładzanie celownika: włączone (siła {n}) — błąd liczony z surowego strzału",
                          "en": "Aim smoothing: on (strength {n}) — the error is measured on the raw shot"},
     "cal.smoothing_off": {"pl": "Wygładzanie celownika: wyłączone", "en": "Aim smoothing: off"},
