@@ -106,7 +106,8 @@ class CalibrationWindow(QWidget):
         elif action == "undo":
             self.session.undo()
         elif action == "save":
-            self._finish(None if self.test_only else self.h)  # test only: A closes
+            if not self.test_only:  # test only: nothing to save, Pause / Esc close
+                self._finish(self.h)
         elif action == "restart":
             self._restart()  # test only: clears the shots
 
@@ -164,8 +165,8 @@ class CalibrationWindow(QWidget):
             self._finish(None)
         elif self.h is None and k == Qt.Key_Backspace:
             self.session.undo()
-        elif self.h is not None and k in (Qt.Key_Return, Qt.Key_Enter):
-            self._finish(None if self.test_only else self.h)
+        elif self.h is not None and not self.test_only and k in (Qt.Key_Return, Qt.Key_Enter):
+            self._finish(self.h)
         elif self.h is not None and k == Qt.Key_R:
             self._restart()
         self.update()

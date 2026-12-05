@@ -147,18 +147,20 @@ def test_test_only_starts_on_the_test_targets_with_the_saved_calibration(check):
     assert w.check_err[0] is not None and w.check_err[0] < 0.5
 
 
-def test_test_only_never_returns_a_calibration_and_keeps_the_diagnostics(check):
+def test_test_only_a_and_enter_do_nothing_esc_closes_without_a_calibration(check):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
     w, eng, results, tmp_path = check
-    eng.buttons("p", "A", True)  # A closes in test-only mode
+    eng.buttons("p", "A", True)
     w._drain()
+    w.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
+    assert results == [] and not w._finished
+    w.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier))
     assert results == [None] and w._finished
     assert not (tmp_path / "last_calibration.json").exists()
 
 
-def test_test_only_b_clears_the_shots_and_enter_closes(check):
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QKeyEvent
-    from PySide6.QtCore import QEvent
+def test_test_only_b_clears_the_shots(check):
     w, eng, results, _ = check
     x, y = w.checks[1]
     eng.raw(0.0, x / 0.192, y / 0.108, True)
@@ -166,6 +168,4 @@ def test_test_only_b_clears_the_shots_and_enter_closes(check):
     assert w.shots
     eng.buttons("p", "B", True)
     w._drain()
-    assert not w.shots and w.h == H and w.check_err == [None] * 4
-    w.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
-    assert results == [None]
+    assert not w.shots and w.h == H and w.check_err == [None] * 4 and results == []

@@ -118,10 +118,10 @@ STRINGS: dict[str, dict[str, str]] = {
     "cal.check": {"pl": "Test kalibracji", "en": "Calibration test"},
     "cal.check.tip": {"pl": "Sprawdza obecną kalibrację na 4 celach testowych, bez jej zmieniania.",
                       "en": "Checks the current calibration on the 4 test targets without changing it."},
-    "cal.check_keys": {"pl": "Pistolet: [A] — zamknij · [B] — wyczyść strzały · przytrzymaj [Pauzę] — zamknij      "
-                             "(klawiatura: [Enter], [R], [Esc])",
-                       "en": "Light gun: [A] — close · [B] — clear shots · hold [Pause] — close      "
-                             "(keyboard: [Enter], [R], [Esc])"},
+    "cal.check_keys": {"pl": "Pistolet: [B] — wyczyść strzały · przytrzymaj [Pauzę] — zamknij      "
+                             "(klawiatura: [R], [Esc])",
+                       "en": "Light gun: [B] — clear shots · hold [Pause] — close      "
+                             "(keyboard: [R], [Esc])"},
     "mapping.save": {"pl": "Zapisz", "en": "Save"},
     "profile": {"pl": "Profil", "en": "Profile"},
     "profile.save": {"pl": "Zapisz profil", "en": "Save profile"},
