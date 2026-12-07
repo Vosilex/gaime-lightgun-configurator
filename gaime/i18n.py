@@ -26,10 +26,10 @@ STRINGS: dict[str, dict[str, str]] = {
     "gun.unassigned": {"pl": "Ta zakładka nie ma przypisanego pistoletu — wybierz go z listy powyżej.",
                        "en": "No light gun is assigned to this tab — pick one in the list above."},
     "vjoy.ok": {"pl": "gotowy", "en": "ready"},
-    "offscreen.vjoy_hint": {"pl": "Wysyła przycisk 6 joysticka — w emulatorze przypisz go do przeładowania (Reload). "
-                                  "Urządzenie vJoy musi mieć co najmniej 6 przycisków („Configure vJoy”).",
-                            "en": "Sends joystick button 6 — bind it to Reload in the emulator. "
-                                  "The vJoy device needs at least 6 buttons (“Configure vJoy”)."},
+    "offscreen.vjoy_hint": {"pl": "Wysyła przycisk 6 joysticka — w emulatorze przypisz go do przeładowania (Reload).",
+                            "en": "Sends joystick button 6 — bind it to Reload in the emulator."},
+    "offscreen.vjoy_buttons": {"pl": "Urządzenie vJoy musi mieć co najmniej 6 przycisków („Configure vJoy”).",
+                               "en": "The vJoy device needs at least 6 buttons (“Configure vJoy”)."},
     "vjoy.free": {"pl": "wolny (używany, gdy zakładka ma pistolet)", "en": "free (used when this tab has a light gun)"},
     "vjoy.not_installed": {"pl": "nie zainstalowany — zainstaluj vJoy (github.com/jshafer817/vJoy)",
                            "en": "not installed — install vJoy (github.com/jshafer817/vJoy)"},

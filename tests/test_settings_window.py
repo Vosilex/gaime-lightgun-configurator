@@ -214,6 +214,15 @@ def test_offscreen_hint_under_the_select_only_in_tab2(setup):
     assert all(h.isHidden() for h in tab1.offscreen_hints.values())
     # the vJoy status line no longer mentions the reload button
     assert "przycisk 8" not in sw.t("vjoy.ok") and "button 8" not in sw.t("vjoy.ok")
+    hint = tab2.offscreen_hints["B"]
+    assert "co najmniej 6" not in hint.text()  # button count unknown / enough: no warning
+    out = eng.output(1)
+    out.buttons = 5
+    tab2.refresh()
+    assert "co najmniej 6" in hint.text() and "#c62828" in hint.text()  # red while vJoy has fewer than 6 buttons
+    out.buttons = 8
+    tab2.refresh()
+    assert "co najmniej 6" not in hint.text()
 
 
 # --- mapping changes need Save (owner: too easy to change by accident) ---------------------

@@ -17,7 +17,7 @@ from gaime.smoothing import STRENGTH_DEFAULT
 from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
 from gaime import profile_file
 from gaime.output_vigem import vigem_available
-from gaime.output_vjoy import existing_devices
+from gaime.output_vjoy import RELOAD_BUTTON, existing_devices
 from gaime.constants import INPUTS
 from gaime.i18n import STRINGS, t
 from gaime.ui.calibration_window import CalibrationWindow
@@ -267,6 +267,7 @@ class GunTab(QWidget):
             f.addRow(input_label(name) + ":", row)
             hint = QLabel(t("offscreen.vjoy_hint"))  # gun 2: offscreen shot is a joystick button
             hint.setWordWrap(True)
+            hint.setTextFormat(Qt.RichText)
             hint.setStyleSheet("color:#888;")
             hint.setVisible(False)
             self.offscreen_hints[name] = hint
@@ -672,7 +673,7 @@ class GunTab(QWidget):
             cb.setMaxVisibleItems(cb.count())  # show every option without scrolling
             cb.blockSignals(False)
             hint = self.offscreen_hints[name]
-            hint.setText(t("offscreen.pad_hint" if is_x360(self.profile.output) else "offscreen.vjoy_hint"))
+            hint.setText(self._offscreen_hint_text())
             hint.setVisible(is_joystick(self.profile.output) and a.kind == "offscreen")
             box = self.turbo_boxes[name]
             box.blockSignals(True)
@@ -763,6 +764,16 @@ class GunTab(QWidget):
                 self.engine.profile_changed(i)
             self.save_config()
 
+    def _offscreen_hint_text(self) -> str:
+        """What the offscreen shot sends; for vJoy also a red warning when the device lacks button 6."""
+        if is_x360(self.profile.output):
+            return t("offscreen.pad_hint")
+        text = t("offscreen.vjoy_hint")
+        buttons = getattr(self.engine.output(self.slot), "buttons", None) if is_vjoy(self.profile.output) else None
+        if isinstance(buttons, int) and buttons < RELOAD_BUTTON:
+            text += f"<br><span style='color:#c62828'>{t('offscreen.vjoy_buttons')}</span>"
+        return text
+
     # periodic -----------------------------------------------------------------------------
     def _output_text(self) -> str:
         out = self.engine.output(self.slot)
@@ -785,6 +796,10 @@ class GunTab(QWidget):
             self._draft = None  # the engine re-mapped this tab for its new output; old edits no longer apply
             self._loaded_for = object()
         self.output_status.setText(self._output_text())
+        hint_text = self._offscreen_hint_text()  # the vJoy device's button count may change meanwhile
+        for hint in self.offscreen_hints.values():
+            if hint.text() != hint_text:
+                hint.setText(hint_text)
         if self._loaded_for != self.port:
             self._loaded_for = self.port
             self._load_profile()
