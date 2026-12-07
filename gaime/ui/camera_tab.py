@@ -1,8 +1,8 @@
 import time
 from collections import deque
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFontDatabase, QFontMetrics, QGuiApplication, QImage, QPixmap
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage, QPixmap
 from PySide6.QtMultimedia import QCamera, QMediaCaptureSession, QMediaDevices, QVideoFrame, QVideoFrameFormat, QVideoSink
 from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
                                QSizePolicy, QVBoxLayout, QWidget)
@@ -10,13 +10,6 @@ from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, Q
 from gaime.camera import (camera_label, camera_report, gun_cameras, pick_format, report_text, resolution_choices,
                           resolution_label, yuyv_to_gray)
 from gaime.i18n import t
-
-def _widest_value(key: str) -> str:
-    """The longest text show_stats can put in a stream value."""
-    return {"resolution": "1920×1080 YUYV", "fps": " 999.9", "frames": "9999999",
-            "brightness": "255 / 255.0 / 255", "rows": " ".join(["255"] * 6),
-            "uniform": max(t("cam.uniform_yes"), t("cam.uniform_no"), key=len)}[key]
-
 
 class CameraTab(QWidget):
     """Read-only preview of the gun camera; capture runs only while the tab is visible."""
@@ -66,8 +59,6 @@ class CameraTab(QWidget):
         for key in ("resolution", "fps", "frames", "brightness", "rows", "uniform"):
             value = QLabel("—")
             value.setFont(mono)  # fixed-width digits: changing numbers never shift the text
-            # room for the widest value from the start: values arriving with the stream never widen the window
-            value.setMinimumWidth(QFontMetrics(mono).horizontalAdvance(_widest_value(key)) + 2)
             value.setTextInteractionFlags(Qt.TextSelectableByMouse)
             self.stream_values[key] = value
             form.addRow(t(f"cam.s.{key}"), value)
@@ -100,6 +91,13 @@ class CameraTab(QWidget):
         self.sink = QVideoSink()
         self.session.setVideoSink(self.sink)
         self.sink.videoFrameChanged.connect(self._frame)
+
+    # Only the shown tab sizes the window: hidden, the (wide) camera tab must not keep the gun tabs wide.
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return super().sizeHint() if self.isVisible() else QSize(0, 0)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return super().minimumSizeHint() if self.isVisible() else QSize(0, 0)
 
     def showEvent(self, e):
         super().showEvent(e)

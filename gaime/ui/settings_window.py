@@ -260,6 +260,7 @@ class SettingsWindow(QWidget):
         self.save_config()
 
     def _tab_changed(self, index: int) -> None:
+        QTimer.singleShot(0, self._fit_width)  # the camera tab is wider: grow for it, shrink back for a gun tab
         self.engine.config.last_tab = index
         self.save_config()
         self._refresh_outputs()

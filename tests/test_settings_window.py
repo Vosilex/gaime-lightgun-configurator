@@ -1364,10 +1364,23 @@ def test_a_long_advanced_summary_stays_on_one_line(setup):
         w.hide()
 
 
-def test_camera_stream_values_never_widen_the_window(setup):
+def test_camera_tab_widens_the_window_only_while_shown(setup):
     import numpy as np
     w, _, _, _ = setup
-    cam = w.camera_tab
-    before = cam.minimumSizeHint().width()
-    cam.show_stats(1920, 1080, np.full((360, 640), 255, dtype=np.uint8))  # the widest values
-    assert cam.minimumSizeHint().width() == before
+    w.show()
+    QApplication.processEvents()
+    try:
+        w.resize(w.sizeHint().width(), w.height())
+        QApplication.processEvents()
+        narrow = w.width()
+        w.tabs.setCurrentWidget(w.camera_tab)
+        w.camera_tab.show_stats(1920, 1080, np.full((360, 640), 255, dtype=np.uint8))  # wide values
+        QApplication.processEvents()
+        QApplication.processEvents()
+        assert w.width() >= narrow
+        w.tabs.setCurrentWidget(w.gun_tabs[0])
+        QApplication.processEvents()
+        QApplication.processEvents()
+        assert w.width() == narrow and w.minimumSizeHint().width() <= narrow
+    finally:
+        w.hide()
