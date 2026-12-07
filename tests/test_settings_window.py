@@ -1406,3 +1406,31 @@ def test_camera_information_is_folded_by_default_and_remembered(setup):
     cam.info_toggle.setChecked(True)
     assert eng.config.camera_info_shown and saves and cam.info_panel.isVisibleTo(cam)
     assert cam.info_toggle.text() == "Informacje o kamerze ◂"
+
+
+def test_window_keeps_the_width_the_user_gave_it(setup):
+    w = setup[0]
+    w.show()
+    QApplication.processEvents()
+    try:
+        w._extra_width = 150  # the user widened the window by 150 px
+        w._fit_width()
+        wide = w.width()
+        assert wide >= w._content_width() + 150
+        w.tabs.setCurrentWidget(w.camera_tab)
+        QApplication.processEvents()
+        QApplication.processEvents()
+        w.tabs.setCurrentWidget(w.gun_tabs[0])
+        QApplication.processEvents()
+        QApplication.processEvents()
+        assert w.width() == wide
+        w.showMaximized()
+        QApplication.processEvents()
+        maximized = w.width()
+        w.tabs.setCurrentWidget(w.camera_tab)
+        QApplication.processEvents()
+        QApplication.processEvents()
+        assert w.width() == maximized  # a maximized window is left alone
+    finally:
+        w.showNormal()
+        w.hide()

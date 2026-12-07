@@ -11,7 +11,7 @@ from gaime.camera import (camera_label, camera_report, gun_cameras, pick_format,
                           resolution_label, yuyv_to_gray)
 from gaime.i18n import t
 
-PREVIEW_WIDTH = 320  # the preview's least width while the information panel is unfolded
+PREVIEW_WIDTH = (320, 480)  # the preview's least width while the information panel is unfolded: at least, at most
 
 
 class CameraTab(QWidget):
@@ -115,8 +115,8 @@ class CameraTab(QWidget):
 
     def set_info_shown(self, on: bool) -> None:
         # unfolded, the preview keeps its width and the panel widens the window (instead of halving the preview)
-        keep = self.view.width() if self.isVisible() and not self.info_panel.isVisible() else PREVIEW_WIDTH
-        self.view.setMinimumWidth(max(keep, PREVIEW_WIDTH) if on else 1)
+        keep = self.view.width() if self.isVisible() and not self.info_panel.isVisible() else PREVIEW_WIDTH[1]
+        self.view.setMinimumWidth(min(max(keep, PREVIEW_WIDTH[0]), PREVIEW_WIDTH[1]) if on else 1)
         self.info_panel.setVisible(on)
         self.info_toggle.blockSignals(True)
         self.info_toggle.setChecked(on)

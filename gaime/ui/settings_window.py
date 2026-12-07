@@ -49,6 +49,7 @@ class SettingsWindow(QWidget):
                  on_hotkey: Callable[[int, int], bool] = lambda mods, vk: True,
                  on_restart_elevated: Callable[[], bool] | None = None, is_elevated: Callable[[], bool] | None = None):
         super().__init__()
+        self._extra_width = 0  # how much wider than its content the user made the window
         self.engine, self.save_config = engine, save_config
         self.autostart, self.autostart_cmd = autostart_api, autostart_cmd
         self.on_restart_elevated = on_restart_elevated  # start an elevated instance and quit; False if UAC declined
@@ -174,16 +175,28 @@ class SettingsWindow(QWidget):
         self._fit_width()
         QTimer.singleShot(0, self._fit_width)  # again once Qt has laid out the shown / hidden panel
 
-    def _fit_width(self) -> None:
+    def _content_width(self) -> int:
         for tab in [*self.gun_tabs, self.camera_tab]:  # hidden tabs too: the tab widget takes the widest page
             tab.layout().invalidate()
             tab.updateGeometry()
         self.tabs.updateGeometry()
         self.layout().invalidate()
         self.layout().activate()
-        want = max(self.sizeHint().width(), self.minimumSizeHint().width())
-        if self.isVisible() and want != self.width():
+        return max(self.sizeHint().width(), self.minimumSizeHint().width())
+
+    def _fit_width(self) -> None:
+        """Content width plus whatever the user widened the window by; a maximized window is left alone."""
+        if not self.isVisible() or self.isMaximized() or self.isFullScreen():
+            return
+        want = self._content_width() + self._extra_width
+        if want != self.width():
             self.resize(want, self.height())
+
+    def resizeEvent(self, e) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(e)
+        # spontaneous = done by the user (or Windows), not by our resize() / the layout growing the window
+        if e.spontaneous() and self.isVisible() and not (self.isMaximized() or self.isFullScreen()):
+            self._extra_width = max(0, e.size().width() - self._content_width())
 
     def _fill_monitors(self) -> None:
         self._monitors = list_monitors()
