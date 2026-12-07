@@ -265,3 +265,12 @@ def test_vjoy_gesture_target_switch_releases_a_held_arrow_and_ignores_unknown_ta
     assert send.calls == [("key", 0x26, True), ("key", 0x26, False)]
     o.set_gesture_target("dpad")
     assert o.gesture_target == "buttons"
+
+
+def test_vjoy_feed_gestures_taps_without_moving_the_axes():
+    o, clock, send = gesture_vjoy()
+    o._dll.calls.clear()
+    for i in range(31):
+        o.feed_gestures(500, 450 - 400 * i / 30)
+        clock.t += 0.005
+    assert send.calls == [("key", 0x26, True)] and not axes(o._dll)

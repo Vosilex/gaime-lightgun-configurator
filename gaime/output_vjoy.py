@@ -141,6 +141,10 @@ class VJoyOutput:
     def gestures(self):
         return self._arrows.detector
 
+    def feed_gestures(self, px: float, py: float) -> None:
+        """Gestures only, the axes stay still (pause)."""
+        self._arrows.feed(self._rect[2], self._rect[3], px, py)
+
     def move(self, px: float, py: float) -> None:
         x, y, w, h = self._rect
         self._arrows.feed(w, h, px, py)  # arrows are keys: they work even when the vJoy device is missing
