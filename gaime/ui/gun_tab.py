@@ -5,7 +5,8 @@ from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
-                               QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
+                               QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSpacerItem, QSpinBox, QVBoxLayout,
+                               QWidget)
 
 from gaime.pad_gesture import (THRESHOLD_DEFAULT, THRESHOLD_MAX, THRESHOLD_MIN, WINDOW_DEFAULT_MS, WINDOW_MAX_MS,
                                WINDOW_MIN_MS)
@@ -114,6 +115,11 @@ class GunTab(QWidget):
         self.mapping_toggle.toggled.connect(self.mapping_toggled)
         adv_row.addWidget(self.mapping_toggle)
         top.addRow("", adv_row)
+        self.mapping_unsaved = QLabel(t("mapping.unsaved"))  # red, under the mapping button, while edits are unsaved
+        self.mapping_unsaved.setStyleSheet("color:#c62828;")
+        self.mapping_unsaved.setVisible(False)
+        top.addRow("", self.mapping_unsaved)
+        top.setAlignment(self.mapping_unsaved, Qt.AlignRight)
         self.relative_row = QWidget()  # cursor output only: relative moves for DirectInput games
         rel = QHBoxLayout(self.relative_row)
         rel.setContentsMargins(0, 0, 0, 0)
@@ -306,6 +312,8 @@ class GunTab(QWidget):
         for key, spin, default in (("turbo_hz", self.turbo_hz, TURBO_HZ_DEFAULT),
                                    ("offscreen_hold", self.hold, OFFSCREEN_HOLD_DEFAULT),
                                    ("offscreen_settle", self.settle, OFFSCREEN_SETTLE_DEFAULT)):
+            if key == "turbo_hz":  # a blank line between the buttons and the timings
+                f.addItem(QSpacerItem(0, self.fontMetrics().height(), QSizePolicy.Minimum, QSizePolicy.Fixed))
             section = {"offscreen_hold": "offscreen.section"}.get(key)
             if section is not None:  # grey heading, short labels under it: keeps the mapping column narrow
                 header = QLabel(t(section))
@@ -365,8 +373,9 @@ class GunTab(QWidget):
     def _update_mapping_toggle_text(self) -> None:
         on = self.mapping_toggle.isChecked()
         text = t("mapping.hide" if on else "mapping.show")
-        if self._draft_dirty():
-            text += " " + t("mapping.unsaved")
+        dirty = self._draft_dirty()
+        if self.mapping_unsaved.isVisibleTo(self) != dirty:
+            self.mapping_unsaved.setVisible(dirty)
         if self.mapping_toggle.text() != text:
             self.mapping_toggle.setText(text)
 

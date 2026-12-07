@@ -1291,10 +1291,10 @@ def test_folded_mapping_button_tells_about_unsaved_changes(setup):
     tab1._load_profile()
     tab1.hold.setValue(80)  # a draft edit
     tab1.refresh()
-    assert "niezapisane" in tab1.mapping_toggle.text()
+    assert tab1.mapping_unsaved.isVisibleTo(tab1) and "niezapisane" not in tab1.mapping_toggle.text()
     tab1.cancel_mapping()
     tab1.refresh()
-    assert "niezapisane" not in tab1.mapping_toggle.text()
+    assert not tab1.mapping_unsaved.isVisibleTo(tab1)
 
 
 def test_aiming_options_live_in_the_advanced_window_with_a_summary(setup):
