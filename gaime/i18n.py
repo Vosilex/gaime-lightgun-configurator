@@ -75,10 +75,12 @@ STRINGS: dict[str, dict[str, str]] = {
     "vjoy.gestures.target.arrows": {"pl": "strzałki na klawiaturze", "en": "arrow keys on the keyboard"},
     "vjoy.gestures.target.buttons": {"pl": "przyciski joysticka 6–9 (↑ ↓ ← →)",
                                      "en": "joystick buttons 6–9 (↑ ↓ ← →)"},
-    "vjoy.gestures.target.tip": {"pl": "Strzałki: naciska na chwilę strzałkę na klawiaturze w kierunku machnięcia. Przyciski "
+    "vjoy.gestures.target.tip": {"pl": "Strzałki: naciska na chwilę strzałkę na klawiaturze w kierunku machnięcia.\n"
+                                       "Przyciski "
                                        "joysticka: naciska na chwilę przycisk vJoy — 6 w górę, 7 w dół, 8 w lewo, 9 w prawo "
                                        "(przypisz je w emulatorze lub grze).",
-                                 "en": "Arrow keys: briefly taps the arrow key in the sweep's direction. Joystick buttons: "
+                                 "en": "Arrow keys: briefly taps the arrow key in the sweep's direction.\n"
+                                       "Joystick buttons: "
                                        "briefly presses a vJoy button — 6 up, 7 down, 8 left, 9 right (bind them in the "
                                        "emulator or game)."},
     "vjoy.gestures.buttons_missing": {"pl": "Urządzenie vJoy musi mieć co najmniej 9 przycisków („Configure vJoy”).",
@@ -192,12 +194,14 @@ STRINGS: dict[str, dict[str, str]] = {
     "start_minimized.tip": {"pl": "Po uruchomieniu program od razu chowa się do zasobnika (tray); okno otworzysz ikoną w zasobniku.",
                             "en": "The program starts hidden in the tray; open the window from the tray icon."},
     "run_as_admin": {"pl": "Uruchamiaj jako administrator", "en": "Run as administrator"},
-    "run_as_admin.tip": {"pl": "Potrzebne dla gier uruchomionych jako administrator (np. House of the Dead Remake): Windows "
-                               "blokuje im ruch myszy i klawisze wysyłane przez programy bez tych uprawnień. Przy każdym "
+    "run_as_admin.tip": {"pl": "Potrzebne dla gier uruchomionych jako administrator (np. House of the Dead Remake):\n"
+                               "Windows blokuje im ruch myszy i klawisze wysyłane przez programy bez tych uprawnień.\n"
+                               "Przy każdym "
                                "uruchomieniu Windows zapyta o zgodę (UAC); przy starcie z Windows program uruchamia się "
                                "przez Harmonogram zadań, bez pytania.",
-                         "en": "Needed for games run as administrator (e.g. House of the Dead Remake): Windows blocks mouse "
-                               "moves and keys sent to them by programs without these rights. Windows asks for consent (UAC) "
+                         "en": "Needed for games run as administrator (e.g. House of the Dead Remake):\n"
+                               "Windows blocks mouse "
+                               "moves and keys sent to them by programs without these rights.\nWindows asks for consent (UAC) "
                                "at every start; when starting with Windows the program starts through Task Scheduler, "
                                "without asking."},
     "run_as_admin.restart": {"pl": "Uruchomić program ponownie jako administrator teraz?",
