@@ -70,7 +70,7 @@ class SettingsWindow(QWidget):
         for i, tab in enumerate(self.gun_tabs):
             self.tabs.addTab(tab, t("tab.gun_n", n=i + 1))
         from gaime.ui.camera_tab import CameraTab
-        self.camera_tab = CameraTab(engine, save_config=save_config)
+        self.camera_tab = CameraTab(engine, save_config=save_config, on_info_toggled=lambda _on: self._refit_width())
         self.tabs.addTab(self.camera_tab, t("tab.camera"))
         self.tabs.setCurrentIndex(min(max(engine.config.last_tab, 0), self.tabs.count() - 1))
         self.tabs.currentChanged.connect(self._tab_changed)
@@ -168,11 +168,14 @@ class SettingsWindow(QWidget):
         """The mapping panel folds in every gun tab at once; the window grows / shrinks sideways with it."""
         for tab in self.gun_tabs:
             tab.set_mapping_shown(on)
+        self._refit_width()
+
+    def _refit_width(self) -> None:
         self._fit_width()
         QTimer.singleShot(0, self._fit_width)  # again once Qt has laid out the shown / hidden panel
 
     def _fit_width(self) -> None:
-        for tab in self.gun_tabs:  # the hidden tab too: the tab widget takes the widest page
+        for tab in [*self.gun_tabs, self.camera_tab]:  # hidden tabs too: the tab widget takes the widest page
             tab.layout().invalidate()
             tab.updateGeometry()
         self.tabs.updateGeometry()

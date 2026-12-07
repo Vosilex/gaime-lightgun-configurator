@@ -1374,13 +1374,34 @@ def test_camera_tab_widens_the_window_only_while_shown(setup):
         QApplication.processEvents()
         narrow = w.width()
         w.tabs.setCurrentWidget(w.camera_tab)
+        QApplication.processEvents()
+        QApplication.processEvents()
+        assert w.width() == narrow  # information folded: the preview alone fits the gun tabs' width
+        w.camera_tab.info_toggle.setChecked(True)
         w.camera_tab.show_stats(1920, 1080, np.full((360, 640), 255, dtype=np.uint8))  # wide values
         QApplication.processEvents()
         QApplication.processEvents()
-        assert w.width() >= narrow
+        assert w.width() > narrow
+        w.camera_tab.info_toggle.setChecked(False)
+        QApplication.processEvents()
+        QApplication.processEvents()
+        assert w.width() == narrow
+        w.camera_tab.info_toggle.setChecked(True)
         w.tabs.setCurrentWidget(w.gun_tabs[0])
         QApplication.processEvents()
         QApplication.processEvents()
         assert w.width() == narrow and w.minimumSizeHint().width() <= narrow
     finally:
         w.hide()
+
+
+def test_camera_information_is_folded_by_default_and_remembered(setup):
+    w, eng, _, saves = setup
+    cam = w.camera_tab
+    assert not eng.config.camera_info_shown and not cam.info_panel.isVisibleTo(cam)
+    assert cam.info_toggle.text() == "Informacje o kamerze ▸"
+    assert cam.info_panel.isAncestorOf(cam.report) and cam.info_panel.isAncestorOf(cam.stream_values["fps"])
+    saves.clear()
+    cam.info_toggle.setChecked(True)
+    assert eng.config.camera_info_shown and saves and cam.info_panel.isVisibleTo(cam)
+    assert cam.info_toggle.text() == "Informacje o kamerze ◂"

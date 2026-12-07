@@ -168,6 +168,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "mapping": {"pl": "Mapowanie przycisków", "en": "Button mapping"},
     "mapping.show": {"pl": "Mapowanie przycisków ▸", "en": "Button mapping ▸"},
     "mapping.hide": {"pl": "Mapowanie przycisków ◂", "en": "Button mapping ◂"},
+    "cam.info.show": {"pl": "Informacje o kamerze ▸", "en": "Camera information ▸"},
+    "cam.info.hide": {"pl": "Informacje o kamerze ◂", "en": "Camera information ◂"},
     "mapping.unsaved": {"pl": "(niezapisane zmiany)", "en": "(unsaved changes)"},
     "advanced": {"pl": "Zaawansowane…", "en": "Advanced…"},
     "advanced.tip": {"pl": "Ustawienia celowania dla wybranego wyjścia: ruch względny, gałka, celowanie prędkością, "
