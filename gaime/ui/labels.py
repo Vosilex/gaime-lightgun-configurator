@@ -19,7 +19,7 @@ _NAMED = {0x08: "Backspace", 0x09: "Tab", 0x0D: "Enter", 0x10: "Shift", 0x11: "C
 def CHOICES(output: str = "cursor") -> list[tuple[str, Action]]:  # noqa: N802 - kept name, language-aware
     out = [(t(k), a) for k, a in _CHOICE_KEYS]
     if is_vjoy(output):
-        out += [(t("act.joy", n=n), Action("joy", str(n))) for n in range(1, len(INPUTS) + 1)]  # one per gun button; 8 = reload
+        out += [(t("act.joy", n=n), Action("joy", str(n))) for n in range(1, len(INPUTS) + 1)]  # one per gun button; 6 = reload
     if is_x360(output):
         out += [(t("act.pad", name=pad_name(b)), Action("pad", b)) for b in PAD_BUTTONS]  # Y = offscreen shot
     return out

@@ -96,7 +96,7 @@ def test_buttons_and_offscreen_fire():
     o.joy_button(3, True)
     o.offscreen_fire(True)
     o.offscreen_fire(False)
-    assert dll.calls == [("btn", 3, True), ("btn", 8, True), ("btn", 8, False)]  # 8 = reserved reload button
+    assert dll.calls == [("btn", 3, True), ("btn", 6, True), ("btn", 6, False)]  # 6 = reserved reload button
     assert o.offscreen_needs_move is False  # a joystick cannot aim off the screen: no axis move
 
 
@@ -234,3 +234,13 @@ def test_vjoy_gestures_work_without_the_vjoy_device():
     o, clock, send = gesture_vjoy(FakeVJoyDll(enabled=False))
     sweep_up(o, clock)
     assert send.calls[0] == ("key", 0x26, True)
+
+
+def test_poll_reads_the_button_count():
+    dll = FakeVJoyDll(buttons=5)
+    o = VJoyOutput(1, dll=dll, send=FakeSend())
+    o.poll()
+    assert o.buttons == 5 and o.status() == "ok"  # 5 buttons: the gun buttons work, only the reload button is missing
+    dll.vjd_status = 3  # VJD_MISSING
+    o.poll()
+    assert o.buttons is None

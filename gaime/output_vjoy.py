@@ -18,7 +18,7 @@ AXIS_X, AXIS_Y = 0x30, 0x31
 AXIS_MAX = 32767
 AXIS_CENTRE = 16384
 MIN_BUTTONS = 5
-RELOAD_BUTTON = 8  # "offscreen shot" on a joystick: bind it to the emulator's Reload input
+RELOAD_BUTTON = 6  # "offscreen shot" on a joystick: bind it to the emulator's Reload input
 VJD_OWN, VJD_FREE, VJD_BUSY, VJD_MISSING = 0, 1, 2, 3
 
 
@@ -67,6 +67,7 @@ class VJoyOutput:
         self._acquired = False
         self._rect = (0, 0, 1, 1)
         self._held: set[int] = set()
+        self.buttons: int | None = None  # buttons the vJoy device has (None: unknown / no device)
 
     # status ----------------------------------------------------------------------------------
     def status(self) -> str:
@@ -79,9 +80,10 @@ class VJoyOutput:
         d, dev = self._dll, self.device_id
         try:
             if d is None or not d.vJoyEnabled():
-                self._status, self._acquired = "not_installed", False
+                self._status, self._acquired, self.buttons = "not_installed", False, None
                 return
             st = d.GetVJDStatus(dev)
+            self.buttons = None if st == VJD_MISSING else d.GetVJDButtonNumber(dev)
             if st == VJD_MISSING:
                 self._status, self._acquired = "missing", False
             elif st == VJD_BUSY:
@@ -101,7 +103,7 @@ class VJoyOutput:
                 self._status = "busy"
         except OSError:
             log.exception("vJoy poll failed")
-            self._status, self._acquired = "not_installed", False
+            self._status, self._acquired, self.buttons = "not_installed", False, None
 
     def _ok(self) -> bool:
         return self._status == "ok" and self._acquired
