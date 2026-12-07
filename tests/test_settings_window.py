@@ -1320,3 +1320,28 @@ def test_program_options_live_in_their_own_window(setup):
         assert w.program_dialog.isAncestorOf(box)
     assert not w.program_dialog.isAncestorOf(w.pause_button) and not w.program_dialog.isAncestorOf(w.monitor_combo)
     assert w.program_button.text() == "Ustawienia programu…"
+
+
+def test_folding_the_mapping_shrinks_the_window_back_and_the_button_sits_at_the_tab_bar_edge(setup):
+    from PySide6.QtCore import Qt
+    w, _, _, _ = setup
+    assert w.tabs.cornerWidget(Qt.TopRightCorner) is w.mapping_toggle
+    assert all(tab.mapping_toggle is w.mapping_toggle for tab in w.gun_tabs)
+    w.show()
+    QApplication.processEvents()
+    try:
+        w.resize(w.sizeHint().width(), w.height())
+        QApplication.processEvents()
+        folded = w.width()
+        w.mapping_toggle.setChecked(True)
+        QApplication.processEvents()
+        assert w.width() > folded
+        w.mapping_toggle.setChecked(False)
+        QApplication.processEvents()
+        assert w.width() == folded and w.minimumSizeHint().width() <= folded
+        w.tabs.setCurrentWidget(w.camera_tab)
+        assert w.mapping_toggle.isHidden()  # no mapping on the camera tab
+        w.tabs.setCurrentWidget(w.gun_tabs[0])
+        assert not w.mapping_toggle.isHidden()
+    finally:
+        w.hide()

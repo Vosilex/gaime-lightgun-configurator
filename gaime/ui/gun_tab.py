@@ -63,7 +63,8 @@ class Lamp(QLabel):
 
 class GunTab(QWidget):
     def __init__(self, engine, slot: int, save_config: Callable[[], None], note: Callable[[], str] = lambda: "",
-                 on_mapping_toggled: Callable[[bool], None] | None = None):
+                 on_mapping_toggled: Callable[[bool], None] | None = None,
+                 mapping_toggle: QPushButton | None = None):
         super().__init__()
         self.engine, self.slot, self.save_config, self._note = engine, slot, save_config, note
         self.on_mapping_toggled = on_mapping_toggled  # settings window: fold / unfold the panel in every tab
@@ -274,10 +275,13 @@ class GunTab(QWidget):
         self.profile_note.setVisible(False)
         pv.addWidget(self.profile_note)
         lay.addWidget(prof)
-        self.mapping_toggle = QPushButton()  # fold / unfold the button mapping panel on the right
-        self.mapping_toggle.setCheckable(True)
-        self.mapping_toggle.toggled.connect(self.mapping_toggled)
-        lay.addWidget(self.mapping_toggle, 0, Qt.AlignLeft)
+        if mapping_toggle is not None:  # the settings window's button at the right edge of the tab bar
+            self.mapping_toggle = mapping_toggle
+        else:  # standalone tab: its own button
+            self.mapping_toggle = QPushButton()  # fold / unfold the button mapping panel on the right
+            self.mapping_toggle.setCheckable(True)
+            self.mapping_toggle.toggled.connect(self.mapping_toggled)
+            lay.addWidget(self.mapping_toggle, 0, Qt.AlignRight)
 
         mp = self.mapping_group = QGroupBox(t("mapping"))
         f = QFormLayout(mp)

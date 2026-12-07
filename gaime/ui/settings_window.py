@@ -65,8 +65,13 @@ class SettingsWindow(QWidget):
 
         self.tabs = QTabWidget()
         root.addWidget(self.tabs, 1)
-        self.gun_tabs = [GunTab(engine, i, save_config, note=self._shared_note,
-                                on_mapping_toggled=self.mapping_toggled) for i in range(SLOT_COUNT)]
+        # one fold / unfold button for the mapping panel, at the right edge where the panel comes out
+        self.mapping_toggle = QPushButton()
+        self.mapping_toggle.setCheckable(True)
+        self.mapping_toggle.toggled.connect(self._mapping_button_toggled)
+        self.tabs.setCornerWidget(self.mapping_toggle, Qt.TopRightCorner)
+        self.gun_tabs = [GunTab(engine, i, save_config, note=self._shared_note, on_mapping_toggled=self.mapping_toggled,
+                                mapping_toggle=self.mapping_toggle) for i in range(SLOT_COUNT)]
         for i, tab in enumerate(self.gun_tabs):
             self.tabs.addTab(tab, t("tab.gun_n", n=i + 1))
         from gaime.ui.camera_tab import CameraTab
@@ -74,6 +79,7 @@ class SettingsWindow(QWidget):
         self.tabs.addTab(self.camera_tab, t("tab.camera"))
         self.tabs.setCurrentIndex(min(max(engine.config.last_tab, 0), self.tabs.count() - 1))
         self.tabs.currentChanged.connect(self._tab_changed)
+        self.mapping_toggle.setVisible(self.tabs.currentWidget() in self.gun_tabs)
 
         # options of the whole program: own window, opened from the bottom row
         self.program_dialog = QDialog(self)
@@ -164,17 +170,28 @@ class SettingsWindow(QWidget):
         self._timer.start()
         self.refresh()
 
+    def _mapping_button_toggled(self, on: bool) -> None:
+        self.engine.config.mapping_shown = on
+        self.save_config()
+        self.mapping_toggled(on)
+
     def mapping_toggled(self, on: bool) -> None:
         """The mapping panel folds in every gun tab at once; the window grows / shrinks sideways with it."""
         for tab in self.gun_tabs:
             tab.set_mapping_shown(on)
-        QTimer.singleShot(0, self._fit_width)
+        self._fit_width()
+        QTimer.singleShot(0, self._fit_width)  # again once Qt has laid out the shown / hidden panel
 
     def _fit_width(self) -> None:
+        for tab in self.gun_tabs:  # the hidden tab too: the tab widget takes the widest page
+            tab.layout().invalidate()
+            tab.updateGeometry()
+        self.tabs.updateGeometry()
+        self.layout().invalidate()
         self.layout().activate()
-        want = self.sizeHint().width()
+        want = max(self.sizeHint().width(), self.minimumSizeHint().width())
         if self.isVisible() and want != self.width():
-            self.resize(max(want, self.minimumSizeHint().width()), self.height())
+            self.resize(want, self.height())
 
     def _fill_monitors(self) -> None:
         self._monitors = list_monitors()
@@ -254,6 +271,7 @@ class SettingsWindow(QWidget):
         self.save_config()
 
     def _tab_changed(self, index: int) -> None:
+        self.mapping_toggle.setVisible(self.tabs.widget(index) in self.gun_tabs)  # no mapping on the camera tab
         self.engine.config.last_tab = index
         self.save_config()
         self._refresh_outputs()
