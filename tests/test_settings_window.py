@@ -1424,13 +1424,9 @@ def test_window_keeps_the_width_the_user_gave_it(setup):
         QApplication.processEvents()
         QApplication.processEvents()
         assert w.width() == wide
-        w.showMaximized()
-        QApplication.processEvents()
-        maximized = w.width()
-        w.tabs.setCurrentWidget(w.camera_tab)
-        QApplication.processEvents()
-        QApplication.processEvents()
-        assert w.width() == maximized  # a maximized window is left alone
+        w.isMaximized = lambda: True  # the offscreen platform cannot maximize
+        w._extra_width = 0
+        w._fit_width()
+        assert w.width() == wide  # a maximized window is left alone
     finally:
-        w.showNormal()
         w.hide()
