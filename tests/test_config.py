@@ -525,3 +525,11 @@ def test_no_offscreen_shot_on_vjoy_or_pad(tmp_path):
     custom = {"TRIGGER": Action("mouse", "left"), "B": Action("offscreen")}
     assert mapping_for_output(custom, "cursor", "x360:1")["B"] == Action("none")
     assert mapping_for_output(custom, "cursor", "cursor")["B"] == Action("offscreen")
+
+
+def test_run_as_admin_roundtrip(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    assert load(path).run_as_admin is False
+    save(Config(run_as_admin=True), path)
+    assert load(path).run_as_admin is True

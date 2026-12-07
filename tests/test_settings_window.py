@@ -41,8 +41,15 @@ def fake_output_factory(spec):
 
 
 class NoAutostart:
-    def is_enabled(self):
+    def __init__(self, ok=True):
+        self.ok, self.calls = ok, []
+
+    def is_on(self):
         return False
+
+    def apply(self, on, admin, cmd, elevated):
+        self.calls.append((on, admin, elevated))
+        return self.ok
 
 
 @pytest.fixture
@@ -1213,3 +1220,47 @@ def test_vjoy_gesture_target_arrows_or_buttons_with_a_red_warning_below_9_button
     tab2.gesture_target.setCurrentIndex(tab2.gesture_target.findData("arrows"))
     tab2.refresh()
     assert not tab2.gesture_buttons_warning.isVisibleTo(tab2)  # arrows need no joystick buttons
+
+
+def admin_window(setup, autostart, elevated=False, restart=lambda: True, answer=True):
+    _, eng, _, saves = setup
+    w = sw.SettingsWindow(eng, lambda: saves.append(1), autostart, "x", on_restart_elevated=restart,
+                          is_elevated=lambda: elevated)
+    w._ask = lambda text: answer
+    return w, eng, saves
+
+
+def test_run_as_admin_box_saves_and_offers_a_restart(setup):
+    restarts = []
+    w, eng, saves = admin_window(setup, NoAutostart(), restart=lambda: restarts.append(1) or True)
+    assert w.admin_box.text() == "Uruchamiaj jako administrator" and not w.admin_box.isChecked()
+    saves.clear()
+    w.admin_box.setChecked(True)
+    assert eng.config.run_as_admin and saves and restarts == [1]
+    w.admin_box.setChecked(False)
+    assert not eng.config.run_as_admin and restarts == [1]  # no restart offered when turning it off
+
+
+def test_run_as_admin_no_restart_when_already_elevated_and_a_note_when_uac_declined(setup):
+    restarts = []
+    w, eng, _ = admin_window(setup, NoAutostart(), elevated=True, restart=lambda: restarts.append(1) or True)
+    w.admin_box.setChecked(True)
+    assert restarts == []
+    eng.config.run_as_admin = False
+    w2, _, _ = admin_window(setup, NoAutostart(), restart=lambda: False)
+    w2.admin_box.setChecked(True)
+    assert not w2.admin_note.isHidden() and "administratora" in w2.admin_note.text()
+
+
+def test_autostart_follows_the_admin_option_and_reverts_when_uac_is_declined(setup):
+    auto = NoAutostart()
+    w, eng, _ = admin_window(setup, auto, answer=False)
+    w.autostart_box.setChecked(True)
+    assert auto.calls == [(True, False, False)]  # normal Run entry
+    w.admin_box.setChecked(True)
+    assert auto.calls[-1] == (True, True, False)  # switched to the administrator task
+    auto.ok = False
+    w.admin_box.setChecked(False)  # the task cannot be removed: stay as it was
+    assert eng.config.run_as_admin and w.admin_box.isChecked() and not w.admin_note.isHidden()
+    w.autostart_box.setChecked(False)
+    assert w.autostart_box.isChecked()  # could not be turned off: the box shows the real state

@@ -2,9 +2,12 @@ import ctypes
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
+ERROR_ACCESS_DENIED = 5
 ERROR_ALREADY_EXISTS = 183
+MUTEX_NAME = "GaimeLightgun"
 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
 
 
@@ -28,15 +31,52 @@ def _autostart_cmd() -> str:
     return f'"{pythonw if os.path.isfile(pythonw) else sys.executable}" "{launcher}"'
 
 
+def _acquire_instance(wait_s: float = 0.0):
+    """The single-instance mutex, or None if another instance runs. Created by an elevated instance, the mutex
+    cannot be opened by a normal one (access denied): that also means one is running. `wait_s`: a restarted
+    instance waits for the old one to quit."""
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.restype = ctypes.c_void_p
+    deadline = time.monotonic() + wait_s
+    while True:
+        handle = k32.CreateMutexW(None, False, MUTEX_NAME)
+        err = ctypes.get_last_error()
+        if handle and err != ERROR_ALREADY_EXISTS:
+            return handle
+        if handle:
+            k32.CloseHandle(ctypes.c_void_p(handle))
+        if time.monotonic() >= deadline or err not in (ERROR_ALREADY_EXISTS, ERROR_ACCESS_DENIED):
+            return None
+        time.sleep(0.2)
+
+
+def _release_instance(handle) -> None:
+    ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(handle))
+
+
 def main() -> int:
     ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2))
-    mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "GaimeLightgun")
-    if ctypes.windll.kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+    from gaime import elevation
+
+    mutex = _acquire_instance(wait_s=15.0 if elevation.RESTARTED_ARG in sys.argv else 0.0)
+    if mutex is None:
         return 0
 
-    from PySide6.QtWidgets import QApplication, QMessageBox
-
     from gaime import autostart, config as cfgmod, i18n
+
+    path = cfgmod.default_path()
+    cfg = cfgmod.load(path)
+    elevation_declined = False
+    if elevation.should_elevate(cfg.run_as_admin, elevation.is_elevated(), sys.argv):
+        _release_instance(mutex)  # the elevated instance takes it over
+        if elevation.relaunch_elevated([elevation.RESTARTED_ARG, elevation.NO_ELEVATE_ARG]):
+            return 0
+        mutex = _acquire_instance()
+        if mutex is None:
+            return 0
+        elevation_declined = True  # UAC declined: run without the rights
+
+    from PySide6.QtWidgets import QApplication, QMessageBox
     from gaime.engine import Engine
     from gaime.hidhide import HidHide
     from gaime.hotkey import hotkey_text
@@ -48,8 +88,6 @@ def main() -> int:
     from gaime.ui.assets import app_icon
     app.setWindowIcon(app_icon())
     app.setQuitOnLastWindowClosed(False)
-    path = cfgmod.default_path()
-    cfg = cfgmod.load(path)
     i18n.set_language(cfg.language or i18n.system_language())
     hidhide = HidHide()
     if not hidhide.is_installed():
@@ -77,9 +115,16 @@ def main() -> int:
 
     holder = {}
 
+    def restart_elevated() -> bool:
+        """Start an elevated instance (it waits for this one to quit) and quit; False if UAC was declined."""
+        if not elevation.relaunch_elevated([elevation.RESTARTED_ARG, elevation.NO_ELEVATE_ARG]):
+            return False
+        app.quit()
+        return True
+
     def make_settings():
         return SettingsWindow(engine, save, autostart, _autostart_cmd(), on_language=change_language,
-                              on_hotkey=change_hotkey)
+                              on_hotkey=change_hotkey, on_restart_elevated=restart_elevated)
 
     def change_hotkey(mods, vk):
         """Re-register the global pause shortcut; keep the old one if the new one is taken."""
@@ -116,6 +161,8 @@ def main() -> int:
     holder["hotkey"] = GlobalHotkey(engine.toggle_user_pause, *cfg.pause_hotkey)
     if not holder["hotkey"].start():
         tray.notify(i18n.t("hotkey.taken", hotkey=hotkey_text(*cfg.pause_hotkey)), important=True)
+    if elevation_declined:
+        tray.notify(i18n.t("run_as_admin.declined"), important=True)
     if cfg.start_minimized:
         tray.notify(i18n.t("tray.started"))
     else:
@@ -126,7 +173,7 @@ def main() -> int:
     engine.stop()
     keys.stop()
     holder["hotkey"].stop()
-    ctypes.windll.kernel32.CloseHandle(mutex)
+    _release_instance(mutex)
     return code
 
 
