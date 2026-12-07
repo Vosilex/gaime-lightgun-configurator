@@ -200,29 +200,15 @@ def test_mapping_list_shows_every_option_and_key_capture_before_joystick(setup):
     assert texts.index("Klawisz…") < texts.index("Joystick: przycisk 1")
 
 
-def test_offscreen_hint_under_the_select_only_in_tab2(setup):
-    from gaime.config import Action
+def test_no_offscreen_shot_choice_on_vjoy_or_pad(setup):
     w, eng, _, _ = setup
     eng.assign(1, PORT)
-    eng.config.slots[1].mapping["B"] = Action("offscreen")
-    eng.config.slots[0].mapping["B"] = Action("offscreen")
     tab1, tab2 = w.gun_tabs
     for tab in (tab1, tab2):
         tab._load_profile()
-    assert not tab2.offscreen_hints["B"].isHidden() and tab2.offscreen_hints["A"].isHidden()
-    assert "przeładowania" in tab2.offscreen_hints["B"].text()
-    assert all(h.isHidden() for h in tab1.offscreen_hints.values())
-    # the vJoy status line no longer mentions the reload button
-    assert "przycisk 8" not in sw.t("vjoy.ok") and "button 8" not in sw.t("vjoy.ok")
-    hint = tab2.offscreen_hints["B"]
-    assert "co najmniej 6" not in hint.text()  # button count unknown / enough: no warning
-    out = eng.output(1)
-    out.buttons = 5
-    tab2.refresh()
-    assert "co najmniej 6" in hint.text() and "#c62828" in hint.text()  # red while vJoy has fewer than 6 buttons
-    out.buttons = 8
-    tab2.refresh()
-    assert "co najmniej 6" not in hint.text()
+    texts = lambda tab: [tab.combos["B"].itemText(i) for i in range(tab.combos["B"].count())]  # noqa: E731
+    assert "Strzał poza ekran" in texts(tab1)  # cursor
+    assert "Strzał poza ekran" not in texts(tab2)  # vJoy
 
 
 # --- mapping changes need Save (owner: too easy to change by accident) ---------------------
@@ -929,9 +915,8 @@ def test_choosing_an_xbox_pad_gives_the_pad_mapping_status_and_hint(setup, monke
     eng.output(0).vjoy_status = "ok"
     tab1.refresh()
     assert "Pad Xbox" in tab1.output_status.text() and "gotowy" in tab1.output_status.text()
-    choose(tab1, "B", "Strzał poza ekran")
-    hint = tab1.offscreen_hints["B"]
-    assert not hint.isHidden() and "Y" in hint.text()
+    texts = [tab1.combos["B"].itemText(i) for i in range(tab1.combos["B"].count())]
+    assert "Pad: Y" in texts and "Strzał poza ekran" not in texts
     monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: False)
     tab1._load_profile()
     assert tab1.output_combo.findData("x360:1") >= 0  # the output in use stays listed
@@ -1202,7 +1187,7 @@ def test_calibration_test_button_only_for_a_calibration_on_the_game_monitor(setu
     assert not tab2.cal_test_button.isEnabled()  # no gun / no calibration
 
 
-def test_vjoy_gesture_target_arrows_or_buttons_with_a_red_warning_below_10_buttons(setup):
+def test_vjoy_gesture_target_arrows_or_buttons_with_a_red_warning_below_9_buttons(setup):
     w, eng, _, saves = setup
     eng.assign(1, PORT)
     tab2 = w.gun_tabs[1]
@@ -1210,7 +1195,7 @@ def test_vjoy_gesture_target_arrows_or_buttons_with_a_red_warning_below_10_butto
     tab2.refresh()
     assert tab2.gesture_target.isVisibleTo(tab2) and tab2.gesture_target.currentData() == "arrows"
     items = [tab2.gesture_target.itemText(i) for i in range(tab2.gesture_target.count())]
-    assert items == ["strzałki na klawiaturze", "przyciski joysticka 7–10 (↑ ↓ ← →)"]
+    assert items == ["strzałki na klawiaturze", "przyciski joysticka 6–9 (↑ ↓ ← →)"]
     tab2.gestures_box.setChecked(True)
     saves.clear()
     tab2.gesture_target.setCurrentIndex(tab2.gesture_target.findData("buttons"))
@@ -1220,8 +1205,8 @@ def test_vjoy_gesture_target_arrows_or_buttons_with_a_red_warning_below_10_butto
     out.buttons = 8
     tab2.refresh()
     assert tab2.gesture_buttons_warning.isVisibleTo(tab2)
-    assert "co najmniej 10" in tab2.gesture_buttons_warning.text()
-    out.buttons = 10
+    assert "co najmniej 9" in tab2.gesture_buttons_warning.text()
+    out.buttons = 9
     tab2.refresh()
     assert not tab2.gesture_buttons_warning.isVisibleTo(tab2)
     out.buttons = 8

@@ -378,7 +378,7 @@ class Engine:
 
     def set_pad_gesture_target(self, slot: int, target: str) -> None:
         """Xbox pad: gestures flick the stick that does not aim ("stick") or press the d-pad ("dpad").
-        vJoy: gestures tap the arrow keys ("arrows") or joystick buttons 7-10 ("buttons")."""
+        vJoy: gestures tap the arrow keys ("arrows") or joystick buttons 6-9 ("buttons")."""
         with self._lock:
             p = self.config.slots[slot]
             if is_vjoy(p.output):

@@ -123,9 +123,9 @@ def test_buttons_triggers_and_dpad():
     assert (pad.lt, pad.rt) == (255, 255)
     out.pad_button("LT", False)
     assert pad.lt == 0
-    out.offscreen_fire(True)
+    out.pad_button("Y", True)
     assert BUTTONS.XUSB_GAMEPAD_Y in pad.buttons
-    assert out.offscreen_needs_move is False
+    assert not hasattr(out, "offscreen_fire")  # no offscreen shot on a pad: Y is an ordinary button
 
 
 def test_mouse_and_keys_go_to_the_real_mouse_and_keyboard():

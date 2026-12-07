@@ -26,10 +26,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "gun.unassigned": {"pl": "Ta zakładka nie ma przypisanego pistoletu — wybierz go z listy powyżej.",
                        "en": "No light gun is assigned to this tab — pick one in the list above."},
     "vjoy.ok": {"pl": "gotowy", "en": "ready"},
-    "offscreen.vjoy_hint": {"pl": "W emulatorze przypisz ten przycisk do przeładowania (Reload).",
-                            "en": "In the emulator, bind this button to Reload."},
-    "offscreen.vjoy_buttons": {"pl": "Urządzenie vJoy musi mieć co najmniej 6 przycisków („Configure vJoy”).",
-                               "en": "The vJoy device needs at least 6 buttons (“Configure vJoy”)."},
     "vjoy.free": {"pl": "wolny (używany, gdy zakładka ma pistolet)", "en": "free (used when this tab has a light gun)"},
     "vjoy.not_installed": {"pl": "nie zainstalowany — zainstaluj vJoy (github.com/jshafer817/vJoy)",
                            "en": "not installed — install vJoy (github.com/jshafer817/vJoy)"},
@@ -77,16 +73,16 @@ STRINGS: dict[str, dict[str, str]] = {
     "vjoy.gestures": {"pl": "Gesty: szybkie machnięcie naciska strzałkę na klawiaturze lub przycisk joysticka",
                       "en": "Gestures: a fast sweep taps an arrow key on the keyboard or a joystick button"},
     "vjoy.gestures.target.arrows": {"pl": "strzałki na klawiaturze", "en": "arrow keys on the keyboard"},
-    "vjoy.gestures.target.buttons": {"pl": "przyciski joysticka 7–10 (↑ ↓ ← →)",
-                                     "en": "joystick buttons 7–10 (↑ ↓ ← →)"},
+    "vjoy.gestures.target.buttons": {"pl": "przyciski joysticka 6–9 (↑ ↓ ← →)",
+                                     "en": "joystick buttons 6–9 (↑ ↓ ← →)"},
     "vjoy.gestures.target.tip": {"pl": "Strzałki: naciska na chwilę strzałkę na klawiaturze w kierunku machnięcia. Przyciski "
-                                       "joysticka: naciska na chwilę przycisk vJoy — 7 w górę, 8 w dół, 9 w lewo, 10 w prawo "
+                                       "joysticka: naciska na chwilę przycisk vJoy — 6 w górę, 7 w dół, 8 w lewo, 9 w prawo "
                                        "(przypisz je w emulatorze lub grze).",
                                  "en": "Arrow keys: briefly taps the arrow key in the sweep's direction. Joystick buttons: "
-                                       "briefly presses a vJoy button — 7 up, 8 down, 9 left, 10 right (bind them in the "
+                                       "briefly presses a vJoy button — 6 up, 7 down, 8 left, 9 right (bind them in the "
                                        "emulator or game)."},
-    "vjoy.gestures.buttons_missing": {"pl": "Urządzenie vJoy musi mieć co najmniej 10 przycisków („Configure vJoy”).",
-                                      "en": "The vJoy device needs at least 10 buttons (“Configure vJoy”)."},
+    "vjoy.gestures.buttons_missing": {"pl": "Urządzenie vJoy musi mieć co najmniej 9 przycisków („Configure vJoy”).",
+                                      "en": "The vJoy device needs at least 9 buttons (“Configure vJoy”)."},
     "pad.gestures.target": {"pl": "Gest na:", "en": "Gesture to:"},
     "pad.gestures.target.stick": {"pl": "przeciwną gałkę", "en": "the other stick"},
     "pad.gestures.target.dpad": {"pl": "krzyżak (d-pad)", "en": "the d-pad"},
@@ -116,8 +112,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "pad.restart_needed": {"pl": "ViGEmBus został odinstalowany podczas pracy programu — uruchom program ponownie",
                            "en": "ViGEmBus was uninstalled while the program was running — restart the program"},
     "pad.not_installed": {"pl": "ViGEmBus nie jest zainstalowany albo nie działa", "en": "ViGEmBus is not installed or not working"},
-    "offscreen.pad_hint": {"pl": "Wysyła przycisk Y pada — w emulatorze przypisz go do przeładowania (Reload).",
-                           "en": "Sends the pad's Y button — bind it to Reload in the emulator."},
     "state.unassigned": {"pl": "brak pistoletu", "en": "no light gun"},
     "tray.slot_state": {"pl": "P{n}: {state}", "en": "G{n}: {state}"},
     "tab.camera": {"pl": "Kamera", "en": "Camera"},

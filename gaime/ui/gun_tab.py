@@ -11,13 +11,13 @@ from gaime.pad_gesture import (THRESHOLD_DEFAULT, THRESHOLD_MAX, THRESHOLD_MIN, 
                                WINDOW_MIN_MS)
 from gaime.pad_velocity import DEADZONE_DEFAULT, DEADZONE_MAX, SCALE_DEFAULT, SCALE_MAX, SCALE_MIN
 from gaime.config import (RELATIVE_SCALE_DEFAULT, OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT, TURBO_HZ_DEFAULT, RELATIVE_SCALE_MAX, RELATIVE_SCALE_MIN, SLOT_COUNT, TURBO_HZ_MAX, TURBO_HZ_MIN,
-                          TURBO_KINDS, Action, apply_game_monitor, is_joystick, is_vjoy, is_x360, store_calibration,
+                          TURBO_KINDS, Action, apply_game_monitor, is_vjoy, is_x360, store_calibration,
                           vjoy_device, x360_pad)
 from gaime.smoothing import STRENGTH_DEFAULT
 from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
 from gaime import profile_file
 from gaime.output_vigem import vigem_available
-from gaime.output_vjoy import GESTURE_BUTTONS, RELOAD_BUTTON, existing_devices
+from gaime.output_vjoy import GESTURE_BUTTONS, existing_devices
 from gaime.constants import INPUTS
 from gaime.i18n import STRINGS, t
 from gaime.ui.calibration_window import CalibrationWindow
@@ -176,7 +176,7 @@ class GunTab(QWidget):
         gs.addStretch(1)
         gr.addLayout(gs)
         gr.addLayout(gt)
-        self.gesture_buttons_warning = QLabel(t("vjoy.gestures.buttons_missing"))  # vJoy device without buttons 7-10
+        self.gesture_buttons_warning = QLabel(t("vjoy.gestures.buttons_missing"))  # vJoy device without buttons 6-9
         self.gesture_buttons_warning.setWordWrap(True)
         self.gesture_buttons_warning.setStyleSheet("color:#c62828;")
         self.gesture_buttons_warning.setVisible(False)
@@ -256,7 +256,6 @@ class GunTab(QWidget):
         f = QFormLayout(mp)
         self.combos: dict[str, QComboBox] = {}
         self.turbo_boxes: dict[str, QCheckBox] = {}
-        self.offscreen_hints: dict[str, QLabel] = {}
         for name in INPUTS:
             cb = QComboBox()
             cb.activated.connect(lambda _i, n=name: self.mapping_chosen(n))
@@ -268,13 +267,6 @@ class GunTab(QWidget):
             row.addWidget(cb, 1)
             row.addWidget(turbo)
             f.addRow(input_label(name) + ":", row)
-            hint = QLabel(t("offscreen.vjoy_hint"))  # gun 2: offscreen shot is a joystick button
-            hint.setWordWrap(True)
-            hint.setTextFormat(Qt.RichText)
-            hint.setStyleSheet("color:#888;")
-            hint.setVisible(False)
-            self.offscreen_hints[name] = hint
-            f.addRow("", hint)
         self.hold = QSpinBox(minimum=10, maximum=500, suffix=" ms")
         self.settle = QSpinBox(minimum=0, maximum=500, suffix=" ms")
         self.turbo_hz = QSpinBox(minimum=TURBO_HZ_MIN, maximum=TURBO_HZ_MAX, suffix=" Hz")
@@ -599,7 +591,7 @@ class GunTab(QWidget):
         self._update_gesture_warning()
 
     def _update_gesture_warning(self) -> None:
-        """Red warning while vJoy gestures go to joystick buttons the device does not have (7-10)."""
+        """Red warning while vJoy gestures go to joystick buttons the device does not have (6-9)."""
         p = self.profile
         show = False
         if is_vjoy(p.output) and p.pad_gestures and p.vjoy_gesture_target == "buttons":
@@ -698,9 +690,6 @@ class GunTab(QWidget):
             add_choices(joystick=True)  # joystick buttons last (tab 2 only)
             cb.setMaxVisibleItems(cb.count())  # show every option without scrolling
             cb.blockSignals(False)
-            hint = self.offscreen_hints[name]
-            hint.setText(self._offscreen_hint_text())
-            hint.setVisible(is_joystick(self.profile.output) and a.kind == "offscreen")
             box = self.turbo_boxes[name]
             box.blockSignals(True)
             box.setEnabled(a.kind in TURBO_KINDS)  # pause / offscreen shot / none: nothing to repeat
@@ -790,16 +779,6 @@ class GunTab(QWidget):
                 self.engine.profile_changed(i)
             self.save_config()
 
-    def _offscreen_hint_text(self) -> str:
-        """What the offscreen shot sends; for vJoy also a red warning when the device lacks button 6."""
-        if is_x360(self.profile.output):
-            return t("offscreen.pad_hint")
-        text = t("offscreen.vjoy_hint")
-        buttons = getattr(self.engine.output(self.slot), "buttons", None) if is_vjoy(self.profile.output) else None
-        if isinstance(buttons, int) and buttons < RELOAD_BUTTON:
-            text += f"<br><span style='color:#c62828'>{t('offscreen.vjoy_buttons')}</span>"
-        return text
-
     # periodic -----------------------------------------------------------------------------
     def _output_text(self) -> str:
         out = self.engine.output(self.slot)
@@ -823,10 +802,6 @@ class GunTab(QWidget):
             self._loaded_for = object()
         self.output_status.setText(self._output_text())
         self._update_gesture_warning()  # the vJoy device's button count may change meanwhile
-        hint_text = self._offscreen_hint_text()
-        for hint in self.offscreen_hints.values():
-            if hint.text() != hint_text:
-                hint.setText(hint_text)
         if self._loaded_for != self.port:
             self._loaded_for = self.port
             self._load_profile()

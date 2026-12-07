@@ -35,10 +35,15 @@ def test_joystick_choices_only_for_vjoy_outputs():
 
 def test_pad_choices_only_for_xbox_pad_outputs():
     pads = [(label, a.value) for label, a in CHOICES("x360:1") if a.kind == "pad"]
-    assert [v for _, v in pads] == ["A", "B", "X", "LB", "RB", "LT", "RT", "BACK", "START", "LS", "RS",
-                                    "UP", "DOWN", "LEFT", "RIGHT"]  # Y is reserved for the offscreen shot
+    assert [v for _, v in pads] == ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "BACK", "START", "LS", "RS",
+                                    "UP", "DOWN", "LEFT", "RIGHT"]
     assert ("Pad: A", "A") in pads and ("Pad: krzyżak ↑", "UP") in pads and ("Pad: LT (lewy spust)", "LT") in pads
     assert not any(a.kind == "pad" for _, a in CHOICES("cursor")) and not any(a.kind == "pad" for _, a in CHOICES("vjoy:1"))
     assert not any(a.kind == "joy" for _, a in CHOICES("x360:1"))
     assert action_label(Action("pad", "LS")) == "Pad: LS (wciśnięcie lewej gałki)"
     assert action_label(Action("pad", "START")) == "Pad: Start"
+
+
+def test_offscreen_shot_only_for_the_cursor():
+    for output, offered in (("cursor", True), ("vjoy:1", False), ("x360:1", False)):
+        assert any(a.kind == "offscreen" for _, a in CHOICES(output)) == offered

@@ -21,7 +21,6 @@ log = logging.getLogger(__name__)
 
 AXIS_MIN, AXIS_MAX = -32768, 32767
 TRIGGER_FULL = 255
-RELOAD_BUTTON = "Y"  # "offscreen shot" on a pad: bind it to the emulator's Reload input
 RETRY_S = 5.0  # how often a missing bus is checked again
 TICK_S = 0.01  # velocity aiming: the stick is recomputed every 10 ms
 _FLICK = {"up": (0, AXIS_MAX), "down": (0, AXIS_MIN), "left": (AXIS_MIN, 0), "right": (AXIS_MAX, 0)}
@@ -69,8 +68,6 @@ def vigem_available(loader=None) -> bool:
 
 
 class X360Output:
-    offscreen_needs_move = False  # the stick covers exactly the screen: offscreen = a dedicated button
-
     def __init__(self, pad_id: int = 1, loader=None, send=None, clock=time.monotonic, ticker: bool = True, bus=None):
         self.pad_id = pad_id  # our numbering ("Pad Xbox N"), not the XInput user index
         self._loader = loader
@@ -309,9 +306,6 @@ class X360Output:
             else:
                 return
             self._send_update()
-
-    def offscreen_fire(self, down: bool) -> None:
-        self.pad_button(RELOAD_BUTTON, down)
 
     def _sender(self):
         if self._send is None:

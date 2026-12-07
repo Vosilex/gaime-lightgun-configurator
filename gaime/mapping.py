@@ -91,7 +91,7 @@ class Mapper:
         elif a.kind == "pause":
             if down:
                 self._toggle_pause()
-        elif a.kind == "offscreen" and down:
+        elif a.kind == "offscreen" and down and hasattr(self.output, "offscreen_fire"):  # cursor only
             if self._shot_lock.acquire(blocking=False):  # drop presses while a shot is running
                 try:
                     self._offscreen_shot()
@@ -134,8 +134,7 @@ class Mapper:
     def _offscreen_shot(self) -> None:
         self._begin()
         try:
-            if getattr(self.output, "offscreen_needs_move", True):  # cursor: click outside; joystick: reload button
-                self.output.move(*self.offscreen_point)
+            self.output.move(*self.offscreen_point)  # click outside the game monitor
             self.output.offscreen_fire(True)
             self._sleep(self.profile.offscreen_hold_ms / 1000)
             self.output.offscreen_fire(False)
