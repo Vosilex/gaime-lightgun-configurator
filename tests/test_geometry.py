@@ -41,3 +41,37 @@ def test_pick_screen_by_geometry():
     hidpi = [(0, 0, 1280, 720, 1.5), (1280, 0, 1920, 1080, 1.0)]
     assert pick_screen(hidpi, Monitor("x", 0, 0, 1920, 1080, True)) == 0
     assert pick_screen(screens, Monitor("y", 5000, 0, 800, 600, False)) is None
+
+
+# Windows may renumber \.\DISPLAYn after a restart; two screens with the same resolution then swap names.
+U1, U2 = r"\?\display#gsm5a92#5&1&0&uid4357#{x}", r"\?\display#gsm5a92#5&1&0&uid4358#{x}"
+
+
+def test_same_screen_by_uid_when_known_else_by_display_name():
+    from gaime.geometry import same_screen
+    a = Monitor(r"\.\DISPLAY1", 0, 0, 1920, 1080, True, U1)
+    assert same_screen(a, Monitor(r"\.\DISPLAY2", 0, 0, 1920, 1080, True, U1))
+    assert not same_screen(a, Monitor(r"\.\DISPLAY1", 0, 0, 1920, 1080, True, U2))
+    assert same_screen(a, Monitor(r"\.\DISPLAY1", 0, 0, 1920, 1080, True))  # old config: no uid
+
+
+def test_resolve_monitor_follows_the_screen_when_windows_renumbers_the_displays():
+    saved = Monitor(r"\.\DISPLAY2", 1920, 0, 1920, 1080, False, U2)
+    now = [Monitor(r"\.\DISPLAY1", 1920, 0, 1920, 1080, False, U2),
+           Monitor(r"\.\DISPLAY2", 0, 0, 1920, 1080, True, U1)]
+    assert resolve_monitor(saved, now) == (now[0], False)
+
+
+def test_screen_uid_takes_the_active_screen_of_the_display():
+    import ctypes
+    from gaime.geometry import screen_uid
+
+    class FakeUser32:
+        def EnumDisplayDevicesW(self, device, i, ref, flags):
+            entries = [(0, ""), (1, U2.upper())]  # an inactive entry first
+            if i >= len(entries):
+                return 0
+            dd = ctypes.cast(ref, ctypes.POINTER(type(ref._obj))).contents
+            dd.StateFlags, dd.DeviceID = entries[i]
+            return 1
+    assert screen_uid(r"\.\DISPLAY1", FakeUser32()) == U2.lower()

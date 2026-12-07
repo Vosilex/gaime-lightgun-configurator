@@ -141,7 +141,7 @@ You can test vJoy with a single gun: set its tab's output to vJoy and watch `Joy
 
 ## Usage tips
 
-- **Game monitor:** choose it once, below the tabs; both guns use it. Each gun tab keeps a separate calibration for every monitor you calibrated on. Switching the game monitor restores the calibration made on that monitor. If there is none yet, the newest calibration is moved over proportionally, and the tab suggests calibrating on the new monitor. Monitors are recognised by name and resolution.
+- **Game monitor:** choose it once, below the tabs; both guns use it. Each gun tab keeps a separate calibration for every monitor you calibrated on. Switching the game monitor restores the calibration made on that monitor. If there is none yet, the newest calibration is moved over proportionally, and the tab suggests calibrating on the new monitor. Monitors are recognised by the screen itself (its model and the graphics card port it is plugged into) and its resolution, so a calibration stays with its screen even when Windows renumbers the displays after a restart (common with two monitors of the same resolution). Moving a screen to another port counts as a new monitor.
 
 - **Pause shortcut:** press `Ctrl+Shift+Q` (or your own shortcut, set in the settings) whenever the gun gets in the way of your mouse. You can also map a gun button to *Pause / resume gun*.
 - **Offscreen shot:** map a button to it for games that reload by shooting outside the screen. It clicks the top-left corner of the game monitor, then returns.

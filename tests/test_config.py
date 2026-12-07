@@ -475,3 +475,22 @@ def test_pad_gesture_target_roundtrip_and_validation(tmp_path):
     assert load(path).slots[0].pad_gesture_target == "dpad"
     path.write_text(json.dumps({"slots": [{"pad_gesture_target": "mouse"}]}), encoding="utf-8")
     assert load(path).slots[0].pad_gesture_target == "stick"
+
+
+def test_calibration_stays_with_its_screen_when_windows_swaps_the_display_names():
+    u1, u2 = r"\?\display#gsm#uid1", r"\?\display#gsm#uid2"
+    h1, h2 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[2, 0, 0], [0, 2, 0], [0, 0, 1]]
+    p = Profile()
+    store_calibration(p, Monitor(r"\.\DISPLAY1", 0, 0, 1920, 1080, True, u1), h1)
+    store_calibration(p, Monitor(r"\.\DISPLAY2", 1920, 0, 1920, 1080, False, u2), h2)
+    after_restart = Monitor(r"\.\DISPLAY1", 1920, 0, 1920, 1080, False, u2)  # same screen, new name
+    assert active_calibration(p.calibrations, after_restart) == (h2, False)
+
+
+def test_config_without_monitor_uids_still_loads(tmp_path):
+    path = tmp_path / "config.json"
+    save(Config(game_monitor=Monitor(r"\.\DISPLAY1", 0, 0, 1920, 1080, True)), path)
+    d = json.loads(path.read_text(encoding="utf-8"))
+    del d["game_monitor"]["uid"]
+    path.write_text(json.dumps(d), encoding="utf-8")
+    assert load(path).game_monitor == Monitor(r"\.\DISPLAY1", 0, 0, 1920, 1080, True)

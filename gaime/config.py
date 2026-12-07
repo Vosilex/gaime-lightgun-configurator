@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 from gaime.constants import INPUTS
-from gaime.geometry import Monitor
+from gaime.geometry import Monitor, same_screen
 from gaime.hotkey import DEFAULT_HOTKEY, valid_hotkey
 from gaime.i18n import LANGUAGES
 from gaime.pad_gesture import (THRESHOLD_DEFAULT, THRESHOLD_MAX, THRESHOLD_MIN, WINDOW_DEFAULT_MS, WINDOW_MAX_MS,
@@ -80,13 +80,13 @@ def default_mapping(output: str = "cursor") -> dict[str, Action]:
 
 @dataclass
 class CalibrationEntry:
-    """A calibration made on one monitor (identified by device name and resolution)."""
+    """A calibration made on one monitor (identified by its uid, else device name, and resolution)."""
     monitor: Monitor
     h: list[list[float]]
 
 
 def _same_monitor(a: Monitor | None, b: Monitor | None) -> bool:
-    return a is not None and b is not None and a.device == b.device and (a.w, a.h) == (b.w, b.h)
+    return a is not None and b is not None and same_screen(a, b) and (a.w, a.h) == (b.w, b.h)
 
 
 @dataclass

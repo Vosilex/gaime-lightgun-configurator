@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabe
                                QTabWidget, QVBoxLayout, QWidget)
 
 from gaime.config import SLOT_COUNT, apply_game_monitor
-from gaime.geometry import list_monitors
+from gaime.geometry import list_monitors, same_screen
 from gaime.hotkey import DEFAULT_HOTKEY, hotkey_text, valid_hotkey, win_mods_from_qt
 from gaime.i18n import LANGUAGE_NAMES, current, languages_sorted, t
 from gaime.ui.assets import app_icon
@@ -93,6 +93,7 @@ class SettingsWindow(QWidget):
         root.addLayout(mon_row)
         self._fill_monitors()
         self._watch_monitors()
+        self._monitor_timer.start()  # once at start: Windows may have renumbered the displays since last time
         bottom2 = QHBoxLayout()
         bottom2.addWidget(QLabel(t("language")))
         self.lang_combo = QComboBox()
@@ -194,7 +195,7 @@ class SettingsWindow(QWidget):
         monitors = list_monitors()
         gm = self.engine.config.game_monitor
         if monitors and gm is not None and gm not in monitors:
-            new = next((m for m in monitors if m.device == gm.device), None)                 or next((m for m in monitors if m.primary), monitors[0])
+            new = next((m for m in monitors if same_screen(m, gm)), None)                 or next((m for m in monitors if m.primary), monitors[0])
             apply_game_monitor(self.engine.config, new)
             for i in range(len(self.gun_tabs)):
                 self.engine.profile_changed(i)

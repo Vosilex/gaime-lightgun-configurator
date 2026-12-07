@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN = 76, 77, 78, 79
 MONITORINFOF_PRIMARY = 1
+EDD_GET_DEVICE_INTERFACE_NAME = 1
+DISPLAY_DEVICE_ACTIVE = 1
 
 
 @dataclass(frozen=True)
@@ -14,6 +16,36 @@ class Monitor:
     w: int
     h: int
     primary: bool
+    # The screen's own ID (its device interface path: model from the EDID + the graphics card port). Unlike
+    # `device` (\\.\DISPLAYn) it does not change when Windows renumbers the displays after a restart.
+    # "" when unknown (configs saved before it existed).
+    uid: str = ""
+
+
+def same_screen(a: Monitor, b: Monitor) -> bool:
+    """The same physical screen: by uid when both have one, else by Windows' display name."""
+    if a.uid and b.uid:
+        return a.uid == b.uid
+    return a.device == b.device
+
+
+class _DISPLAY_DEVICEW(ctypes.Structure):
+    _fields_ = [("cb", wt.DWORD), ("DeviceName", wt.WCHAR * 32), ("DeviceString", wt.WCHAR * 128),
+                ("StateFlags", wt.DWORD), ("DeviceID", wt.WCHAR * 128), ("DeviceKey", wt.WCHAR * 128)]
+
+
+def screen_uid(device: str, user32=None) -> str:
+    """Device interface path of the (first active) screen shown on display `device`, "" if Windows gives none."""
+    user32 = user32 or ctypes.windll.user32
+    i = 0
+    while True:
+        dd = _DISPLAY_DEVICEW()
+        dd.cb = ctypes.sizeof(dd)
+        if not user32.EnumDisplayDevicesW(device, i, ctypes.byref(dd), EDD_GET_DEVICE_INTERFACE_NAME):
+            return ""
+        if dd.StateFlags & DISPLAY_DEVICE_ACTIVE and dd.DeviceID:
+            return dd.DeviceID.lower()
+        i += 1
 
 
 class _MONITORINFOEXW(ctypes.Structure):
@@ -32,7 +64,7 @@ def list_monitors() -> list[Monitor]:
         if user32.GetMonitorInfoW(hmon, ctypes.byref(info)):
             r = info.rcMonitor
             found.append(Monitor(info.szDevice, r.left, r.top, r.right - r.left, r.bottom - r.top,
-                                 bool(info.dwFlags & MONITORINFOF_PRIMARY)))
+                                 bool(info.dwFlags & MONITORINFOF_PRIMARY), screen_uid(info.szDevice, user32)))
         return 1
 
     user32.EnumDisplayMonitors(None, None, proc_t(cb), 0)
@@ -69,7 +101,7 @@ def resolve_monitor(saved: Monitor | None, monitors: list[Monitor]) -> tuple[Mon
     primary = next((m for m in monitors if m.primary), monitors[0])
     if saved is None:
         return primary, False
-    same = next((m for m in monitors if m.device == saved.device), None)
+    same = next((m for m in monitors if same_screen(m, saved)), None)
     if same is None:
         return primary, True
-    return same, same != saved
+    return same, (same.x, same.y, same.w, same.h) != (saved.x, saved.y, saved.w, saved.h)
