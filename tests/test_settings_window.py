@@ -1362,3 +1362,12 @@ def test_a_long_advanced_summary_stays_on_one_line(setup):
         assert "ruch względny" in tab1.advanced_summary.toolTip()
     finally:
         w.hide()
+
+
+def test_camera_stream_values_never_widen_the_window(setup):
+    import numpy as np
+    w, _, _, _ = setup
+    cam = w.camera_tab
+    before = cam.minimumSizeHint().width()
+    cam.show_stats(1920, 1080, np.full((360, 640), 255, dtype=np.uint8))  # the widest values
+    assert cam.minimumSizeHint().width() == before
