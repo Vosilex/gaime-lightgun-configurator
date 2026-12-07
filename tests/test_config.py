@@ -500,3 +500,15 @@ def test_joystick_button_6_is_reserved_for_the_offscreen_shot():
     from gaime.config import _valid_action
     assert _valid_action({"kind": "joy", "value": "5"}, "vjoy:1") == Action("joy", "5")
     assert _valid_action({"kind": "joy", "value": "6"}, "vjoy:1") is None
+
+
+def test_vjoy_gesture_target_roundtrip_and_validation(tmp_path):
+    path = tmp_path / "c.json"
+    save(Config(), path)
+    assert load(path).slots[1].vjoy_gesture_target == "arrows"
+    cfg = Config()
+    cfg.slots[1].vjoy_gesture_target = "buttons"
+    save(cfg, path)
+    assert load(path).slots[1].vjoy_gesture_target == "buttons"
+    path.write_text(json.dumps({"slots": [{"vjoy_gesture_target": "dpad"}]}), encoding="utf-8")
+    assert load(path).slots[0].vjoy_gesture_target == "arrows"

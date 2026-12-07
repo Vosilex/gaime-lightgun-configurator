@@ -17,7 +17,7 @@ from gaime.smoothing import STRENGTH_DEFAULT
 from gaime.devices import run_elevated, serial_ignore_command, serial_ignored
 from gaime import profile_file
 from gaime.output_vigem import vigem_available
-from gaime.output_vjoy import RELOAD_BUTTON, existing_devices
+from gaime.output_vjoy import GESTURE_BUTTONS, RELOAD_BUTTON, existing_devices
 from gaime.constants import INPUTS
 from gaime.i18n import STRINGS, t
 from gaime.ui.calibration_window import CalibrationWindow
@@ -165,19 +165,22 @@ class GunTab(QWidget):
         gs.addWidget(self.gesture_window)
         self.gesture_window_reset = self._reset_button(self.gesture_window, WINDOW_DEFAULT_MS)
         gs.addWidget(self.gesture_window_reset)
-        self.gesture_target_label = QLabel(t("pad.gestures.target"))  # Xbox pad only
+        self.gesture_target_label = QLabel(t("pad.gestures.target"))  # Xbox pad and vJoy
         gt = QHBoxLayout()  # own line: the threshold row is already long
         gt.addWidget(self.gesture_target_label)
-        self.gesture_target = QComboBox()
-        for target in ("stick", "dpad"):
-            self.gesture_target.addItem(t(f"pad.gestures.target.{target}"), target)
-        self.gesture_target.setToolTip(t("pad.gestures.target.tip"))
+        self.gesture_target = QComboBox()  # items filled per output kind in _sync_gestures
+        self._gesture_target_kind = None
         self.gesture_target.currentIndexChanged.connect(lambda _i: self.gesture_target_chosen())
         gt.addWidget(self.gesture_target)
         gt.addStretch(1)
         gs.addStretch(1)
         gr.addLayout(gs)
         gr.addLayout(gt)
+        self.gesture_buttons_warning = QLabel(t("vjoy.gestures.buttons_missing"))  # vJoy device without buttons 7-10
+        self.gesture_buttons_warning.setWordWrap(True)
+        self.gesture_buttons_warning.setStyleSheet("color:#c62828;")
+        self.gesture_buttons_warning.setVisible(False)
+        gr.addWidget(self.gesture_buttons_warning)
         top.addRow(self.gestures_row)
         smoothing_row = QWidget()  # any output; applies at once, per gun tab
         sm = QHBoxLayout(smoothing_row)
@@ -584,11 +587,26 @@ class GunTab(QWidget):
             widget.blockSignals(False)
         self._enable_velocity_fields(p.pad_velocity, p.pad_velocity_scale, p.pad_deadzone)
 
+    def _current_gesture_target(self) -> str:
+        p = self.profile
+        return p.vjoy_gesture_target if is_vjoy(p.output) else p.pad_gesture_target
+
     def gesture_target_chosen(self) -> None:
         target = self.gesture_target.currentData()
-        if target and target != self.profile.pad_gesture_target:
+        if target and target != self._current_gesture_target():
             self.engine.set_pad_gesture_target(self.slot, target)
             self.save_config()
+        self._update_gesture_warning()
+
+    def _update_gesture_warning(self) -> None:
+        """Red warning while vJoy gestures go to joystick buttons the device does not have (7-10)."""
+        p = self.profile
+        show = False
+        if is_vjoy(p.output) and p.pad_gestures and p.vjoy_gesture_target == "buttons":
+            buttons = getattr(self.engine.output(self.slot), "buttons", None)
+            show = isinstance(buttons, int) and buttons < max(GESTURE_BUTTONS.values())
+        if self.gesture_buttons_warning.isHidden() == show:
+            self.gesture_buttons_warning.setVisible(show)
 
     def _enable_gesture_fields(self, on: bool, pct: int, window_ms: int) -> None:
         self.gesture_target.setEnabled(on)
@@ -602,6 +620,7 @@ class GunTab(QWidget):
         self._enable_gesture_fields(on, pct, window_ms)
         self.engine.set_pad_gestures(self.slot, on, pct, window_ms)
         self.save_config()
+        self._update_gesture_warning()
 
     def _sync_gestures(self) -> None:
         p = self.profile
@@ -609,19 +628,26 @@ class GunTab(QWidget):
         kind = "pad" if is_x360(p.output) else "vjoy" if is_vjoy(p.output) else "cursor"
         self.gestures_box.setText(t(f"{kind}.gestures"))
         self.gestures_box.setToolTip(t(f"{'pad' if kind == 'pad' else 'cursor'}.gestures.tip"))
-        pad = is_x360(p.output)
-        self.gesture_target_label.setVisible(pad)
-        self.gesture_target.setVisible(pad)
+        targets = {"pad": ("stick", "dpad"), "vjoy": ("arrows", "buttons")}.get(kind)
+        self.gesture_target_label.setVisible(targets is not None)
+        self.gesture_target.setVisible(targets is not None)
         widgets = (self.gestures_box, self.gesture_threshold, self.gesture_window, self.gesture_target)
         for widget in widgets:
             widget.blockSignals(True)
-        self.gesture_target.setCurrentIndex(max(self.gesture_target.findData(p.pad_gesture_target), 0))
+        if targets is not None and self._gesture_target_kind != kind:
+            self._gesture_target_kind = kind
+            self.gesture_target.clear()
+            for target in targets:
+                self.gesture_target.addItem(t(f"{kind}.gestures.target.{target}"), target)
+            self.gesture_target.setToolTip(t(f"{kind}.gestures.target.tip"))
+        self.gesture_target.setCurrentIndex(max(self.gesture_target.findData(self._current_gesture_target()), 0))
         self.gestures_box.setChecked(p.pad_gestures)
         self.gesture_threshold.setValue(p.pad_gesture_pct)
         self.gesture_window.setValue(p.pad_gesture_ms)
         for widget in widgets:
             widget.blockSignals(False)
         self._enable_gesture_fields(p.pad_gestures, p.pad_gesture_pct, p.pad_gesture_ms)
+        self._update_gesture_warning()
 
     def smoothing_changed(self) -> None:
         self.profile.smoothing = self.smoothing_box.isChecked()
@@ -796,7 +822,8 @@ class GunTab(QWidget):
             self._draft = None  # the engine re-mapped this tab for its new output; old edits no longer apply
             self._loaded_for = object()
         self.output_status.setText(self._output_text())
-        hint_text = self._offscreen_hint_text()  # the vJoy device's button count may change meanwhile
+        self._update_gesture_warning()  # the vJoy device's button count may change meanwhile
+        hint_text = self._offscreen_hint_text()
         for hint in self.offscreen_hints.values():
             if hint.text() != hint_text:
                 hint.setText(hint_text)

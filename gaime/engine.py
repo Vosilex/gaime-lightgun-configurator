@@ -356,7 +356,8 @@ class Engine:
         if hasattr(output, "set_gestures"):
             output.set_gestures(profile.pad_gestures, profile.pad_gesture_pct, profile.pad_gesture_ms)
         if hasattr(output, "set_gesture_target"):
-            output.set_gesture_target(profile.pad_gesture_target)
+            output.set_gesture_target(profile.vjoy_gesture_target if is_vjoy(profile.output)
+                                      else profile.pad_gesture_target)
 
     def set_pad_stick(self, slot: int, side: str) -> None:
         """Which stick of the Xbox pad aims ("left" / "right"); per gun tab, applied at once."""
@@ -376,10 +377,14 @@ class Engine:
         self._on_config_changed()
 
     def set_pad_gesture_target(self, slot: int, target: str) -> None:
-        """Xbox pad: gestures flick the stick that does not aim ("stick") or press the d-pad ("dpad")."""
+        """Xbox pad: gestures flick the stick that does not aim ("stick") or press the d-pad ("dpad").
+        vJoy: gestures tap the arrow keys ("arrows") or joystick buttons 7-10 ("buttons")."""
         with self._lock:
             p = self.config.slots[slot]
-            p.pad_gesture_target = target
+            if is_vjoy(p.output):
+                p.vjoy_gesture_target = target
+            else:
+                p.pad_gesture_target = target
             self._apply_pad_stick(p, self._slots[slot].output)
         self._on_config_changed()
 

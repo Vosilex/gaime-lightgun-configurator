@@ -244,3 +244,24 @@ def test_poll_reads_the_button_count():
     dll.vjd_status = 3  # VJD_MISSING
     o.poll()
     assert o.buttons is None
+
+
+def test_vjoy_gestures_can_press_joystick_buttons_7_to_10_instead_of_arrows():
+    o, clock, send = gesture_vjoy()
+    o.set_gesture_target("buttons")
+    o._dll.calls.clear()
+    sweep_up(o, clock)
+    assert send.calls == [] and ("btn", 7, True) in o._dll.calls  # up = button 7
+    FakeTimer.made[-1].fn()
+    assert o._dll.calls[-1] == ("btn", 7, False)
+    from gaime.output_vjoy import GESTURE_BUTTONS
+    assert GESTURE_BUTTONS == {"up": 7, "down": 8, "left": 9, "right": 10}
+
+
+def test_vjoy_gesture_target_switch_releases_a_held_arrow_and_ignores_unknown_targets():
+    o, clock, send = gesture_vjoy()
+    sweep_up(o, clock)
+    o.set_gesture_target("buttons")
+    assert send.calls == [("key", 0x26, True), ("key", 0x26, False)]
+    o.set_gesture_target("dpad")
+    assert o.gesture_target == "buttons"

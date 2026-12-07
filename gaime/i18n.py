@@ -74,8 +74,19 @@ STRINGS: dict[str, dict[str, str]] = {
                                   "Włącz tylko w grach, które przyjmują gesty ze strzałek.",
                             "en": "Sweeping the light gun up, down, left or right briefly taps the arrow key that way. "
                                   "Turn on only in games that take gestures from the arrow keys."},
-    "vjoy.gestures": {"pl": "Gesty: szybkie machnięcie naciska strzałkę na klawiaturze",
-                      "en": "Gestures: a fast sweep taps an arrow key on the keyboard"},
+    "vjoy.gestures": {"pl": "Gesty: szybkie machnięcie naciska strzałkę na klawiaturze lub przycisk joysticka",
+                      "en": "Gestures: a fast sweep taps an arrow key on the keyboard or a joystick button"},
+    "vjoy.gestures.target.arrows": {"pl": "strzałki na klawiaturze", "en": "arrow keys on the keyboard"},
+    "vjoy.gestures.target.buttons": {"pl": "przyciski joysticka 7–10 (↑ ↓ ← →)",
+                                     "en": "joystick buttons 7–10 (↑ ↓ ← →)"},
+    "vjoy.gestures.target.tip": {"pl": "Strzałki: naciska na chwilę strzałkę na klawiaturze w kierunku machnięcia. Przyciski "
+                                       "joysticka: naciska na chwilę przycisk vJoy — 7 w górę, 8 w dół, 9 w lewo, 10 w prawo "
+                                       "(przypisz je w emulatorze lub grze).",
+                                 "en": "Arrow keys: briefly taps the arrow key in the sweep's direction. Joystick buttons: "
+                                       "briefly presses a vJoy button — 7 up, 8 down, 9 left, 10 right (bind them in the "
+                                       "emulator or game)."},
+    "vjoy.gestures.buttons_missing": {"pl": "Urządzenie vJoy musi mieć co najmniej 10 przycisków („Configure vJoy”).",
+                                      "en": "The vJoy device needs at least 10 buttons (“Configure vJoy”)."},
     "pad.gestures.target": {"pl": "Gest na:", "en": "Gesture to:"},
     "pad.gestures.target.stick": {"pl": "przeciwną gałkę", "en": "the other stick"},
     "pad.gestures.target.dpad": {"pl": "krzyżak (d-pad)", "en": "the d-pad"},

@@ -21,7 +21,7 @@ KINDS = ("cursor", "vjoy", "x360")
 MAPPING_FIELDS = ("mapping", "offscreen_hold_ms", "offscreen_settle_ms", "turbo", "turbo_hz")
 FIELDS = MAPPING_FIELDS + ("smoothing", "smoothing_strength", "pad_stick", "pad_velocity", "pad_velocity_scale",
                            "pad_deadzone", "pad_gestures", "pad_gesture_pct", "pad_gesture_ms",
-                           "pad_gesture_target")
+                           "pad_gesture_target", "vjoy_gesture_target")
 
 
 class ProfileFileError(Exception):

@@ -8,7 +8,7 @@ import os
 import threading
 import time
 
-from gaime.arrow_gestures import ArrowGestures
+from gaime.arrow_gestures import ARROWS, ArrowGestures
 from gaime.pad_gesture import WINDOW_DEFAULT_MS
 
 log = logging.getLogger(__name__)
@@ -18,6 +18,8 @@ AXIS_X, AXIS_Y = 0x30, 0x31
 AXIS_MAX = 32767
 AXIS_CENTRE = 16384
 MIN_BUTTONS = 5
+GESTURE_BUTTONS = {"up": 7, "down": 8, "left": 9, "right": 10}  # gestures to joystick buttons (instead of arrows)
+GESTURE_TARGETS = ("arrows", "buttons")  # arrow keys on the keyboard, or joystick buttons 7-10
 RELOAD_BUTTON = 6  # "offscreen shot" on a joystick: bind it to the emulator's Reload input
 VJD_OWN, VJD_FREE, VJD_BUSY, VJD_MISSING = 0, 1, 2, 3
 
@@ -54,12 +56,16 @@ def existing_devices(dll=None, loader=None) -> list[int]:
         return []
 
 
+_ARROW_BUTTONS = {ARROWS[d]: n for d, n in GESTURE_BUTTONS.items()}
+
+
 class VJoyOutput:
     offscreen_needs_move = False  # the axes cover exactly the screen: offscreen = a dedicated button
     def __init__(self, device_id: int = 1, dll=None, send=None, loader=None, clock=time.monotonic,
                  timer=threading.Timer):
         self.device_id = device_id
-        self._arrows = ArrowGestures(lambda vk, down: self.key(vk, down), clock, timer)
+        self.gesture_target = "arrows"
+        self._arrows = ArrowGestures(self._gesture_key, clock, timer)
         self._dll = dll
         self._loader = (loader or (lambda: load_vjoy())) if dll is None else None
         self._send = send
@@ -118,6 +124,18 @@ class VJoyOutput:
     def set_gestures(self, on: bool, threshold_pct: int, window_ms: int = WINDOW_DEFAULT_MS) -> None:
         """Swipe gestures on/off: a fast sweep of the gun taps the arrow key in its direction."""
         self._arrows.set(on, threshold_pct, window_ms)
+
+    def set_gesture_target(self, target: str) -> None:
+        """Where a gesture goes: "arrows" (arrow keys on the keyboard) or "buttons" (joystick buttons 7-10)."""
+        if target in GESTURE_TARGETS and target != self.gesture_target:
+            self._arrows.release()  # let go of a held arrow / button before switching
+            self.gesture_target = target
+
+    def _gesture_key(self, vk: int, down: bool) -> None:
+        if self.gesture_target == "buttons":
+            self.joy_button(_ARROW_BUTTONS[vk], down)
+        else:
+            self.key(vk, down)
 
     @property
     def gestures(self):
