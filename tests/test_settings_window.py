@@ -585,6 +585,7 @@ def test_camera_stream_values_have_fixed_width(app):
         widths.add(tuple(len(cam.stream_values[k].text()) for k in ("fps", "frames", "brightness", "rows")))
     assert len(widths) == 1  # numbers change, but the text never shifts
     assert cam.stream_values["fps"].text().strip() == "2.0"
+    assert all(not v.text().startswith(" ") for v in cam.stream_values.values())  # one left-aligned column
     assert cam.stream_values["uniform"].text() == "tak (obraz testowy)"
 
 

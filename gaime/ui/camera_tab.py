@@ -274,8 +274,8 @@ class CameraTab(QWidget):
         uniform = bool((gray.std(axis=1) == 0).all())
         v = self.stream_values
         v["resolution"].setText(f"{w}×{h} YUYV")
-        v["fps"].setText(f"{fps:5.1f}")
-        v["frames"].setText(f"{self._frames:7d}")
-        v["brightness"].setText(f"{int(gray.min()):3d} / {gray.mean():5.1f} / {int(gray.max()):3d}")
-        v["rows"].setText(" ".join(f"{int(x):3d}" for x in gray[:6, 0]))
+        v["fps"].setText(f"{fps:<5.1f}")
+        v["frames"].setText(f"{self._frames:<7d}")
+        v["brightness"].setText(f"{int(gray.min()):<3d} / {gray.mean():<5.1f} / {int(gray.max()):<3d}")
+        v["rows"].setText(" ".join(f"{int(x):<3d}" for x in gray[:6, 0]))
         v["uniform"].setText(t("cam.uniform_yes" if uniform else "cam.uniform_no"))
