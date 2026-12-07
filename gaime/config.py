@@ -113,6 +113,7 @@ class Profile:
     pad_gesture_pct: int = THRESHOLD_DEFAULT  # % of the screen a sweep must cover
     pad_gesture_ms: int = WINDOW_DEFAULT_MS  # ... within this time
     pad_gesture_target: str = "stick"  # Xbox pad: a gesture flicks the other stick ("stick") or presses the d-pad
+    vjoy_gesture_target: str = "arrows"  # vJoy: a gesture taps an arrow key ("arrows") or joystick buttons 7-10
     calibration_transferred: bool = field(default=False, compare=False)  # active one moved from another monitor
 
     @classmethod
@@ -328,6 +329,8 @@ def _profile_from(d: dict, slot: int) -> Profile:
         pad_gesture_pct=valid_pad_gesture_pct(d.get("pad_gesture_pct", THRESHOLD_DEFAULT)),
         pad_gesture_ms=valid_pad_gesture_ms(d.get("pad_gesture_ms", WINDOW_DEFAULT_MS)),
         pad_gesture_target=d.get("pad_gesture_target") if d.get("pad_gesture_target") in ("stick", "dpad") else "stick",
+        vjoy_gesture_target=d.get("vjoy_gesture_target") if d.get("vjoy_gesture_target") in ("arrows", "buttons")
+        else "arrows",
     )
 
 

@@ -4,7 +4,7 @@ import time
 from typing import Callable
 
 from gaime.calibration import apply_homography
-from gaime.config import Config, Profile, is_vjoy, is_x360, mapping_for_output, vjoy_device, x360_pad
+from gaime.config import Config, Profile, is_joystick, is_vjoy, is_x360, mapping_for_output, vjoy_device, x360_pad
 from gaime.constants import INPUTS, RAW_MAX
 from gaime.devices import GunInfo, find_guns
 from gaime.geometry import Monitor, list_monitors, resolve_monitor, virtual_desktop
@@ -356,7 +356,8 @@ class Engine:
         if hasattr(output, "set_gestures"):
             output.set_gestures(profile.pad_gestures, profile.pad_gesture_pct, profile.pad_gesture_ms)
         if hasattr(output, "set_gesture_target"):
-            output.set_gesture_target(profile.pad_gesture_target)
+            output.set_gesture_target(profile.vjoy_gesture_target if is_vjoy(profile.output)
+                                      else profile.pad_gesture_target)
 
     def set_pad_stick(self, slot: int, side: str) -> None:
         """Which stick of the Xbox pad aims ("left" / "right"); per gun tab, applied at once."""
@@ -376,10 +377,14 @@ class Engine:
         self._on_config_changed()
 
     def set_pad_gesture_target(self, slot: int, target: str) -> None:
-        """Xbox pad: gestures flick the stick that does not aim ("stick") or press the d-pad ("dpad")."""
+        """Xbox pad: gestures flick the stick that does not aim ("stick") or press the d-pad ("dpad").
+        vJoy: gestures tap the arrow keys ("arrows") or joystick buttons 7-10 ("buttons")."""
         with self._lock:
             p = self.config.slots[slot]
-            p.pad_gesture_target = target
+            if is_vjoy(p.output):
+                p.vjoy_gesture_target = target
+            else:
+                p.pad_gesture_target = target
             self._apply_pad_stick(p, self._slots[slot].output)
         self._on_config_changed()
 
@@ -545,7 +550,10 @@ class Engine:
         # it would park the cursor in the bottom-right corner, so the aim stays where it was
         asleep = s.x == RAW_MAX and s.y == RAW_MAX
         profile = self.config.slots[slot]
-        if not sl.offscreen and not self.paused and not asleep:  # pause freezes aiming: cursor and vJoy X/Y
+        # pause freezes aiming (cursor, vJoy X/Y, pad stick), but on vJoy / pad the gestures keep working, so they
+        # can be bound in an emulator without the aim being bound too; the cursor's pause gives the mouse back
+        gestures_only = self.paused and is_joystick(profile.output) and hasattr(sl.output, "feed_gestures")
+        if not sl.offscreen and (not self.paused or gestures_only) and not asleep:
             x, y = s.x, s.y
             if profile.smoothing:
                 g.smoother.strength = profile.smoothing_strength
@@ -557,8 +565,11 @@ class Engine:
             if rect != sl.monitor_rect:
                 sl.monitor_rect = rect
                 sl.output.set_monitor(rect)
-            sl.screen = (px, py)
-            sl.output.move(px, py)
+            if gestures_only:
+                sl.output.feed_gestures(px, py)
+            else:
+                sl.screen = (px, py)
+                sl.output.move(px, py)
         else:
             g.smoother.reset()  # after a pause / offscreen shot / camera sleep, start from the new position
         if s.trigger != g.prev_trigger:

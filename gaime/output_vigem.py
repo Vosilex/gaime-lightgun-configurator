@@ -271,16 +271,25 @@ class X360Output:
                 self._last_stick = (0, 0)
                 self._send_update()
 
+    def _gesture_point(self, px: float, py: float) -> None:
+        if self.gestures is not None:
+            self.gestures.set_screen(self._rect[2], self._rect[3])
+            direction = self.gestures.add(self._clock(), px, py)
+            if direction:
+                self._flick(direction)
+
+    def feed_gestures(self, px: float, py: float) -> None:
+        """Gestures only, the aiming stick stays still (pause)."""
+        with self._lock:
+            if self._pad is not None:
+                self._gesture_point(px, py)
+
     def move(self, px: float, py: float) -> None:
         with self._lock:
             if self._pad is None:
                 return
             x, y, w, h = self._rect
-            if self.gestures is not None:
-                self.gestures.set_screen(w, h)
-                direction = self.gestures.add(self._clock(), px, py)
-                if direction:
-                    self._flick(direction)
+            self._gesture_point(px, py)
             if self.velocity is not None:  # the ticker turns the movement into stick deflection
                 self.velocity.set_screen(w, h)
                 self.velocity.add(self._clock(), px, py)

@@ -871,3 +871,49 @@ def test_pad_output_gets_the_tabs_gesture_target_at_start_and_on_change():
     assert eng.output(0).target == "dpad"
     eng.set_pad_gesture_target(0, "stick")
     assert eng.output(0).target == "stick" and cfg.slots[0].pad_gesture_target == "stick" and saves
+
+
+def test_vjoy_output_gets_the_tabs_vjoy_gesture_target_not_the_pads():
+    class TargetOutput(FakeOutput):
+        def set_gesture_target(self, target):
+            self.target = target
+    cfg = Config(slots=[Profile(PORT, output="vjoy:1", pad_gesture_target="dpad", vjoy_gesture_target="buttons"),
+                        Profile.for_slot(1, output="cursor")])
+    eng = Engine(cfg, FakeHidHide(), output_factory=lambda spec: TargetOutput() if spec.startswith("vjoy") else FakeOutput(),
+                 find=lambda: [GUN], reader_factory=FakeReader, monitors=lambda: [PRIM], vdesk=lambda: (0, 0, 1920, 1080),
+                 spawn=lambda fn: fn(), key_driver=lambda p: None, on_config_changed=lambda: None)
+    assert eng.output(0).target == "buttons"
+    eng.set_pad_gesture_target(0, "arrows")
+    assert eng.output(0).target == "arrows" and cfg.slots[0].vjoy_gesture_target == "arrows"
+    assert cfg.slots[0].pad_gesture_target == "dpad"
+
+
+class GestureOutput(FakeOutput):
+    def feed_gestures(self, px, py):
+        self.calls.append(("gesture", round(px), round(py)))
+
+
+def _paused_engine(output_spec):
+    from gaime.config import default_mapping
+    cfg = Config(slots=[Profile(PORT, calibration=SCALE_H, monitor=PRIM, output=output_spec,
+                                mapping=default_mapping(output_spec)), Profile.for_slot(1, output="vjoy:2")])
+    out = GestureOutput()
+    eng = Engine(cfg, FakeHidHide(), output_factory=lambda spec: out if spec == output_spec else FakeOutput(),
+                 find=lambda: [GUN], reader_factory=FakeReader, monitors=lambda: [PRIM],
+                 vdesk=lambda: (0, 0, 1920, 1080), spawn=lambda fn: fn(), key_driver=lambda p: None)
+    eng.start()
+    eng.set_paused("user", True)
+    out.calls.clear()
+    FakeReader.instances[-1].on_sample(TouchSample(True, False, 5000, 5000))
+    return out
+
+
+def test_pause_keeps_gestures_on_vjoy_and_pad_without_moving_the_aim():
+    for spec in ("vjoy:1", "x360:1"):
+        out = _paused_engine(spec)
+        assert [c[0] for c in out.calls if c[0] in ("gesture", "move")] == ["gesture"]  # gestures fed, no move
+
+
+def test_pause_stops_gestures_on_the_cursor():
+    out = _paused_engine("cursor")
+    assert not any(c[0] in ("gesture", "move") for c in out.calls)

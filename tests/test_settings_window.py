@@ -1139,7 +1139,7 @@ def test_gesture_sweep_time_is_adjustable_with_a_reset(setup):
     assert eng.config.slots[0].pad_gesture_ms == 300
 
 
-def test_gesture_target_choice_shown_only_for_xbox_pads(setup, monkeypatch):
+def test_gesture_target_choice_for_xbox_pads_none_for_the_cursor(setup, monkeypatch):
     monkeypatch.setattr("gaime.ui.gun_tab.vigem_available", lambda: True)
     w, eng, _, saves = setup
     tab1 = w.gun_tabs[0]
@@ -1200,3 +1200,31 @@ def test_calibration_test_button_only_for_a_calibration_on_the_game_monitor(setu
     assert not tab1.cal_test_button.isEnabled()
     tab2.refresh()
     assert not tab2.cal_test_button.isEnabled()  # no gun / no calibration
+
+
+def test_vjoy_gesture_target_arrows_or_buttons_with_a_red_warning_below_10_buttons(setup):
+    w, eng, _, saves = setup
+    eng.assign(1, PORT)
+    tab2 = w.gun_tabs[1]
+    tab2._load_profile()
+    tab2.refresh()
+    assert tab2.gesture_target.isVisibleTo(tab2) and tab2.gesture_target.currentData() == "arrows"
+    items = [tab2.gesture_target.itemText(i) for i in range(tab2.gesture_target.count())]
+    assert items == ["strzałki na klawiaturze", "przyciski joysticka 7–10 (↑ ↓ ← →)"]
+    tab2.gestures_box.setChecked(True)
+    saves.clear()
+    tab2.gesture_target.setCurrentIndex(tab2.gesture_target.findData("buttons"))
+    assert eng.config.slots[1].vjoy_gesture_target == "buttons" and saves
+    assert eng.config.slots[1].pad_gesture_target == "stick"
+    out = eng.output(1)
+    out.buttons = 8
+    tab2.refresh()
+    assert tab2.gesture_buttons_warning.isVisibleTo(tab2)
+    assert "co najmniej 10" in tab2.gesture_buttons_warning.text()
+    out.buttons = 10
+    tab2.refresh()
+    assert not tab2.gesture_buttons_warning.isVisibleTo(tab2)
+    out.buttons = 8
+    tab2.gesture_target.setCurrentIndex(tab2.gesture_target.findData("arrows"))
+    tab2.refresh()
+    assert not tab2.gesture_buttons_warning.isVisibleTo(tab2)  # arrows need no joystick buttons
