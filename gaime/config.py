@@ -134,6 +134,7 @@ class Config:
     slots: list[Profile] = field(default_factory=_default_slots)
     autostart: bool = False
     start_minimized: bool = False  # start hidden in the tray instead of opening the settings window
+    run_as_admin: bool = False  # restart elevated (UAC) so games run as administrator take our input (gaime.elevation)
     language: str | None = None  # None: not chosen yet, follow Windows' display language
     notifications: bool = True
     last_tab: int = 0  # settings window tab shown last
@@ -421,6 +422,7 @@ def _parse(text: str) -> "Config | None":
         lang = d.get("language")
         cfg = Config(slots=slots, autostart=bool(d.get("autostart", False)),
                       start_minimized=d.get("start_minimized") is True,
+                      run_as_admin=d.get("run_as_admin") is True,
                       language=lang if lang in LANGUAGES else None,
                       notifications=bool(d.get("notifications", True)),
                       last_tab=d["last_tab"] if isinstance(d.get("last_tab"), int) else 0,
@@ -438,7 +440,7 @@ def _parse(text: str) -> "Config | None":
 
 def save(cfg: Config, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = {"autostart": cfg.autostart, "start_minimized": cfg.start_minimized, "language": cfg.language, "notifications": cfg.notifications,
+    data = {"autostart": cfg.autostart, "start_minimized": cfg.start_minimized, "run_as_admin": cfg.run_as_admin, "language": cfg.language, "notifications": cfg.notifications,
             "last_tab": cfg.last_tab,
             "pause_hotkey": list(cfg.pause_hotkey),
             "cursor_relative": cfg.cursor_relative, "relative_scale": cfg.relative_scale,

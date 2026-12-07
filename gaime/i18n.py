@@ -191,6 +191,23 @@ STRINGS: dict[str, dict[str, str]] = {
     "start_minimized": {"pl": "Uruchom zminimalizowany", "en": "Start minimized"},
     "start_minimized.tip": {"pl": "Po uruchomieniu program od razu chowa się do zasobnika (tray); okno otworzysz ikoną w zasobniku.",
                             "en": "The program starts hidden in the tray; open the window from the tray icon."},
+    "run_as_admin": {"pl": "Uruchamiaj jako administrator", "en": "Run as administrator"},
+    "run_as_admin.tip": {"pl": "Potrzebne dla gier uruchomionych jako administrator (np. House of the Dead Remake): Windows "
+                               "blokuje im ruch myszy i klawisze wysyłane przez programy bez tych uprawnień. Przy każdym "
+                               "uruchomieniu Windows zapyta o zgodę (UAC); przy starcie z Windows program uruchamia się "
+                               "przez Harmonogram zadań, bez pytania.",
+                         "en": "Needed for games run as administrator (e.g. House of the Dead Remake): Windows blocks mouse "
+                               "moves and keys sent to them by programs without these rights. Windows asks for consent (UAC) "
+                               "at every start; when starting with Windows the program starts through Task Scheduler, "
+                               "without asking."},
+    "run_as_admin.restart": {"pl": "Uruchomić program ponownie jako administrator teraz?",
+                             "en": "Restart the program as administrator now?"},
+    "run_as_admin.declined": {"pl": "Nie uzyskano uprawnień administratora — gry uruchomione jako administrator nie zobaczą "
+                                    "pistoletu w trybie myszy i klawiatury.",
+                              "en": "Administrator rights were not granted — games run as administrator will not see the "
+                                    "light gun's mouse and keys."},
+    "run_as_admin.task_failed": {"pl": "Nie udało się zmienić startu z Windows (brak zgody administratora).",
+                                 "en": "Could not change starting with Windows (administrator consent not given)."},
     "notifications_off": {"pl": "Wyłącz powiadomienia Windows", "en": "Turn off Windows notifications"},
     "language": {"pl": "Język:", "en": "Language:"},
     "release": {"pl": "Oddaj pistolet Windows", "en": "Give the light gun back to Windows"},

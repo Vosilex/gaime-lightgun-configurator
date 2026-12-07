@@ -46,10 +46,16 @@ class SettingsWindow(QWidget):
 
     def __init__(self, engine, save_config: Callable[[], None], autostart_api, autostart_cmd: str,
                  on_language: Callable[[str], None] = lambda code: None,
-                 on_hotkey: Callable[[int, int], bool] = lambda mods, vk: True):
+                 on_hotkey: Callable[[int, int], bool] = lambda mods, vk: True,
+                 on_restart_elevated: Callable[[], bool] | None = None, is_elevated: Callable[[], bool] | None = None):
         super().__init__()
         self.engine, self.save_config = engine, save_config
         self.autostart, self.autostart_cmd = autostart_api, autostart_cmd
+        self.on_restart_elevated = on_restart_elevated  # start an elevated instance and quit; False if UAC declined
+        if is_elevated is None:
+            from gaime.elevation import is_elevated
+        self.is_elevated = is_elevated
+        self._ask = lambda text: QMessageBox.question(self, "GAIME Lightgun", text) == QMessageBox.Yes
         self.on_language = on_language
         self.on_hotkey = on_hotkey
         self.status_note_key = ""
@@ -71,7 +77,7 @@ class SettingsWindow(QWidget):
 
         bottom = QHBoxLayout()
         self.autostart_box = QCheckBox(t("autostart"))
-        self.autostart_box.setChecked(self.autostart.is_enabled())
+        self.autostart_box.setChecked(self.autostart.is_on())
         self.autostart_box.toggled.connect(self.autostart_toggled)
         bottom.addWidget(self.autostart_box)
         self.minimized_box = QCheckBox(t("start_minimized"))
@@ -79,12 +85,22 @@ class SettingsWindow(QWidget):
         self.minimized_box.setChecked(self.engine.config.start_minimized)
         self.minimized_box.toggled.connect(self.start_minimized_toggled)
         bottom.addWidget(self.minimized_box)
+        self.admin_box = QCheckBox(t("run_as_admin"))
+        self.admin_box.setToolTip(t("run_as_admin.tip"))
+        self.admin_box.setChecked(self.engine.config.run_as_admin)
+        self.admin_box.toggled.connect(self.run_as_admin_toggled)
+        bottom.addWidget(self.admin_box)
         self.notify_box = QCheckBox(t("notifications_off"))
         self.notify_box.setChecked(not self.engine.config.notifications)
         self.notify_box.toggled.connect(self.notifications_toggled)
         bottom.addWidget(self.notify_box)
         bottom.addStretch(1)
         root.addLayout(bottom)
+        self.admin_note = QLabel()  # start with Windows could not be changed (UAC declined)
+        self.admin_note.setStyleSheet("color:#c62828;")
+        self.admin_note.setWordWrap(True)
+        self.admin_note.setVisible(False)
+        root.addWidget(self.admin_note)
         mon_row = QHBoxLayout()
         mon_row.addWidget(QLabel(t("game_monitor")))
         self.monitor_combo = RefreshingComboBox(on_open=self._fill_monitors)  # re-read monitors when opened
@@ -272,11 +288,35 @@ class SettingsWindow(QWidget):
         self.engine.config.notifications = not off
         self.save_config()
 
+    def _apply_autostart(self, on: bool) -> bool:
+        ok = self.autostart.apply(on, self.engine.config.run_as_admin, self.autostart_cmd, self.is_elevated())
+        self.admin_note.setText("" if ok else t("run_as_admin.task_failed"))
+        self.admin_note.setVisible(not ok)
+        return ok
+
     def autostart_toggled(self, on: bool) -> None:
-        if on:
-            self.autostart.enable(self.autostart_cmd)
-        else:
-            self.autostart.disable()
+        if not self._apply_autostart(on):
+            self.autostart_box.blockSignals(True)
+            self.autostart_box.setChecked(not on)
+            self.autostart_box.blockSignals(False)
+
+    def run_as_admin_toggled(self, on: bool) -> None:
+        cfg = self.engine.config
+        cfg.run_as_admin = on
+        if self.autostart_box.isChecked() and not self._apply_autostart(True):  # switch Run entry <-> admin task
+            cfg.run_as_admin = not on
+            self._apply_autostart(True)  # keep the old way of starting with Windows
+            self.admin_note.setText(t("run_as_admin.task_failed"))
+            self.admin_note.setVisible(True)
+            self.admin_box.blockSignals(True)
+            self.admin_box.setChecked(not on)
+            self.admin_box.blockSignals(False)
+            return
+        self.save_config()
+        if on and not self.is_elevated() and self.on_restart_elevated is not None and self._ask(t("run_as_admin.restart")):
+            if not self.on_restart_elevated():
+                self.admin_note.setText(t("run_as_admin.declined"))
+                self.admin_note.setVisible(True)
 
     def toggle_release(self) -> None:
         if self.engine.released:
