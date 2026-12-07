@@ -533,11 +533,13 @@ def test_shutdown_disconnects_from_screen_signals(setup):
 def test_mapping_is_on_the_right_of_the_gun_tab(setup):
     w = setup[0]
     tab1 = w.gun_tabs[0]
+    tab1.mapping_toggle.setChecked(True)  # folded by default
     w.show()
     QApplication.processEvents()
-    mapping = tab1.mapping_group.geometry()
-    live = tab1.live_group.geometry()
-    assert mapping.left() >= live.right() and mapping.top() <= live.bottom()
+    g, live = tab1.mapping_group, tab1.live_group
+    mapping_left = g.mapTo(tab1, g.rect().topLeft())
+    live_br = live.mapTo(tab1, live.rect().bottomRight())
+    assert mapping_left.x() >= live_br.x() and mapping_left.y() <= live_br.y()
     w.hide()
 
 
@@ -638,7 +640,7 @@ def test_relative_controls_visible_only_for_cursor_output(setup):
     tab1, tab2 = w.gun_tabs
     for tab in (tab1, tab2):
         tab._load_profile()
-    assert tab1.relative_box.isVisibleTo(tab1) and not tab2.relative_box.isVisibleTo(tab2)
+    assert tab1.relative_box.isVisibleTo(tab1.advanced) and not tab2.relative_box.isVisibleTo(tab2.advanced)
     assert tab1.relative_box.text() == "Mysz względna (gry DirectInput, np. ePSXe)"
 
 
@@ -663,8 +665,8 @@ def test_relative_controls_follow_cursor_after_swap(setup):
     tab2.output_combo.setCurrentIndex(tab2.output_combo.findData("cursor"))
     tab2.output_chosen()
     tab1.refresh()
-    assert tab2.relative_box.isVisibleTo(tab2) and tab2.relative_box.isChecked()
-    assert tab2.relative_scale.value() == 1.8 and not tab1.relative_box.isVisibleTo(tab1)
+    assert tab2.relative_box.isVisibleTo(tab2.advanced) and tab2.relative_box.isChecked()
+    assert tab2.relative_scale.value() == 1.8 and not tab1.relative_box.isVisibleTo(tab1.advanced)
 
 
 def test_tab_switch_after_swap_reloads_the_other_tab(setup):
@@ -678,13 +680,13 @@ def test_tab_switch_after_swap_reloads_the_other_tab(setup):
     w.tabs.setCurrentWidget(tab1)  # refreshes the output list of the shown tab first
     tab1.refresh()
     assert eng.config.slots[0].output.startswith("vjoy:")
-    assert not tab1.relative_row.isVisibleTo(tab1)
+    assert not tab1.relative_row.isVisibleTo(tab1.advanced)
     shown = [tab1.combos["TRIGGER"].itemText(i) for i in range(tab1.combos["TRIGGER"].count())]
     tab1._load_profile()  # a fresh load for the vJoy output must show the same choices
     assert shown == [tab1.combos["TRIGGER"].itemText(i) for i in range(tab1.combos["TRIGGER"].count())]
     w.tabs.setCurrentWidget(tab2)
     tab2.refresh()
-    assert tab2.relative_row.isVisibleTo(tab2)
+    assert tab2.relative_row.isVisibleTo(tab2.advanced)
 
 
 def test_relative_row_follows_output_after_many_swaps(setup):
@@ -700,7 +702,7 @@ def test_relative_row_follows_output_after_many_swaps(setup):
         for other in tabs:
             w.tabs.setCurrentWidget(other)
             other.refresh()
-            assert other.relative_row.isVisibleTo(other) == (other.profile.output == "cursor")
+            assert other.relative_row.isVisibleTo(other.advanced) == (other.profile.output == "cursor")
 
 
 # --- turbo -----------------------------------------------------------------------------------
@@ -740,6 +742,7 @@ def test_turbo_unchecked_and_disabled_for_pause_offscreen_and_none(setup):
 def test_turbo_checkbox_is_right_of_the_mapping_choice(setup):
     w = setup[0]
     tab = w.gun_tabs[0]
+    tab.mapping_toggle.setChecked(True)
     w.show()
     QApplication.processEvents()
     try:
@@ -811,6 +814,7 @@ def test_reset_buttons_restore_default_timings_as_a_draft(setup):
 def test_reset_buttons_sit_right_of_their_fields(setup):
     w = setup[0]
     tab = w.gun_tabs[0]
+    tab.mapping_toggle.setChecked(True)
     w.show()
     QApplication.processEvents()
     try:
@@ -888,6 +892,7 @@ def test_reset_buttons_for_relative_sensitivity_and_smoothing_strength(setup):
 def test_relative_and_smoothing_rows_start_at_the_left_edge(setup):
     w = setup[0]
     tab = w.gun_tabs[0]
+    tab.mapping_toggle.setChecked(True)
     w.show()
     QApplication.processEvents()
     try:
@@ -934,10 +939,10 @@ def test_stick_choice_shown_only_for_xbox_pads_and_applied_at_once(setup, monkey
     w, eng, _, saves = setup
     tab1 = w.gun_tabs[0]
     tab1._load_profile()
-    assert not tab1.stick_row.isVisibleTo(tab1)
+    assert not tab1.stick_row.isVisibleTo(tab1.advanced)
     tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
     tab1.output_chosen()
-    assert tab1.stick_row.isVisibleTo(tab1)
+    assert tab1.stick_row.isVisibleTo(tab1.advanced)
     items = [tab1.stick_combo.itemText(i) for i in range(tab1.stick_combo.count())]
     assert items == ["prawa", "lewa"] and tab1.stick_combo.currentData() == "right"
     saves.clear()
@@ -950,10 +955,10 @@ def test_velocity_aiming_shown_only_for_xbox_pads_and_applied_at_once(setup, mon
     w, eng, _, saves = setup
     tab1 = w.gun_tabs[0]
     tab1._load_profile()
-    assert not tab1.velocity_row.isVisibleTo(tab1)
+    assert not tab1.velocity_row.isVisibleTo(tab1.advanced)
     tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
     tab1.output_chosen()
-    assert tab1.velocity_row.isVisibleTo(tab1)
+    assert tab1.velocity_row.isVisibleTo(tab1.advanced)
     assert not tab1.velocity_box.isChecked() and not tab1.velocity_scale.isEnabled() and not tab1.deadzone.isEnabled()
     assert tab1.velocity_scale.value() == 1.0 and tab1.deadzone.value() == 20
     saves.clear()
@@ -975,12 +980,12 @@ def test_gestures_shown_for_every_output_off_by_default_and_applied_at_once(setu
     w, eng, _, saves = setup
     tab1, tab2 = w.gun_tabs
     tab1._load_profile()
-    assert tab1.gestures_row.isVisibleTo(tab1) and "strzałkę" in tab1.gestures_box.text()  # cursor: arrow keys
+    assert tab1.gestures_row.isVisibleTo(tab1.advanced) and "strzałkę" in tab1.gestures_box.text()  # cursor: arrow keys
     tab2._load_profile()
-    assert tab2.gestures_row.isVisibleTo(tab2) and "klawiaturze" in tab2.gestures_box.text()  # vJoy: arrow keys
+    assert tab2.gestures_row.isVisibleTo(tab2.advanced) and "klawiaturze" in tab2.gestures_box.text()  # vJoy: arrow keys
     tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
     tab1.output_chosen()
-    assert tab1.gestures_row.isVisibleTo(tab1) and "gałkę" in tab1.gestures_box.text()
+    assert tab1.gestures_row.isVisibleTo(tab1.advanced) and "gałkę" in tab1.gestures_box.text()
     assert not tab1.gestures_box.isChecked() and not tab1.gesture_threshold.isEnabled()
     assert tab1.gesture_threshold.value() == 40
     saves.clear()
@@ -1105,7 +1110,7 @@ def test_file_messages_hide_after_a_few_seconds(setup, monkeypatch, tmp_path):
     _dialogs(monkeypatch, open_from=bad)
     tab1.load_mapping_file()
     timer = tab1.mapping_note.property("hide_timer")
-    assert tab1.mapping_note.isVisibleTo(tab1) and timer.interval() == gun_tab.WARNING_S * 1000
+    assert tab1.mapping_note.isVisibleTo(tab1.mapping_panel) and timer.interval() == gun_tab.WARNING_S * 1000
 
 
 def test_start_minimized_box_next_to_autostart_saves_the_choice(setup):
@@ -1136,10 +1141,10 @@ def test_gesture_target_choice_for_xbox_pads_none_for_the_cursor(setup, monkeypa
     w, eng, _, saves = setup
     tab1 = w.gun_tabs[0]
     tab1._load_profile()
-    assert not tab1.gesture_target.isVisibleTo(tab1)  # cursor: arrow keys, nothing to choose
+    assert not tab1.gesture_target.isVisibleTo(tab1.advanced)  # cursor: arrow keys, nothing to choose
     tab1.output_combo.setCurrentIndex(tab1.output_combo.findData("x360:1"))
     tab1.output_chosen()
-    assert tab1.gesture_target.isVisibleTo(tab1) and tab1.gesture_target.currentData() == "stick"
+    assert tab1.gesture_target.isVisibleTo(tab1.advanced) and tab1.gesture_target.currentData() == "stick"
     items = [tab1.gesture_target.itemText(i) for i in range(tab1.gesture_target.count())]
     assert items == ["przeciwną gałkę", "krzyżak (d-pad)"]
     tab1.gestures_box.setChecked(True)
@@ -1200,7 +1205,7 @@ def test_vjoy_gesture_target_arrows_or_buttons_with_a_red_warning_below_9_button
     tab2 = w.gun_tabs[1]
     tab2._load_profile()
     tab2.refresh()
-    assert tab2.gesture_target.isVisibleTo(tab2) and tab2.gesture_target.currentData() == "arrows"
+    assert tab2.gesture_target.isVisibleTo(tab2.advanced) and tab2.gesture_target.currentData() == "arrows"
     items = [tab2.gesture_target.itemText(i) for i in range(tab2.gesture_target.count())]
     assert items == ["strzałki na klawiaturze", "przyciski joysticka 6–9 (↑ ↓ ← →)"]
     tab2.gestures_box.setChecked(True)
@@ -1211,15 +1216,15 @@ def test_vjoy_gesture_target_arrows_or_buttons_with_a_red_warning_below_9_button
     out = eng.output(1)
     out.buttons = 8
     tab2.refresh()
-    assert tab2.gesture_buttons_warning.isVisibleTo(tab2)
+    assert tab2.gesture_buttons_warning.isVisibleTo(tab2.advanced)
     assert "co najmniej 9" in tab2.gesture_buttons_warning.text()
     out.buttons = 9
     tab2.refresh()
-    assert not tab2.gesture_buttons_warning.isVisibleTo(tab2)
+    assert not tab2.gesture_buttons_warning.isVisibleTo(tab2.advanced)
     out.buttons = 8
     tab2.gesture_target.setCurrentIndex(tab2.gesture_target.findData("arrows"))
     tab2.refresh()
-    assert not tab2.gesture_buttons_warning.isVisibleTo(tab2)  # arrows need no joystick buttons
+    assert not tab2.gesture_buttons_warning.isVisibleTo(tab2.advanced)  # arrows need no joystick buttons
 
 
 def admin_window(setup, autostart, elevated=False, restart=lambda: True, answer=True):
@@ -1264,3 +1269,54 @@ def test_autostart_follows_the_admin_option_and_reverts_when_uac_is_declined(set
     assert eng.config.run_as_admin and w.admin_box.isChecked() and not w.admin_note.isHidden()
     w.autostart_box.setChecked(False)
     assert w.autostart_box.isChecked()  # could not be turned off: the box shows the real state
+
+
+def test_mapping_panel_is_folded_by_default_and_folds_in_every_tab(setup):
+    w, eng, _, saves = setup
+    tab1, tab2 = w.gun_tabs
+    assert not eng.config.mapping_shown and not tab1.mapping_panel.isVisibleTo(tab1)
+    assert tab1.mapping_toggle.text() == "Mapowanie przycisków ▸"
+    saves.clear()
+    tab1.mapping_toggle.setChecked(True)
+    assert eng.config.mapping_shown and saves
+    assert tab1.mapping_panel.isVisibleTo(tab1) and tab2.mapping_panel.isVisibleTo(tab2)
+    assert tab2.mapping_toggle.isChecked() and tab1.mapping_toggle.text() == "Mapowanie przycisków ◂"
+    tab2.mapping_toggle.setChecked(False)
+    assert not tab1.mapping_panel.isVisibleTo(tab1) and not eng.config.mapping_shown
+
+
+def test_folded_mapping_button_tells_about_unsaved_changes(setup):
+    w, _, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    tab1.hold.setValue(80)  # a draft edit
+    tab1.refresh()
+    assert "niezapisane" in tab1.mapping_toggle.text()
+    tab1.cancel_mapping()
+    tab1.refresh()
+    assert "niezapisane" not in tab1.mapping_toggle.text()
+
+
+def test_aiming_options_live_in_the_advanced_window_with_a_summary(setup):
+    w, eng, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    assert tab1.advanced.isAncestorOf(tab1.smoothing_box) and tab1.advanced.isAncestorOf(tab1.gestures_box)
+    assert not tab1.advanced.isVisible() and tab1.advanced_button.text() == "Zaawansowane…"
+    tab1.refresh()
+    assert tab1.advanced_summary.text() == "bez dodatkowych opcji"
+    tab1.smoothing_box.setChecked(True)
+    tab1.gestures_box.setChecked(True)
+    tab1.refresh()
+    assert tab1.advanced_summary.text() == "gesty · wygładzanie 5"
+    tab1.show_advanced()
+    assert tab1.advanced.isVisible()
+    tab1.advanced.accept()
+
+
+def test_program_options_live_in_their_own_window(setup):
+    w, _, _, _ = setup
+    for box in (w.autostart_box, w.minimized_box, w.admin_box, w.notify_box, w.lang_combo, w.hotkey_label):
+        assert w.program_dialog.isAncestorOf(box)
+    assert not w.program_dialog.isAncestorOf(w.pause_button) and not w.program_dialog.isAncestorOf(w.monitor_combo)
+    assert w.program_button.text() == "Ustawienia programu…"

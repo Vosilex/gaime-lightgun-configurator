@@ -46,7 +46,7 @@ class CameraTab(QWidget):
         cols.addLayout(left, 1)
         self.view = QLabel("—")
         self.view.setAlignment(Qt.AlignCenter)
-        self.view.setMinimumHeight(240)
+        self.view.setMinimumHeight(160)  # grows with the window; small enough for a 720p (TV at 150 %) screen
         left.addWidget(self.view, 1)
         mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
         stream = QGroupBox(t("cam.stream"))
