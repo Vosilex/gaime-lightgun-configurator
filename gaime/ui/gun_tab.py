@@ -21,6 +21,7 @@ from gaime.output_vjoy import GESTURE_BUTTONS, existing_devices
 from gaime.constants import INPUTS
 from gaime.i18n import STRINGS, t
 from gaime.ui.calibration_window import CalibrationWindow
+from gaime.ui.widgets import ElidedLabel
 from gaime.ui.labels import CHOICES, action_label, input_label, key_choice, port_label
 from gaime.winusb_keys import is_winusb
 
@@ -62,19 +63,32 @@ class Lamp(QLabel):
 
 
 class GunTab(QWidget):
-    def __init__(self, engine, slot: int, save_config: Callable[[], None], note: Callable[[], str] = lambda: ""):
+    def __init__(self, engine, slot: int, save_config: Callable[[], None], note: Callable[[], str] = lambda: "",
+                 on_mapping_toggled: Callable[[bool], None] | None = None):
         super().__init__()
         self.engine, self.slot, self.save_config, self._note = engine, slot, save_config, note
+        self.on_mapping_toggled = on_mapping_toggled  # settings window: fold / unfold the panel in every tab
         self.cal_window = None
         self.status_note_key = ""
         self._loaded_for: object = object()  # forces the first _load_profile
         self._loaded_output: str | None = None  # output the tab was last loaded for
         self._ports_shown: tuple = ()
-        columns = QHBoxLayout(self)  # left: gun, state, live view, calibration — right: button mapping
+        columns = QHBoxLayout(self)  # left: gun, state, live view, calibration — right: button mapping (folds away)
         lay = QVBoxLayout()
         columns.addLayout(lay, 1)
-        right = QVBoxLayout()
-        columns.addLayout(right, 1)
+        self.mapping_panel = QWidget()
+        right = QVBoxLayout(self.mapping_panel)
+        right.setContentsMargins(0, 0, 0, 0)
+        columns.addWidget(self.mapping_panel, 1)
+        # aiming options of the output (relative mouse, stick, velocity, gestures, smoothing): own window
+        self.advanced = QDialog(self)
+        self.advanced.setWindowTitle(t("advanced.title", n=slot + 1))
+        adv_lay = QVBoxLayout(self.advanced)
+        adv = QFormLayout()
+        adv_lay.addLayout(adv)
+        adv_close = QPushButton(t("close"))
+        adv_close.clicked.connect(self.advanced.accept)
+        adv_lay.addWidget(adv_close, 0, Qt.AlignRight)
 
         top = QFormLayout()
         self.port_combo = QComboBox()
@@ -86,6 +100,20 @@ class GunTab(QWidget):
         self.output_status = QLabel()
         self.output_status.setWordWrap(True)
         top.addRow("", self.output_status)
+        adv_row = QHBoxLayout()
+        self.advanced_button = QPushButton(t("advanced"))
+        self.advanced_button.setToolTip(t("advanced.tip"))
+        self.advanced_button.clicked.connect(self.show_advanced)
+        adv_row.addWidget(self.advanced_button)
+        self.advanced_summary = ElidedLabel()  # what is on, e.g. "gesty · wygładzanie 5"; one line, never wraps
+        self.advanced_summary.setStyleSheet("color:#888;")
+        adv_row.addWidget(self.advanced_summary, 1)
+        # fold / unfold the button mapping panel, which comes out on the right of this column
+        self.mapping_toggle = QPushButton()
+        self.mapping_toggle.setCheckable(True)
+        self.mapping_toggle.toggled.connect(self.mapping_toggled)
+        adv_row.addWidget(self.mapping_toggle)
+        top.addRow("", adv_row)
         self.relative_row = QWidget()  # cursor output only: relative moves for DirectInput games
         rel = QHBoxLayout(self.relative_row)
         rel.setContentsMargins(0, 0, 0, 0)
@@ -100,7 +128,7 @@ class GunTab(QWidget):
         self.relative_reset = self._reset_button(self.relative_scale, RELATIVE_SCALE_DEFAULT)
         rel.addWidget(self.relative_reset)
         rel.addStretch(1)
-        top.addRow(self.relative_row)  # full width: no empty label column in front
+        adv.addRow(self.relative_row)  # full width: no empty label column in front
         self.stick_row = QWidget()  # Xbox pad output only: which stick aims
         st = QHBoxLayout(self.stick_row)
         st.setContentsMargins(0, 0, 0, 0)
@@ -112,7 +140,7 @@ class GunTab(QWidget):
         self.stick_combo.currentIndexChanged.connect(lambda _i: self.stick_chosen())
         st.addWidget(self.stick_combo)
         st.addStretch(1)
-        top.addRow(self.stick_row)
+        adv.addRow(self.stick_row)
         self.velocity_row = QWidget()  # Xbox pad output only: the stick follows the aim's speed
         vr = QVBoxLayout(self.velocity_row)
         vr.setContentsMargins(0, 0, 0, 0)
@@ -138,7 +166,7 @@ class GunTab(QWidget):
         vs.addWidget(self.deadzone_reset)
         vs.addStretch(1)
         vr.addLayout(vs)
-        top.addRow(self.velocity_row)
+        adv.addRow(self.velocity_row)
         self.gestures_row = QWidget()  # Xbox pad output only: fast sweeps flick the other stick
         gr = QVBoxLayout(self.gestures_row)
         gr.setContentsMargins(0, 0, 0, 0)
@@ -181,7 +209,7 @@ class GunTab(QWidget):
         self.gesture_buttons_warning.setStyleSheet("color:#c62828;")
         self.gesture_buttons_warning.setVisible(False)
         gr.addWidget(self.gesture_buttons_warning)
-        top.addRow(self.gestures_row)
+        adv.addRow(self.gestures_row)
         smoothing_row = QWidget()  # any output; applies at once, per gun tab
         sm = QHBoxLayout(smoothing_row)
         sm.setContentsMargins(0, 0, 0, 0)
@@ -196,7 +224,7 @@ class GunTab(QWidget):
         self.smoothing_reset = self._reset_button(self.smoothing_strength, STRENGTH_DEFAULT)
         sm.addWidget(self.smoothing_reset)
         sm.addStretch(1)
-        top.addRow(smoothing_row)
+        adv.addRow(smoothing_row)
         lay.addLayout(top)
 
         self.status = QLabel()
@@ -312,7 +340,55 @@ class GunTab(QWidget):
         right.addStretch(1)
         self._draft: dict | None = None  # unsaved mapping edits (mapping / hold / settle / turbo)
         lay.addStretch(1)
+        self.set_mapping_shown(self.engine.config.mapping_shown)
         self.refresh()
+
+    # folding ---------------------------------------------------------------------------
+    def show_advanced(self) -> None:
+        self.advanced.open()
+
+    def set_mapping_shown(self, on: bool) -> None:
+        """Show / hide the mapping panel without saving the choice (the settings window syncs all tabs)."""
+        self.mapping_panel.setVisible(on)
+        self.mapping_toggle.blockSignals(True)
+        self.mapping_toggle.setChecked(on)
+        self.mapping_toggle.blockSignals(False)
+        self._update_mapping_toggle_text()
+
+    def _update_mapping_toggle_text(self) -> None:
+        on = self.mapping_toggle.isChecked()
+        text = t("mapping.hide" if on else "mapping.show")
+        if self._draft_dirty():
+            text += " " + t("mapping.unsaved")
+        if self.mapping_toggle.text() != text:
+            self.mapping_toggle.setText(text)
+
+    def _draft_dirty(self) -> bool:
+        return getattr(self, "_draft", None) is not None and getattr(self, "save_button", None) is not None \
+            and self.save_button.isEnabled()
+
+    def mapping_toggled(self, on: bool) -> None:
+        self.engine.config.mapping_shown = on
+        self.save_config()
+        if self.on_mapping_toggled is not None:
+            self.on_mapping_toggled(on)
+        else:
+            self.set_mapping_shown(on)
+
+    def _advanced_summary_text(self) -> str:
+        p = self.profile
+        parts = []
+        if p.output == "cursor" and self.engine.config.cursor_relative:
+            parts.append(t("summary.relative"))
+        if is_x360(p.output):
+            parts.append(t("summary.stick", side=t(f"pad.stick.{p.pad_stick}")))
+            if p.pad_velocity:
+                parts.append(t("summary.velocity"))
+        if p.pad_gestures:
+            parts.append(t("summary.gestures"))
+        if p.smoothing:
+            parts.append(t("summary.smoothing", n=p.smoothing_strength))
+        return " · ".join(parts) or t("summary.none")
 
     # helpers ---------------------------------------------------------------------------
     @property
@@ -800,8 +876,14 @@ class GunTab(QWidget):
         if self._loaded_output != self.profile.output:
             self._draft = None  # the engine re-mapped this tab for its new output; old edits no longer apply
             self._loaded_for = object()
-        self.output_status.setText(self._output_text())
+        output_text = self._output_text()
+        self.output_status.setText(output_text)
+        self.output_status.setVisible(bool(output_text))  # the cursor has no status line: no empty row
         self._update_gesture_warning()  # the vJoy device's button count may change meanwhile
+        summary = self._advanced_summary_text()
+        if self.advanced_summary.full_text() != summary:
+            self.advanced_summary.setText(summary)
+        self._update_mapping_toggle_text()
         if self._loaded_for != self.port:
             self._loaded_for = self.port
             self._load_profile()

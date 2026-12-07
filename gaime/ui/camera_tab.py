@@ -1,24 +1,28 @@
 import time
 from collections import deque
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage, QPixmap
 from PySide6.QtMultimedia import QCamera, QMediaCaptureSession, QMediaDevices, QVideoFrame, QVideoFrameFormat, QVideoSink
 from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
-                               QVBoxLayout, QWidget)
+                               QSizePolicy, QVBoxLayout, QWidget)
 
 from gaime.camera import (camera_label, camera_report, gun_cameras, pick_format, report_text, resolution_choices,
                           resolution_label, yuyv_to_gray)
 from gaime.i18n import t
 
+PREVIEW_WIDTH = (320, 480)  # the preview's least width while the information panel is unfolded: at least, at most
+
+
 class CameraTab(QWidget):
     """Read-only preview of the gun camera; capture runs only while the tab is visible."""
 
     def __init__(self, engine=None, resolve_port=None, read_usb=None, windows_info=None, clock=time.monotonic,
-                 save_config=lambda: None):
+                 save_config=lambda: None, on_info_toggled=None):
         super().__init__()
         self.engine = engine
         self.save_config = save_config
+        self.on_info_toggled = on_info_toggled  # the settings window refits its width
         self._resolve_port = resolve_port
         self._read_usb = read_usb
         self._windows_info = windows_info
@@ -30,11 +34,21 @@ class CameraTab(QWidget):
         lay = QVBoxLayout(self)
         top = QFormLayout()
         self.camera_combo = QComboBox()
+        self.camera_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)  # long names: no widening
+        self.camera_combo.setMinimumContentsLength(16)
         self.camera_combo.activated.connect(lambda _i: self.restart())
         top.addRow(t("cam.select"), self.camera_combo)
         self.resolution_combo = QComboBox()  # our preview only: games choose their own format when they open the camera
         self.resolution_combo.activated.connect(lambda _i: self.resolution_chosen())
-        top.addRow(t("cam.resolution"), self.resolution_combo)
+        res_row = QHBoxLayout()
+        res_row.addWidget(self.resolution_combo)
+        res_row.addStretch(1)
+        # fold / unfold the stream + device information panel, which comes out on the right
+        self.info_toggle = QPushButton()
+        self.info_toggle.setCheckable(True)
+        self.info_toggle.toggled.connect(self.info_toggled)
+        res_row.addWidget(self.info_toggle)
+        top.addRow(t("cam.resolution"), res_row)
         lay.addLayout(top)
         info = QLabel(t("cam.info"))
         info.setWordWrap(True)
@@ -46,7 +60,9 @@ class CameraTab(QWidget):
         cols.addLayout(left, 1)
         self.view = QLabel("—")
         self.view.setAlignment(Qt.AlignCenter)
-        self.view.setMinimumHeight(240)
+        self.view.setMinimumSize(1, 160)  # grows with the window; small enough for a 720p (TV at 150 %) screen
+        # the frame is scaled to the view: without this the view would grow to the frame, frame after frame
+        self.view.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         left.addWidget(self.view, 1)
         mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
         stream = QGroupBox(t("cam.stream"))
@@ -80,13 +96,40 @@ class CameraTab(QWidget):
         copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.report.toPlainText()))
         buttons.addWidget(copy)
         right.addLayout(buttons)
+        self.info_panel = device  # folded by default: the preview and the stream keep the window narrow
         cols.addWidget(device, 1)
+        self.set_info_shown(bool(engine is not None and engine.config.camera_info_shown))
 
         self.camera = None
         self.session = QMediaCaptureSession()
         self.sink = QVideoSink()
         self.session.setVideoSink(self.sink)
         self.sink.videoFrameChanged.connect(self._frame)
+
+    # Only the shown tab sizes the window: hidden, the (wide) camera tab must not keep the gun tabs wide.
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return super().sizeHint() if self.isVisible() else QSize(0, 0)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return super().minimumSizeHint() if self.isVisible() else QSize(0, 0)
+
+    def set_info_shown(self, on: bool) -> None:
+        # unfolded, the preview keeps its width and the panel widens the window (instead of halving the preview)
+        keep = self.view.width() if self.isVisible() and not self.info_panel.isVisible() else PREVIEW_WIDTH[1]
+        self.view.setMinimumWidth(min(max(keep, PREVIEW_WIDTH[0]), PREVIEW_WIDTH[1]) if on else 1)
+        self.info_panel.setVisible(on)
+        self.info_toggle.blockSignals(True)
+        self.info_toggle.setChecked(on)
+        self.info_toggle.blockSignals(False)
+        self.info_toggle.setText(t("cam.info.hide" if on else "cam.info.show"))
+
+    def info_toggled(self, on: bool) -> None:
+        self.set_info_shown(on)
+        if self.engine is not None:
+            self.engine.config.camera_info_shown = on
+            self.save_config()
+        if self.on_info_toggled is not None:
+            self.on_info_toggled(on)
 
     def showEvent(self, e):
         super().showEvent(e)

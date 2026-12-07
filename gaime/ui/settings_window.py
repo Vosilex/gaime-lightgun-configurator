@@ -49,6 +49,7 @@ class SettingsWindow(QWidget):
                  on_hotkey: Callable[[int, int], bool] = lambda mods, vk: True,
                  on_restart_elevated: Callable[[], bool] | None = None, is_elevated: Callable[[], bool] | None = None):
         super().__init__()
+        self._extra_width = 0  # how much wider than its content the user made the window
         self.engine, self.save_config = engine, save_config
         self.autostart, self.autostart_cmd = autostart_api, autostart_cmd
         self.on_restart_elevated = on_restart_elevated  # start an elevated instance and quit; False if UAC declined
@@ -61,21 +62,25 @@ class SettingsWindow(QWidget):
         self.status_note_key = ""
         self.setWindowTitle(t("settings.title"))
         self.setWindowIcon(app_icon())
-        self.resize(560, 700)
         root = QVBoxLayout(self)
 
         self.tabs = QTabWidget()
         root.addWidget(self.tabs, 1)
-        self.gun_tabs = [GunTab(engine, i, save_config, note=self._shared_note) for i in range(SLOT_COUNT)]
+        self.gun_tabs = [GunTab(engine, i, save_config, note=self._shared_note, on_mapping_toggled=self.mapping_toggled)
+                         for i in range(SLOT_COUNT)]
         for i, tab in enumerate(self.gun_tabs):
             self.tabs.addTab(tab, t("tab.gun_n", n=i + 1))
         from gaime.ui.camera_tab import CameraTab
-        self.camera_tab = CameraTab(engine, save_config=save_config)
+        self.camera_tab = CameraTab(engine, save_config=save_config, on_info_toggled=lambda _on: self._refit_width())
         self.tabs.addTab(self.camera_tab, t("tab.camera"))
         self.tabs.setCurrentIndex(min(max(engine.config.last_tab, 0), self.tabs.count() - 1))
         self.tabs.currentChanged.connect(self._tab_changed)
 
-        bottom = QHBoxLayout()
+        # options of the whole program: own window, opened from the bottom row
+        self.program_dialog = QDialog(self)
+        self.program_dialog.setWindowTitle(t("program.title"))
+        prog = QVBoxLayout(self.program_dialog)
+        bottom = QVBoxLayout()
         self.autostart_box = QCheckBox(t("autostart"))
         self.autostart_box.setChecked(self.autostart.is_on())
         self.autostart_box.toggled.connect(self.autostart_toggled)
@@ -94,13 +99,12 @@ class SettingsWindow(QWidget):
         self.notify_box.setChecked(not self.engine.config.notifications)
         self.notify_box.toggled.connect(self.notifications_toggled)
         bottom.addWidget(self.notify_box)
-        bottom.addStretch(1)
-        root.addLayout(bottom)
+        prog.addLayout(bottom)
         self.admin_note = QLabel()  # start with Windows could not be changed (UAC declined)
         self.admin_note.setStyleSheet("color:#c62828;")
         self.admin_note.setWordWrap(True)
         self.admin_note.setVisible(False)
-        root.addWidget(self.admin_note)
+        prog.addWidget(self.admin_note)
         mon_row = QHBoxLayout()
         mon_row.addWidget(QLabel(t("game_monitor")))
         self.monitor_combo = RefreshingComboBox(on_open=self._fill_monitors)  # re-read monitors when opened
@@ -119,10 +123,7 @@ class SettingsWindow(QWidget):
         self.lang_combo.activated.connect(lambda _i: self.on_language(self.lang_combo.currentData()))
         bottom2.addWidget(self.lang_combo)
         bottom2.addStretch(1)
-        self.release_button = QPushButton()
-        self.release_button.clicked.connect(self.toggle_release)
-        bottom2.addWidget(self.release_button)
-        root.addLayout(bottom2)
+        prog.addLayout(bottom2)
         hk = QHBoxLayout()
         hk.addWidget(QLabel(t("hotkey.label")))
         self.hotkey_label = QLabel()
@@ -134,14 +135,27 @@ class SettingsWindow(QWidget):
         reset = QPushButton(t("hotkey.reset"))
         reset.clicked.connect(lambda: self.apply_hotkey(*DEFAULT_HOTKEY))
         hk.addWidget(reset)
+        hk.addStretch(1)
+        prog.addLayout(hk)
+        prog_close = QPushButton(t("close"))
+        prog_close.clicked.connect(self.program_dialog.accept)
+        prog.addWidget(prog_close, 0, Qt.AlignRight)
+
+        actions = QHBoxLayout()  # main window: pause, give the gun back, program options, about
         self.pause_button = QPushButton()
         self.pause_button.clicked.connect(self.toggle_pause)
-        hk.addWidget(self.pause_button)
-        hk.addStretch(1)
+        actions.addWidget(self.pause_button)
+        self.release_button = QPushButton()
+        self.release_button.clicked.connect(self.toggle_release)
+        actions.addWidget(self.release_button)
+        actions.addStretch(1)
+        self.program_button = QPushButton(t("program.open"))
+        self.program_button.clicked.connect(self.program_dialog.open)
+        actions.addWidget(self.program_button)
         about = QPushButton(t("tray.about"))
         about.clicked.connect(self.show_about)
-        hk.addWidget(about)
-        root.addLayout(hk)
+        actions.addWidget(about)
+        root.addLayout(actions)
         self.hint = QLabel()
         self.hint.setStyleSheet("color:#888;")
         root.addWidget(self.hint)
@@ -150,6 +164,39 @@ class SettingsWindow(QWidget):
         self._timer = QTimer(self, interval=33, timeout=self.refresh)
         self._timer.start()
         self.refresh()
+
+    def mapping_toggled(self, on: bool) -> None:
+        """The mapping panel folds in every gun tab at once; the window grows / shrinks sideways with it."""
+        for tab in self.gun_tabs:
+            tab.set_mapping_shown(on)
+        self._refit_width()
+
+    def _refit_width(self) -> None:
+        self._fit_width()
+        QTimer.singleShot(0, self._fit_width)  # again once Qt has laid out the shown / hidden panel
+
+    def _content_width(self) -> int:
+        for tab in [*self.gun_tabs, self.camera_tab]:  # hidden tabs too: the tab widget takes the widest page
+            tab.layout().invalidate()
+            tab.updateGeometry()
+        self.tabs.updateGeometry()
+        self.layout().invalidate()
+        self.layout().activate()
+        return max(self.sizeHint().width(), self.minimumSizeHint().width())
+
+    def _fit_width(self) -> None:
+        """Content width plus whatever the user widened the window by; a maximized window is left alone."""
+        if not self.isVisible() or self.isMaximized() or self.isFullScreen():
+            return
+        want = self._content_width() + self._extra_width
+        if want != self.width():
+            self.resize(want, self.height())
+
+    def resizeEvent(self, e) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(e)
+        # spontaneous = done by the user (or Windows), not by our resize() / the layout growing the window
+        if e.spontaneous() and self.isVisible() and not (self.isMaximized() or self.isFullScreen()):
+            self._extra_width = max(0, e.size().width() - self._content_width())
 
     def _fill_monitors(self) -> None:
         self._monitors = list_monitors()
@@ -229,6 +276,7 @@ class SettingsWindow(QWidget):
         self.save_config()
 
     def _tab_changed(self, index: int) -> None:
+        QTimer.singleShot(0, self._fit_width)  # the camera tab is wider: grow for it, shrink back for a gun tab
         self.engine.config.last_tab = index
         self.save_config()
         self._refresh_outputs()
