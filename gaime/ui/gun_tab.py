@@ -302,9 +302,16 @@ class GunTab(QWidget):
         self.settle.valueChanged.connect(self.timings_changed)
         self.turbo_hz.valueChanged.connect(self.timings_changed)
         self.reset_buttons: dict[str, QPushButton] = {}
+        self.timing_headers: dict[str, QLabel] = {}
         for key, spin, default in (("offscreen_hold", self.hold, OFFSCREEN_HOLD_DEFAULT),
                                    ("offscreen_settle", self.settle, OFFSCREEN_SETTLE_DEFAULT),
                                    ("turbo_hz", self.turbo_hz, TURBO_HZ_DEFAULT)):
+            section = {"offscreen_hold": "offscreen.section", "turbo_hz": "turbo"}.get(key)
+            if section is not None:  # grey heading, short labels under it: keeps the mapping column narrow
+                header = QLabel(t(section))
+                header.setStyleSheet("color:#888;")
+                self.timing_headers[section] = header
+                f.addRow(header)
             reset = self._reset_button(spin, default)  # a draft edit, like typing
             self.reset_buttons[key] = reset
             row = QHBoxLayout()

@@ -1430,3 +1430,13 @@ def test_window_keeps_the_width_the_user_gave_it(setup):
         assert w.width() == wide  # a maximized window is left alone
     finally:
         w.hide()
+
+
+def test_mapping_timings_sit_under_grey_section_headings(setup):
+    tab1 = setup[0].gun_tabs[0]
+    assert tab1.timing_headers["offscreen.section"].text() == "Strzał poza ekran"
+    assert tab1.timing_headers["turbo"].text() == "Turbo"
+    form = tab1.mapping_group.layout()
+    labels = [form.itemAt(i, form.ItemRole.LabelRole).widget().text() for i in range(form.rowCount())
+              if form.itemAt(i, form.ItemRole.LabelRole) is not None and form.itemAt(i, form.ItemRole.LabelRole).widget()]
+    assert "przytrzymanie:" in labels and "odczekanie:" in labels and "prędkość:" in labels
