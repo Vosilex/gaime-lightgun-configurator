@@ -18,7 +18,7 @@ AXIS_X, AXIS_Y = 0x30, 0x31
 AXIS_MAX = 32767
 AXIS_CENTRE = 16384
 MIN_BUTTONS = 5
-RELOAD_BUTTON = 8  # "offscreen shot" on a joystick: bind it to the emulator's Reload input
+RELOAD_BUTTON = 6  # "offscreen shot" on a joystick: bind it to the emulator's Reload input
 VJD_OWN, VJD_FREE, VJD_BUSY, VJD_MISSING = 0, 1, 2, 3
 
 

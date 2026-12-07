@@ -494,3 +494,9 @@ def test_config_without_monitor_uids_still_loads(tmp_path):
     del d["game_monitor"]["uid"]
     path.write_text(json.dumps(d), encoding="utf-8")
     assert load(path).game_monitor == Monitor(r"\.\DISPLAY1", 0, 0, 1920, 1080, True)
+
+
+def test_joystick_button_6_is_reserved_for_the_offscreen_shot():
+    from gaime.config import _valid_action
+    assert _valid_action({"kind": "joy", "value": "5"}, "vjoy:1") == Action("joy", "5")
+    assert _valid_action({"kind": "joy", "value": "6"}, "vjoy:1") is None

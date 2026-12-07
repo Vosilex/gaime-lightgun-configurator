@@ -20,7 +20,7 @@ class Action:
 
 
 SLOT_COUNT = 2
-JOY_BUTTONS = 8
+JOY_BUTTONS = 5  # one per gun button; 6 is the offscreen shot (gaime.output_vjoy.RELOAD_BUTTON)
 VJOY_MAX_DEVICES = 16
 X360_MAX_PADS = 4  # XInput serves at most 4 pads
 # Xbox 360 pad buttons a gun button can be mapped to; Y is reserved for the offscreen shot

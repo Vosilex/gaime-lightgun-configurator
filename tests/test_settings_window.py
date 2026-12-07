@@ -210,7 +210,7 @@ def test_offscreen_hint_under_the_select_only_in_tab2(setup):
     for tab in (tab1, tab2):
         tab._load_profile()
     assert not tab2.offscreen_hints["B"].isHidden() and tab2.offscreen_hints["A"].isHidden()
-    assert "przeładowania" in tab2.offscreen_hints["B"].text() and "8" not in tab2.offscreen_hints["B"].text()
+    assert "przeładowania" in tab2.offscreen_hints["B"].text() and "przycisk 6" in tab2.offscreen_hints["B"].text()
     assert all(h.isHidden() for h in tab1.offscreen_hints.values())
     # the vJoy status line no longer mentions the reload button
     assert "przycisk 8" not in sw.t("vjoy.ok") and "button 8" not in sw.t("vjoy.ok")
