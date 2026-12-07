@@ -20,11 +20,11 @@ class Action:
 
 
 SLOT_COUNT = 2
-JOY_BUTTONS = 5  # one per gun button; 6 is the offscreen shot (gaime.output_vjoy.RELOAD_BUTTON)
+JOY_BUTTONS = 5  # one per gun button; 6-9 are the gestures' buttons (gaime.output_vjoy.GESTURE_BUTTONS)
 VJOY_MAX_DEVICES = 16
 X360_MAX_PADS = 4  # XInput serves at most 4 pads
-# Xbox 360 pad buttons a gun button can be mapped to; Y is reserved for the offscreen shot
-PAD_BUTTONS = ("A", "B", "X", "LB", "RB", "LT", "RT", "BACK", "START", "LS", "RS", "UP", "DOWN", "LEFT", "RIGHT")
+# Xbox 360 pad buttons a gun button can be mapped to
+PAD_BUTTONS = ("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "BACK", "START", "LS", "RS", "UP", "DOWN", "LEFT", "RIGHT")
 RELATIVE_SCALE_MIN, RELATIVE_SCALE_MAX, RELATIVE_SCALE_DEFAULT = 0.1, 5.0, 1.0
 TURBO_HZ_MIN, TURBO_HZ_MAX, TURBO_HZ_DEFAULT = 2, 30, 15  # turbo presses per second
 OFFSCREEN_HOLD_DEFAULT, OFFSCREEN_SETTLE_DEFAULT = 50, 30  # ms
@@ -50,7 +50,8 @@ def x360_pad(output: str) -> int | None:
 
 
 def is_joystick(output: str) -> bool:
-    """vJoy or Xbox pad: aim on axes / a stick, offscreen shot on a dedicated button."""
+    """vJoy or Xbox pad: aim on axes / a stick (no offscreen shot: the axes cover exactly the screen; a reload is
+    just a button bound in the game or emulator)."""
     return is_vjoy(output) or is_x360(output)
 
 
@@ -113,7 +114,7 @@ class Profile:
     pad_gesture_pct: int = THRESHOLD_DEFAULT  # % of the screen a sweep must cover
     pad_gesture_ms: int = WINDOW_DEFAULT_MS  # ... within this time
     pad_gesture_target: str = "stick"  # Xbox pad: a gesture flicks the other stick ("stick") or presses the d-pad
-    vjoy_gesture_target: str = "arrows"  # vJoy: a gesture taps an arrow key ("arrows") or joystick buttons 7-10
+    vjoy_gesture_target: str = "arrows"  # vJoy: a gesture taps an arrow key ("arrows") or joystick buttons 6-9
     calibration_transferred: bool = field(default=False, compare=False)  # active one moved from another monitor
 
     @classmethod
@@ -216,7 +217,9 @@ def _valid_action(v, output: str = "cursor") -> Action | None:
         return Action("joy", value) if is_vjoy(output) and value.isdigit() and 1 <= int(value) <= JOY_BUTTONS             else None
     if kind == "pad":
         return Action("pad", value) if is_x360(output) and value in PAD_BUTTONS else None
-    if kind in ("none", "offscreen", "pause"):
+    if kind == "offscreen":
+        return None if is_joystick(output) else Action(kind)
+    if kind in ("none", "pause"):
         return Action(kind)
     if kind == "mouse" and value in _MOUSE_BUTTONS:
         return Action(kind, value)
@@ -339,7 +342,8 @@ def mapping_for_output(mapping: dict, old: str, new: str) -> dict:
     (joystick buttons need vJoy, pad buttons need an Xbox pad)."""
     if mapping == default_mapping(old):
         return default_mapping(new)
-    lost = {kind for kind, kept in (("joy", is_vjoy(new)), ("pad", is_x360(new))) if not kept}
+    lost = {kind for kind, kept in (("joy", is_vjoy(new)), ("pad", is_x360(new)), ("offscreen", not is_joystick(new)))
+            if not kept}
     return {k: (Action("none") if a.kind in lost else a) for k, a in mapping.items()}
 
 

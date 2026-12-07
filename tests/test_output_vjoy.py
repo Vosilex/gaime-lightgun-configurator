@@ -90,14 +90,12 @@ def test_move_clamps_outside_monitor():
     assert axes(dll) == [("axis", AXIS_X, 0), ("axis", AXIS_Y, 32767)]
 
 
-def test_buttons_and_offscreen_fire():
+def test_buttons_and_no_offscreen_shot():
     o, dll = ready()
     dll.calls.clear()
     o.joy_button(3, True)
-    o.offscreen_fire(True)
-    o.offscreen_fire(False)
-    assert dll.calls == [("btn", 3, True), ("btn", 6, True), ("btn", 6, False)]  # 6 = reserved reload button
-    assert o.offscreen_needs_move is False  # a joystick cannot aim off the screen: no axis move
+    assert dll.calls == [("btn", 3, True)]
+    assert not hasattr(o, "offscreen_fire")  # no reserved reload button
 
 
 def test_mouse_and_keys_go_to_sendinput():
@@ -246,16 +244,16 @@ def test_poll_reads_the_button_count():
     assert o.buttons is None
 
 
-def test_vjoy_gestures_can_press_joystick_buttons_7_to_10_instead_of_arrows():
+def test_vjoy_gestures_can_press_joystick_buttons_6_to_9_instead_of_arrows():
     o, clock, send = gesture_vjoy()
     o.set_gesture_target("buttons")
     o._dll.calls.clear()
     sweep_up(o, clock)
-    assert send.calls == [] and ("btn", 7, True) in o._dll.calls  # up = button 7
+    assert send.calls == [] and ("btn", 6, True) in o._dll.calls  # up = button 6
     FakeTimer.made[-1].fn()
-    assert o._dll.calls[-1] == ("btn", 7, False)
+    assert o._dll.calls[-1] == ("btn", 6, False)
     from gaime.output_vjoy import GESTURE_BUTTONS
-    assert GESTURE_BUTTONS == {"up": 7, "down": 8, "left": 9, "right": 10}
+    assert GESTURE_BUTTONS == {"up": 6, "down": 7, "left": 8, "right": 9}
 
 
 def test_vjoy_gesture_target_switch_releases_a_held_arrow_and_ignores_unknown_targets():

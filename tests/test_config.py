@@ -28,7 +28,7 @@ def test_slots_roundtrip_and_slot_for_port(tmp_path):
     p = Profile.for_slot(1, port_id=PORT)
     store_calibration(p, mon, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
     p.mapping["A"] = Action("key", "0x1B")
-    p.mapping["B"] = Action("offscreen")
+    p.mapping["B"] = Action("pause")
     cfg = Config(slots=[Profile.for_slot(0), p], autostart=True)
     apply_game_monitor(cfg, mon)
     path = tmp_path / "config.json"
@@ -347,7 +347,7 @@ def test_xbox_pad_outputs_and_mapping(tmp_path):
                     encoding="utf-8")
     a, b = load(path).slots
     assert a.mapping["TRIGGER"] == Action("none")  # pad button on the cursor: dropped
-    assert b.mapping["A"] == Action("none")  # Y is reserved for the offscreen shot
+    assert b.mapping["A"] == Action("pad", "Y")  # Y is an ordinary pad button
 
 
 def test_pad_stick_roundtrip_and_validation(tmp_path):
@@ -512,3 +512,16 @@ def test_vjoy_gesture_target_roundtrip_and_validation(tmp_path):
     assert load(path).slots[1].vjoy_gesture_target == "buttons"
     path.write_text(json.dumps({"slots": [{"vjoy_gesture_target": "dpad"}]}), encoding="utf-8")
     assert load(path).slots[0].vjoy_gesture_target == "arrows"
+
+
+def test_no_offscreen_shot_on_vjoy_or_pad(tmp_path):
+    from gaime.config import mapping_for_output
+    path = tmp_path / "c.json"
+    path.write_text(json.dumps({"slots": [{"output": "cursor", "mapping": {"B": {"kind": "offscreen"}}},
+                                          {"output": "vjoy:1", "mapping": {"B": {"kind": "offscreen"}}}]}),
+                    encoding="utf-8")
+    a, b = load(path).slots
+    assert a.mapping["B"] == Action("offscreen") and b.mapping["B"] == Action("none")
+    custom = {"TRIGGER": Action("mouse", "left"), "B": Action("offscreen")}
+    assert mapping_for_output(custom, "cursor", "x360:1")["B"] == Action("none")
+    assert mapping_for_output(custom, "cursor", "cursor")["B"] == Action("offscreen")

@@ -109,14 +109,14 @@ def test_offscreen_uses_offscreen_fire():
     assert out.calls == [("move", 0, 0), ("fire", True), ("fire", False)]
 
 
-def test_offscreen_without_move_for_outputs_that_reload_by_button():
-    class ReloadOutput(FakeOutput):
-        offscreen_needs_move = False
+def test_offscreen_does_nothing_on_outputs_without_an_offscreen_shot():
+    class JoystickOutput(FakeOutput):
+        offscreen_fire = property(lambda self: (_ for _ in ()).throw(AttributeError))  # like vJoy / the pad
     p = Profile.for_slot(1)
     p.mapping["B"] = Action("offscreen")
-    out = ReloadOutput()
+    out = JoystickOutput()
     Mapper(p, out, sleep=lambda s: None, offscreen_point=(0, 0)).on_input("B", True)
-    assert out.calls == [("fire", True), ("fire", False)]
+    assert out.calls == []
 
 
 import threading  # noqa: E402

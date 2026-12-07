@@ -18,9 +18,8 @@ AXIS_X, AXIS_Y = 0x30, 0x31
 AXIS_MAX = 32767
 AXIS_CENTRE = 16384
 MIN_BUTTONS = 5
-GESTURE_BUTTONS = {"up": 7, "down": 8, "left": 9, "right": 10}  # gestures to joystick buttons (instead of arrows)
-GESTURE_TARGETS = ("arrows", "buttons")  # arrow keys on the keyboard, or joystick buttons 7-10
-RELOAD_BUTTON = 6  # "offscreen shot" on a joystick: bind it to the emulator's Reload input
+GESTURE_BUTTONS = {"up": 6, "down": 7, "left": 8, "right": 9}  # gestures to joystick buttons (instead of arrows)
+GESTURE_TARGETS = ("arrows", "buttons")  # arrow keys on the keyboard, or joystick buttons 6-9
 VJD_OWN, VJD_FREE, VJD_BUSY, VJD_MISSING = 0, 1, 2, 3
 
 
@@ -60,7 +59,6 @@ _ARROW_BUTTONS = {ARROWS[d]: n for d, n in GESTURE_BUTTONS.items()}
 
 
 class VJoyOutput:
-    offscreen_needs_move = False  # the axes cover exactly the screen: offscreen = a dedicated button
     def __init__(self, device_id: int = 1, dll=None, send=None, loader=None, clock=time.monotonic,
                  timer=threading.Timer):
         self.device_id = device_id
@@ -126,7 +124,7 @@ class VJoyOutput:
         self._arrows.set(on, threshold_pct, window_ms)
 
     def set_gesture_target(self, target: str) -> None:
-        """Where a gesture goes: "arrows" (arrow keys on the keyboard) or "buttons" (joystick buttons 7-10)."""
+        """Where a gesture goes: "arrows" (arrow keys on the keyboard) or "buttons" (joystick buttons 6-9)."""
         if target in GESTURE_TARGETS and target != self.gesture_target:
             self._arrows.release()  # let go of a held arrow / button before switching
             self.gesture_target = target
@@ -158,9 +156,6 @@ class VJoyOutput:
             return
         (self._held.add if down else self._held.discard)(n)
         self._dll.SetBtn(down, self.device_id, n)
-
-    def offscreen_fire(self, down: bool) -> None:
-        self.joy_button(RELOAD_BUTTON, down)
 
     def _sender(self):
         if self._send is None:
