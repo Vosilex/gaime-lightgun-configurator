@@ -21,6 +21,7 @@ from gaime.output_vjoy import GESTURE_BUTTONS, existing_devices
 from gaime.constants import INPUTS
 from gaime.i18n import STRINGS, t
 from gaime.ui.calibration_window import CalibrationWindow
+from gaime.ui.widgets import ElidedLabel
 from gaime.ui.labels import CHOICES, action_label, input_label, key_choice, port_label
 from gaime.winusb_keys import is_winusb
 
@@ -63,8 +64,7 @@ class Lamp(QLabel):
 
 class GunTab(QWidget):
     def __init__(self, engine, slot: int, save_config: Callable[[], None], note: Callable[[], str] = lambda: "",
-                 on_mapping_toggled: Callable[[bool], None] | None = None,
-                 mapping_toggle: QPushButton | None = None):
+                 on_mapping_toggled: Callable[[bool], None] | None = None):
         super().__init__()
         self.engine, self.slot, self.save_config, self._note = engine, slot, save_config, note
         self.on_mapping_toggled = on_mapping_toggled  # settings window: fold / unfold the panel in every tab
@@ -105,10 +105,14 @@ class GunTab(QWidget):
         self.advanced_button.setToolTip(t("advanced.tip"))
         self.advanced_button.clicked.connect(self.show_advanced)
         adv_row.addWidget(self.advanced_button)
-        self.advanced_summary = QLabel()  # what is on, e.g. "Wygładzanie 5 · Gesty"
+        self.advanced_summary = ElidedLabel()  # what is on, e.g. "gesty · wygładzanie 5"; one line, never wraps
         self.advanced_summary.setStyleSheet("color:#888;")
-        self.advanced_summary.setWordWrap(True)
         adv_row.addWidget(self.advanced_summary, 1)
+        # fold / unfold the button mapping panel, which comes out on the right of this column
+        self.mapping_toggle = QPushButton()
+        self.mapping_toggle.setCheckable(True)
+        self.mapping_toggle.toggled.connect(self.mapping_toggled)
+        adv_row.addWidget(self.mapping_toggle)
         top.addRow("", adv_row)
         self.relative_row = QWidget()  # cursor output only: relative moves for DirectInput games
         rel = QHBoxLayout(self.relative_row)
@@ -275,13 +279,6 @@ class GunTab(QWidget):
         self.profile_note.setVisible(False)
         pv.addWidget(self.profile_note)
         lay.addWidget(prof)
-        if mapping_toggle is not None:  # the settings window's button at the right edge of the tab bar
-            self.mapping_toggle = mapping_toggle
-        else:  # standalone tab: its own button
-            self.mapping_toggle = QPushButton()  # fold / unfold the button mapping panel on the right
-            self.mapping_toggle.setCheckable(True)
-            self.mapping_toggle.toggled.connect(self.mapping_toggled)
-            lay.addWidget(self.mapping_toggle, 0, Qt.AlignRight)
 
         mp = self.mapping_group = QGroupBox(t("mapping"))
         f = QFormLayout(mp)
@@ -884,7 +881,7 @@ class GunTab(QWidget):
         self.output_status.setVisible(bool(output_text))  # the cursor has no status line: no empty row
         self._update_gesture_warning()  # the vJoy device's button count may change meanwhile
         summary = self._advanced_summary_text()
-        if self.advanced_summary.text() != summary:
+        if self.advanced_summary.full_text() != summary:
             self.advanced_summary.setText(summary)
         self._update_mapping_toggle_text()
         if self._loaded_for != self.port:

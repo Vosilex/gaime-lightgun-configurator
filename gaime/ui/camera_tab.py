@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QImage, QPixmap
 from PySide6.QtMultimedia import QCamera, QMediaCaptureSession, QMediaDevices, QVideoFrame, QVideoFrameFormat, QVideoSink
 from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
-                               QVBoxLayout, QWidget)
+                               QSizePolicy, QVBoxLayout, QWidget)
 
 from gaime.camera import (camera_label, camera_report, gun_cameras, pick_format, report_text, resolution_choices,
                           resolution_label, yuyv_to_gray)
@@ -30,6 +30,8 @@ class CameraTab(QWidget):
         lay = QVBoxLayout(self)
         top = QFormLayout()
         self.camera_combo = QComboBox()
+        self.camera_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)  # long names: no widening
+        self.camera_combo.setMinimumContentsLength(16)
         self.camera_combo.activated.connect(lambda _i: self.restart())
         top.addRow(t("cam.select"), self.camera_combo)
         self.resolution_combo = QComboBox()  # our preview only: games choose their own format when they open the camera
@@ -46,7 +48,9 @@ class CameraTab(QWidget):
         cols.addLayout(left, 1)
         self.view = QLabel("—")
         self.view.setAlignment(Qt.AlignCenter)
-        self.view.setMinimumHeight(160)  # grows with the window; small enough for a 720p (TV at 150 %) screen
+        self.view.setMinimumSize(1, 160)  # grows with the window; small enough for a 720p (TV at 150 %) screen
+        # the frame is scaled to the view: without this the view would grow to the frame, frame after frame
+        self.view.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         left.addWidget(self.view, 1)
         mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
         stream = QGroupBox(t("cam.stream"))

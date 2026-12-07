@@ -65,13 +65,8 @@ class SettingsWindow(QWidget):
 
         self.tabs = QTabWidget()
         root.addWidget(self.tabs, 1)
-        # one fold / unfold button for the mapping panel, at the right edge where the panel comes out
-        self.mapping_toggle = QPushButton()
-        self.mapping_toggle.setCheckable(True)
-        self.mapping_toggle.toggled.connect(self._mapping_button_toggled)
-        self.tabs.setCornerWidget(self.mapping_toggle, Qt.TopRightCorner)
-        self.gun_tabs = [GunTab(engine, i, save_config, note=self._shared_note, on_mapping_toggled=self.mapping_toggled,
-                                mapping_toggle=self.mapping_toggle) for i in range(SLOT_COUNT)]
+        self.gun_tabs = [GunTab(engine, i, save_config, note=self._shared_note, on_mapping_toggled=self.mapping_toggled)
+                         for i in range(SLOT_COUNT)]
         for i, tab in enumerate(self.gun_tabs):
             self.tabs.addTab(tab, t("tab.gun_n", n=i + 1))
         from gaime.ui.camera_tab import CameraTab
@@ -79,7 +74,6 @@ class SettingsWindow(QWidget):
         self.tabs.addTab(self.camera_tab, t("tab.camera"))
         self.tabs.setCurrentIndex(min(max(engine.config.last_tab, 0), self.tabs.count() - 1))
         self.tabs.currentChanged.connect(self._tab_changed)
-        self.mapping_toggle.setVisible(self.tabs.currentWidget() in self.gun_tabs)
 
         # options of the whole program: own window, opened from the bottom row
         self.program_dialog = QDialog(self)
@@ -169,11 +163,6 @@ class SettingsWindow(QWidget):
         self._timer = QTimer(self, interval=33, timeout=self.refresh)
         self._timer.start()
         self.refresh()
-
-    def _mapping_button_toggled(self, on: bool) -> None:
-        self.engine.config.mapping_shown = on
-        self.save_config()
-        self.mapping_toggled(on)
 
     def mapping_toggled(self, on: bool) -> None:
         """The mapping panel folds in every gun tab at once; the window grows / shrinks sideways with it."""
@@ -271,7 +260,6 @@ class SettingsWindow(QWidget):
         self.save_config()
 
     def _tab_changed(self, index: int) -> None:
-        self.mapping_toggle.setVisible(self.tabs.widget(index) in self.gun_tabs)  # no mapping on the camera tab
         self.engine.config.last_tab = index
         self.save_config()
         self._refresh_outputs()

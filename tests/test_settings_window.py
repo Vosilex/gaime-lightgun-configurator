@@ -1304,11 +1304,11 @@ def test_aiming_options_live_in_the_advanced_window_with_a_summary(setup):
     assert tab1.advanced.isAncestorOf(tab1.smoothing_box) and tab1.advanced.isAncestorOf(tab1.gestures_box)
     assert not tab1.advanced.isVisible() and tab1.advanced_button.text() == "Zaawansowane…"
     tab1.refresh()
-    assert tab1.advanced_summary.text() == "bez dodatkowych opcji"
+    assert tab1.advanced_summary.full_text() == "bez dodatkowych opcji"
     tab1.smoothing_box.setChecked(True)
     tab1.gestures_box.setChecked(True)
     tab1.refresh()
-    assert tab1.advanced_summary.text() == "gesty · wygładzanie 5"
+    assert tab1.advanced_summary.full_text() == "gesty · wygładzanie 5"
     tab1.show_advanced()
     assert tab1.advanced.isVisible()
     tab1.advanced.accept()
@@ -1322,26 +1322,43 @@ def test_program_options_live_in_their_own_window(setup):
     assert w.program_button.text() == "Ustawienia programu…"
 
 
-def test_folding_the_mapping_shrinks_the_window_back_and_the_button_sits_at_the_tab_bar_edge(setup):
-    from PySide6.QtCore import Qt
+def test_folding_the_mapping_shrinks_the_window_back(setup):
     w, _, _, _ = setup
-    assert w.tabs.cornerWidget(Qt.TopRightCorner) is w.mapping_toggle
-    assert all(tab.mapping_toggle is w.mapping_toggle for tab in w.gun_tabs)
+    tab1 = w.gun_tabs[0]
     w.show()
     QApplication.processEvents()
     try:
         w.resize(w.sizeHint().width(), w.height())
         QApplication.processEvents()
-        folded = w.width()
-        w.mapping_toggle.setChecked(True)
+        folded, height = w.width(), w.height()
+        tab1.mapping_toggle.setChecked(True)
         QApplication.processEvents()
         assert w.width() > folded
-        w.mapping_toggle.setChecked(False)
+        tab1.mapping_toggle.setChecked(False)
         QApplication.processEvents()
         assert w.width() == folded and w.minimumSizeHint().width() <= folded
-        w.tabs.setCurrentWidget(w.camera_tab)
-        assert w.mapping_toggle.isHidden()  # no mapping on the camera tab
-        w.tabs.setCurrentWidget(w.gun_tabs[0])
-        assert not w.mapping_toggle.isHidden()
+        # the mapping button sits right of the Advanced button, at the column's right edge
+        b, a = tab1.mapping_toggle, tab1.advanced_button
+        assert b.mapTo(tab1, b.rect().topLeft()).x() > a.mapTo(tab1, a.rect().topRight()).x()
+    finally:
+        w.hide()
+
+
+def test_a_long_advanced_summary_stays_on_one_line(setup):
+    w, eng, _, _ = setup
+    tab1 = w.gun_tabs[0]
+    tab1._load_profile()
+    w.show()
+    QApplication.processEvents()
+    try:
+        row_height = tab1.advanced_button.height()
+        before = tab1.advanced_summary.height()
+        tab1.relative_box.setChecked(True)
+        tab1.smoothing_box.setChecked(True)
+        tab1.gestures_box.setChecked(True)
+        tab1.refresh()
+        QApplication.processEvents()
+        assert tab1.advanced_summary.height() == before and tab1.advanced_button.height() == row_height
+        assert "ruch względny" in tab1.advanced_summary.toolTip()
     finally:
         w.hide()
