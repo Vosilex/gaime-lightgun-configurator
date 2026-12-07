@@ -1291,10 +1291,10 @@ def test_folded_mapping_button_tells_about_unsaved_changes(setup):
     tab1._load_profile()
     tab1.hold.setValue(80)  # a draft edit
     tab1.refresh()
-    assert "niezapisane" in tab1.mapping_toggle.text()
+    assert tab1.mapping_unsaved.isVisibleTo(tab1) and "niezapisane" not in tab1.mapping_toggle.text()
     tab1.cancel_mapping()
     tab1.refresh()
-    assert "niezapisane" not in tab1.mapping_toggle.text()
+    assert not tab1.mapping_unsaved.isVisibleTo(tab1)
 
 
 def test_aiming_options_live_in_the_advanced_window_with_a_summary(setup):
@@ -1430,3 +1430,13 @@ def test_window_keeps_the_width_the_user_gave_it(setup):
         assert w.width() == wide  # a maximized window is left alone
     finally:
         w.hide()
+
+
+def test_mapping_timings_sit_under_grey_section_headings(setup):
+    tab1 = setup[0].gun_tabs[0]
+    assert tab1.timing_headers["offscreen.section"].text() == "Strzał poza ekran"
+    assert list(tab1.timing_headers) == ["offscreen.section"]  # one turbo option: no heading of its own
+    form = tab1.mapping_group.layout()
+    labels = [form.itemAt(i, form.ItemRole.LabelRole).widget().text() for i in range(form.rowCount())
+              if form.itemAt(i, form.ItemRole.LabelRole) is not None and form.itemAt(i, form.ItemRole.LabelRole).widget()]
+    assert labels.index("Prędkość turbo:") < labels.index("przytrzymanie:") < labels.index("odczekanie:")

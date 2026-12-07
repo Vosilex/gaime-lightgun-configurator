@@ -170,7 +170,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "mapping.hide": {"pl": "Mapowanie przycisków ◂", "en": "Button mapping ◂"},
     "cam.info.show": {"pl": "Informacje o kamerze ▸", "en": "Camera information ▸"},
     "cam.info.hide": {"pl": "Informacje o kamerze ◂", "en": "Camera information ◂"},
-    "mapping.unsaved": {"pl": "(niezapisane zmiany)", "en": "(unsaved changes)"},
+    "mapping.unsaved": {"pl": "Niezapisane zmiany w mapowaniu", "en": "Unsaved mapping changes"},
     "advanced": {"pl": "Zaawansowane…", "en": "Advanced…"},
     "advanced.tip": {"pl": "Ustawienia celowania dla wybranego wyjścia: ruch względny, gałka, celowanie prędkością, "
                            "gesty, wygładzanie.",
@@ -186,8 +186,9 @@ STRINGS: dict[str, dict[str, str]] = {
     "program.open": {"pl": "Ustawienia programu…", "en": "Program settings…"},
     "program.title": {"pl": "Ustawienia programu", "en": "Program settings"},
     "close": {"pl": "Zamknij", "en": "Close"},
-    "offscreen_hold": {"pl": "Strzał poza ekran — przytrzymanie:", "en": "Offscreen shot — hold:"},
-    "offscreen_settle": {"pl": "Strzał poza ekran — odczekanie:", "en": "Offscreen shot — settle:"},
+    "offscreen.section": {"pl": "Strzał poza ekran", "en": "Offscreen shot"},
+    "offscreen_hold": {"pl": "przytrzymanie:", "en": "hold:"},
+    "offscreen_settle": {"pl": "odczekanie:", "en": "settle:"},
     "turbo": {"pl": "Turbo", "en": "Turbo"},
     "smoothing": {"pl": "Wygładzanie celownika", "en": "Aim smoothing"},
     "smoothing.strength": {"pl": "Siła:", "en": "Strength:"},
@@ -195,7 +196,7 @@ STRINGS: dict[str, dict[str, str]] = {
                       "en": "Damps hand tremor while holding on a target; barely delays fast moves."},
     "reset": {"pl": "Przywróć", "en": "Reset"},
     "reset.tip": {"pl": "Przywróć domyślne: {value}", "en": "Back to the default: {value}"},
-    "turbo_hz": {"pl": "Turbo — prędkość:", "en": "Turbo — rate:"},
+    "turbo_hz": {"pl": "Prędkość turbo:", "en": "Turbo rate:"},
     "drv.winusb": {"pl": "Sterownik przycisków: <b>WinUSB</b> — do Windows trafiają tylko zmapowane klawisze. "
                          "Przy „Oddaj pistolet Windows” przyciski nie działają (to zmiana sterownika, nie HidHide).",
                    "en": "Button driver: <b>WinUSB</b> — only mapped keys reach Windows. "
