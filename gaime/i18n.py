@@ -196,7 +196,7 @@ STRINGS: dict[str, dict[str, str]] = {
                       "en": "Damps hand tremor while holding on a target; barely delays fast moves."},
     "reset": {"pl": "Przywróć", "en": "Reset"},
     "reset.tip": {"pl": "Przywróć domyślne: {value}", "en": "Back to the default: {value}"},
-    "turbo_hz": {"pl": "prędkość:", "en": "rate:"},
+    "turbo_hz": {"pl": "Prędkość turbo:", "en": "Turbo rate:"},
     "drv.winusb": {"pl": "Sterownik przycisków: <b>WinUSB</b> — do Windows trafiają tylko zmapowane klawisze. "
                          "Przy „Oddaj pistolet Windows” przyciski nie działają (to zmiana sterownika, nie HidHide).",
                    "en": "Button driver: <b>WinUSB</b> — only mapped keys reach Windows. "
