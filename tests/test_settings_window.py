@@ -1400,7 +1400,8 @@ def test_camera_information_is_folded_by_default_and_remembered(setup):
     cam = w.camera_tab
     assert not eng.config.camera_info_shown and not cam.info_panel.isVisibleTo(cam)
     assert cam.info_toggle.text() == "Informacje o kamerze ▸"
-    assert cam.info_panel.isAncestorOf(cam.report) and cam.info_panel.isAncestorOf(cam.stream_values["fps"])
+    assert cam.info_panel.isAncestorOf(cam.report) and not cam.info_panel.isAncestorOf(cam.stream_values["fps"])
+    assert cam.stream_values["fps"].isVisibleTo(cam)  # the stream readout stays under the preview
     saves.clear()
     cam.info_toggle.setChecked(True)
     assert eng.config.camera_info_shown and saves and cam.info_panel.isVisibleTo(cam)

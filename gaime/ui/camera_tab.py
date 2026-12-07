@@ -74,10 +74,7 @@ class CameraTab(QWidget):
             value.setTextInteractionFlags(Qt.TextSelectableByMouse)
             self.stream_values[key] = value
             form.addRow(t(f"cam.s.{key}"), value)
-        self.info_panel = QWidget()  # folded by default: the preview alone keeps the window narrow
-        panel = QVBoxLayout(self.info_panel)
-        panel.setContentsMargins(0, 0, 0, 0)
-        panel.addWidget(stream)
+        left.addWidget(stream)
 
         device = QGroupBox(t("cam.device"))
         right = QVBoxLayout(device)
@@ -99,8 +96,8 @@ class CameraTab(QWidget):
         copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.report.toPlainText()))
         buttons.addWidget(copy)
         right.addLayout(buttons)
-        panel.addWidget(device, 1)
-        cols.addWidget(self.info_panel, 1)
+        self.info_panel = device  # folded by default: the preview and the stream keep the window narrow
+        cols.addWidget(device, 1)
         self.set_info_shown(bool(engine is not None and engine.config.camera_info_shown))
 
         self.camera = None
