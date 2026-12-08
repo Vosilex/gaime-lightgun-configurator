@@ -326,7 +326,7 @@ class SettingsWindow(QWidget):
 
     def show_about(self) -> None:
         from gaime.ui.about import AboutDialog
-        AboutDialog(self).exec()
+        AboutDialog(self, self.engine).exec()
 
     def start_minimized_toggled(self, on: bool) -> None:
         self.engine.config.start_minimized = on

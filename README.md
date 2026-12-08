@@ -46,6 +46,8 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 - Optional: [Zadig](https://zadig.akeo.ie/), only if you want the gun's buttons to send *only* your mapped keys
 - Optional: [vJoy](https://github.com/jshafer817/vJoy/releases) or [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases), only for joystick / Xbox pad output (e.g. a second gun)
 
+**About → Dependencies…** in the program lists these programs and drivers, what each one is for, and whether it is installed (the WinUSB driver is checked for each connected gun). It has no download links or installers on purpose: some of these programs are no longer developed, and their pages may disappear.
+
 ## Setup
 
 ### 1. Install HidHide
