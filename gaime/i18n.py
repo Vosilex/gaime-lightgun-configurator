@@ -367,14 +367,14 @@ STRINGS: dict[str, dict[str, str]] = {
     "dep.vigem.what": {"pl": "Wirtualny pad Xbox — potrzebny, jeśli chcesz zmapować pistolet jako pad (wyjście „Pad Xbox”).",
                        "en": "Virtual Xbox pad — needed if you want to map the light gun as a pad (the “Xbox pad” output)."},
     "dep.vjoy.name": {"pl": "<b>vJoy</b>", "en": "<b>vJoy</b>"},
-    "dep.vjoy.what": {"pl": "Wirtualny joystick — potrzebny tylko dla wyjścia vJoy.",
-                      "en": "Virtual joystick — needed only for the vJoy output."},
+    "dep.vjoy.what": {"pl": "Wirtualny joystick — potrzebny dla wyjścia vJoy. Wymagany, żeby mogło grać dwóch graczy.",
+                      "en": "Virtual joystick — needed for the vJoy output. Required for two players."},
     "dep.winusb.name": {"pl": "Sterownik <b>WinUSB</b> (instalowany programem <b>Zadig</b>)",
                         "en": "<b>WinUSB</b> driver (installed with <b>Zadig</b>)"},
-    "dep.winusb.what": {"pl": "Wymagany, żeby mogło grać dwóch graczy. Sprawia, że do Windows trafiają tylko zmapowane "
+    "dep.winusb.what": {"pl": "Sprawia, że do Windows trafiają tylko zmapowane "
                               "przyciski, bez oryginalnych klawiszy pistoletu (Spacja, B, C, Q). "
                               "Jak go zainstalować, opisuje mapowanie przycisków.",
-                        "en": "Required for two players. Makes only the mapped buttons reach Windows, without the light gun's original keys "
+                        "en": "Makes only the mapped buttons reach Windows, without the light gun's original keys "
                               "(Space, B, C, Q). The button mapping explains how to install it."},
     "tray.quit": {"pl": "Wyjście", "en": "Quit"},
     "tray.active": {"pl": "GAIME: aktywny", "en": "GAIME: active"},
