@@ -7,8 +7,9 @@ from gaime.ui.assets import app_icon, logo_pixmap
 
 
 class AboutDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, engine=None):
         super().__init__(parent)
+        self.engine = engine
         self.setWindowTitle(t("about.title"))
         self.setWindowIcon(app_icon())
         self.setMinimumWidth(460)
@@ -28,7 +29,17 @@ class AboutDialog(QDialog):
         link.setOpenExternalLinks(True)
         link.setTextInteractionFlags(Qt.TextBrowserInteraction)
         col.addWidget(link)
+        buttons = QHBoxLayout()
+        self.dependencies_button = QPushButton(t("dep.open"))  # other people's programs the program uses
+        self.dependencies_button.clicked.connect(self.show_dependencies)
+        buttons.addWidget(self.dependencies_button)
+        buttons.addStretch(1)
         close = QPushButton(t("about.close"))
         close.clicked.connect(self.accept)
-        col.addWidget(close, alignment=Qt.AlignRight)
+        buttons.addWidget(close)
+        col.addLayout(buttons)
         root.addLayout(col, 1)
+
+    def show_dependencies(self) -> None:
+        from gaime.ui.dependencies_dialog import DependenciesDialog
+        DependenciesDialog(self.engine, self).exec()
