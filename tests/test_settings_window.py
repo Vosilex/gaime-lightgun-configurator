@@ -1440,4 +1440,9 @@ def test_mapping_timings_sit_under_grey_section_headings(setup):
     form = tab1.mapping_group.layout()
     labels = [form.itemAt(i, form.ItemRole.LabelRole).widget().text() for i in range(form.rowCount())
               if form.itemAt(i, form.ItemRole.LabelRole) is not None and form.itemAt(i, form.ItemRole.LabelRole).widget()]
-    assert labels.index("Prędkość turbo:") < labels.index("przytrzymanie:") < labels.index("odczekanie:")
+    assert labels.index("przytrzymanie:") < labels.index("odczekanie:") < labels.index("Prędkość turbo:")
+    grey = [form.itemAt(i, form.ItemRole.LabelRole).widget() for i in range(form.rowCount())
+            if form.itemAt(i, form.ItemRole.LabelRole) is not None and form.itemAt(i, form.ItemRole.LabelRole).widget()
+            and "#888" in form.itemAt(i, form.ItemRole.LabelRole).widget().styleSheet()]
+    assert [w.text() for w in grey] == ["przytrzymanie:", "odczekanie:"]
+    assert "#888" not in tab1.timing_headers["offscreen.section"].styleSheet()

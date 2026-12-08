@@ -5,8 +5,7 @@ from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
-                               QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSpacerItem, QSpinBox, QVBoxLayout,
-                               QWidget)
+                               QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 from gaime.pad_gesture import (THRESHOLD_DEFAULT, THRESHOLD_MAX, THRESHOLD_MIN, WINDOW_DEFAULT_MS, WINDOW_MAX_MS,
                                WINDOW_MIN_MS)
@@ -309,23 +308,22 @@ class GunTab(QWidget):
         self.turbo_hz.valueChanged.connect(self.timings_changed)
         self.reset_buttons: dict[str, QPushButton] = {}
         self.timing_headers: dict[str, QLabel] = {}
-        for key, spin, default in (("turbo_hz", self.turbo_hz, TURBO_HZ_DEFAULT),
-                                   ("offscreen_hold", self.hold, OFFSCREEN_HOLD_DEFAULT),
-                                   ("offscreen_settle", self.settle, OFFSCREEN_SETTLE_DEFAULT)):
-            if key == "turbo_hz":  # a blank line between the buttons and the timings
-                f.addItem(QSpacerItem(0, self.fontMetrics().height(), QSizePolicy.Minimum, QSizePolicy.Fixed))
-            section = {"offscreen_hold": "offscreen.section"}.get(key)
-            if section is not None:  # grey heading, short labels under it: keeps the mapping column narrow
-                header = QLabel(t(section))
-                header.setStyleSheet("color:#888;")
-                self.timing_headers[section] = header
+        for key, spin, default in (("offscreen_hold", self.hold, OFFSCREEN_HOLD_DEFAULT),
+                                   ("offscreen_settle", self.settle, OFFSCREEN_SETTLE_DEFAULT),
+                                   ("turbo_hz", self.turbo_hz, TURBO_HZ_DEFAULT)):
+            if key == "offscreen_hold":  # a heading like the button names, short grey labels under it
+                header = QLabel(t("offscreen.section"))
+                self.timing_headers["offscreen.section"] = header
                 f.addRow(header)
             reset = self._reset_button(spin, default)  # a draft edit, like typing
             self.reset_buttons[key] = reset
             row = QHBoxLayout()
             row.addWidget(spin, 1)
             row.addWidget(reset)
-            f.addRow(t(key), row)
+            label = QLabel(t(key))
+            if key != "turbo_hz":
+                label.setStyleSheet("color:#888;")
+            f.addRow(label, row)
         buttons = QHBoxLayout()
         self.mapping_save_file_button = QPushButton(t("mapping.file_save"))
         self.mapping_save_file_button.setToolTip(t("mapping.file_save.tip"))
