@@ -367,10 +367,10 @@ STRINGS: dict[str, dict[str, str]] = {
     "dep.vigem.what": {"pl": "Wirtualny pad Xbox — potrzebny, jeśli chcesz zmapować pistolet jako pad (wyjście „Pad Xbox”). "
                               "Umożliwia grę dwóm graczom.",
                        "en": "Virtual Xbox pad — needed if you want to map the light gun as a pad (the “Xbox pad” output). "
-                             "Lets two players play."},
+                             "Allows two players to play."},
     "dep.vjoy.name": {"pl": "<b>vJoy</b>", "en": "<b>vJoy</b>"},
     "dep.vjoy.what": {"pl": "Wirtualny joystick — potrzebny dla wyjścia vJoy. Umożliwia grę dwóm graczom.",
-                      "en": "Virtual joystick — needed for the vJoy output. Lets two players play."},
+                      "en": "Virtual joystick — needed for the vJoy output. Allows two players to play."},
     "dep.winusb.name": {"pl": "Sterownik <b>WinUSB</b> (instalowany programem <b>Zadig</b>)",
                         "en": "<b>WinUSB</b> driver (installed with <b>Zadig</b>)"},
     "dep.winusb.what": {"pl": "Sprawia, że do Windows trafiają tylko zmapowane "
