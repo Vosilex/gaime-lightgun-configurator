@@ -58,7 +58,7 @@ def check(engine=None, hidhide_installed: Callable[[], bool] | None = None, vige
         winusb = OK if n == len(drivers) else (MISSING if n == 0 else PARTIAL)
     return [
         Dependency("hidhide", True, OK if hidhide else MISSING),
-        Dependency("vigem", False, vigem),
-        Dependency("vjoy", False, MISSING if vjoy is None else OK, tuple(vjoy or ())),
         Dependency("winusb", False, winusb, tuple(drivers)),
+        Dependency("vjoy", False, MISSING if vjoy is None else OK, tuple(vjoy or ())),
+        Dependency("vigem", False, vigem),
     ]

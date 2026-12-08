@@ -31,7 +31,7 @@ def by_key(deps):
 def test_all_installed():
     deps = by_key(check(FakeEngine({0: "WinUSB"}), vigem_state=lambda: OK, vjoy_devices=lambda: [1, 2]))
     assert [d.key for d in check(FakeEngine({}), vigem_state=lambda: OK, vjoy_devices=lambda: [])] == \
-        ["hidhide", "vigem", "vjoy", "winusb"]
+        ["hidhide", "winusb", "vjoy", "vigem"]
     assert deps["hidhide"].state == OK and deps["hidhide"].required
     assert deps["vigem"].state == OK and not deps["vigem"].required
     assert deps["vjoy"].state == OK and deps["vjoy"].info == (1, 2)
