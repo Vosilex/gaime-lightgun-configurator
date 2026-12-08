@@ -44,4 +44,4 @@ def test_qt_modifiers_map_to_windows_flags():
 def test_version_and_links():
     import gaime
     assert gaime.__version__ == "1.0.0"
-    assert gaime.GITHUB_URL == "https://github.com/Vosilex/gaime-lightgun"
+    assert gaime.GITHUB_URL == "https://github.com/Vosilex/gaime-lightgun-configurator"

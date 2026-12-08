@@ -11,7 +11,7 @@ _current = "pl"
 
 STRINGS: dict[str, dict[str, str]] = {
     # settings window
-    "settings.title": {"pl": "GAIME Lightgun — ustawienia", "en": "GAIME Lightgun — settings"},
+    "settings.title": {"pl": "GAIME Lightgun Configurator", "en": "GAIME Lightgun Configurator"},
     "tab.gun": {"pl": "Pistolet", "en": "Light gun"},
     "tab.gun_n": {"pl": "Pistolet {n}", "en": "Light gun {n}"},
     "gun.select": {"pl": "Pistolet:", "en": "Light gun:"},
@@ -315,9 +315,9 @@ STRINGS: dict[str, dict[str, str]] = {
                       "en": "Press the new key combination.\nIt must include Ctrl, Alt, Shift or Win."},
     "hotkey.reset": {"pl": "Przywróć domyślny", "en": "Restore default"},
     # tray
-    "tray.started": {"pl": "GAIME Lightgun działa w tle. Ikona celownika jest w zasobniku przy zegarze "
+    "tray.started": {"pl": "GAIME Lightgun Configurator działa w tle. Ikona celownika jest w zasobniku przy zegarze "
                            "(może być ukryta pod strzałką ^). Dwuklik otwiera ustawienia.",
-                     "en": "GAIME Lightgun is running in the background. The crosshair icon is in the tray "
+                     "en": "GAIME Lightgun Configurator is running in the background. The crosshair icon is in the tray "
                            "next to the clock (it may be hidden under the ^ arrow). Double-click opens settings."},
     "tray.pause": {"pl": "Wstrzymaj kursor	{hotkey}", "en": "Pause cursor	{hotkey}"},
     "tray.resume": {"pl": "Wznów kursor	{hotkey}", "en": "Resume cursor	{hotkey}"},
@@ -328,7 +328,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "tray.paused": {"pl": "GAIME: kursor wstrzymany", "en": "GAIME: cursor paused"},
     "tray.settings": {"pl": "Ustawienia", "en": "Settings"},
     "tray.about": {"pl": "O programie", "en": "About"},
-    "about.title": {"pl": "O programie GAIME Lightgun", "en": "About GAIME Lightgun"},
+    "about.title": {"pl": "O programie GAIME Lightgun Configurator", "en": "About GAIME Lightgun Configurator"},
     "about.version": {"pl": "Wersja {version}", "en": "Version {version}"},
     "about.body": {"pl": "Program do kalibracji i mapowania przycisków lightguna GAIME v1 na Windows: działa w tle, "
                          "steruje kursorem w emulatorach i grach, pozwala zmapować przyciski i wstrzymać pistolet skrótem.<br><br>"
@@ -341,9 +341,9 @@ STRINGS: dict[str, dict[str, str]] = {
     "about.close": {"pl": "Zamknij", "en": "Close"},
     "dep.open": {"pl": "Programy i sterowniki…", "en": "Dependencies…"},
     "dep.title": {"pl": "Programy i sterowniki", "en": "Dependencies"},
-    "dep.intro": {"pl": "Programy innych autorów, z których korzysta GAIME Lightgun. Instaluje się je osobno; "
+    "dep.intro": {"pl": "Programy innych autorów, z których korzysta GAIME Lightgun Configurator. Instaluje się je osobno; "
                         "program tylko sprawdza, czy są zainstalowane.",
-                  "en": "Programs by other authors that GAIME Lightgun uses. They are installed separately; "
+                  "en": "Programs by other authors that GAIME Lightgun Configurator uses. They are installed separately; "
                         "the program only checks whether they are installed."},
     "dep.required": {"pl": "wymagany", "en": "required"},
     "dep.optional": {"pl": "opcjonalny", "en": "optional"},

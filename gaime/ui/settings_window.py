@@ -5,6 +5,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QTabWidget, QVBoxLayout, QWidget)
 
+from gaime import APP_NAME
 from gaime.config import SLOT_COUNT, apply_game_monitor
 from gaime.geometry import list_monitors, same_screen
 from gaime.hotkey import DEFAULT_HOTKEY, hotkey_text, valid_hotkey, win_mods_from_qt
@@ -56,7 +57,7 @@ class SettingsWindow(QWidget):
         if is_elevated is None:
             from gaime.elevation import is_elevated
         self.is_elevated = is_elevated
-        self._ask = lambda text: QMessageBox.question(self, "GAIME Lightgun", text) == QMessageBox.Yes
+        self._ask = lambda text: QMessageBox.question(self, APP_NAME, text) == QMessageBox.Yes
         self.on_language = on_language
         self.on_hotkey = on_hotkey
         self.status_note_key = ""
@@ -137,9 +138,15 @@ class SettingsWindow(QWidget):
         hk.addWidget(reset)
         hk.addStretch(1)
         prog.addLayout(hk)
+        prog_buttons = QHBoxLayout()
+        self.dependencies_button = QPushButton(t("dep.open"))  # other people's programs the program uses
+        self.dependencies_button.clicked.connect(self.show_dependencies)
+        prog_buttons.addWidget(self.dependencies_button)
+        prog_buttons.addStretch(1)
         prog_close = QPushButton(t("close"))
         prog_close.clicked.connect(self.program_dialog.accept)
-        prog.addWidget(prog_close, 0, Qt.AlignRight)
+        prog_buttons.addWidget(prog_close)
+        prog.addLayout(prog_buttons)
 
         actions = QHBoxLayout()  # main window: pause, give the gun back, program options, about
         self.pause_button = QPushButton()
@@ -326,7 +333,11 @@ class SettingsWindow(QWidget):
 
     def show_about(self) -> None:
         from gaime.ui.about import AboutDialog
-        AboutDialog(self, self.engine).exec()
+        AboutDialog(self).exec()
+
+    def show_dependencies(self) -> None:
+        from gaime.ui.dependencies_dialog import DependenciesDialog
+        DependenciesDialog(self.engine, self.program_dialog).exec()
 
     def start_minimized_toggled(self, on: bool) -> None:
         self.engine.config.start_minimized = on

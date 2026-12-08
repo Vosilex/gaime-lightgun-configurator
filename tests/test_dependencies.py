@@ -55,9 +55,7 @@ def test_winusb_needs_a_connected_gun():
 
 
 def test_dependencies_dialog_lists_every_program(app):
-    from gaime.ui.about import AboutDialog
     from gaime.ui.dependencies_dialog import DependenciesDialog
-    assert AboutDialog().dependencies_button.text() == "Programy i sterowniki…"
     eng = FakeEngine({0: "HidUsb"})
     dlg = DependenciesDialog(eng, checker=lambda e: check(e, vigem_state=lambda: MISSING, vjoy_devices=lambda: [1]))
     assert set(dlg.names) == {"hidhide", "vigem", "vjoy", "winusb"}

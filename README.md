@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="gaime/assets/lightgun-config-icon-8bit.png" width="128" alt="GAIME Lightgun icon">
+  <img src="gaime/assets/lightgun-config-icon-8bit.png" width="128" alt="GAIME Lightgun Configurator icon">
 </p>
 
-<h1 align="center">GAIME Lightgun</h1>
+<h1 align="center">GAIME Lightgun Configurator</h1>
 
 <p align="center">
   Windows calibration and button-mapping tool for the <b>GAIME v1</b> camera lightgun —<br>
@@ -13,7 +13,7 @@
 
 The GAIME v1 lightgun works plug-and-play with its own game system, but there is no PC software for it. On Windows it shows up as a touchscreen, a keyboard and a webcam. It moves the cursor, but you can't calibrate it or remap its buttons.
 
-GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates it to your monitor and drives the cursor. Emulators and games see a precise mouse.
+GAIME Lightgun Configurator runs in the system tray, takes over the gun's aiming, calibrates it to your monitor and drives the cursor. Emulators and games see a precise mouse.
 
 > **The program never writes anything to the gun.** It only reads from it, so the gun keeps working with its original game system.
 
@@ -46,7 +46,7 @@ GAIME Lightgun runs in the system tray, takes over the gun's aiming, calibrates 
 - Optional: [Zadig](https://zadig.akeo.ie/), only if you want the gun's buttons to send *only* your mapped keys
 - Optional: [vJoy](https://github.com/jshafer817/vJoy/releases) or [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases), only for joystick / Xbox pad output (e.g. a second gun)
 
-**About → Dependencies…** in the program lists these programs and drivers, what each one is for, and whether it is installed (the WinUSB driver is checked for each connected gun). It has no download links or installers on purpose: some of these programs are no longer developed, and their pages may disappear.
+**Program settings… → Dependencies…** in the program lists these programs and drivers, what each one is for, and whether it is installed (the WinUSB driver is checked for each connected gun). It has no download links or installers on purpose: some of these programs are no longer developed, and their pages may disappear.
 
 ## Setup
 
@@ -66,15 +66,15 @@ Run it in an **administrator** PowerShell, then unplug the gun and plug it back 
 
 You can also skip the script: if this setting is missing, the gun tab says so and offers a **Fix** button. The button adds the same registry value after a Windows administrator (UAC) prompt.
 
-### 3. Run GAIME Lightgun
+### 3. Run GAIME Lightgun Configurator
 
 **Prebuilt:** run `GaimeLightgun.exe` from the release folder. Keep the whole `GaimeLightgun` folder together.
 
 **From source:**
 
 ```bat
-git clone https://github.com/Vosilex/gaime-lightgun.git
-cd gaime-lightgun
+git clone https://github.com/Vosilex/gaime-lightgun-configurator.git
+cd gaime-lightgun-configurator
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python run_gaime.pyw
@@ -112,7 +112,7 @@ By default the gun's buttons also arrive in Windows as their original keys (Spac
 2. Pick **"HID Interface"** with USB ID **`2E2C 0631 00`**. The gun has several "HID Interface" entries; the **`00`** at the end is the one that matters.
 3. Target driver **WinUSB** → **Replace Driver**.
 
-GAIME Lightgun notices the change within a second. The settings window shows the current button driver.
+GAIME Lightgun Configurator notices the change within a second. The settings window shows the current button driver.
 
 To undo it: in Device Manager, uninstall that device (with "delete the driver"), then replug the gun.
 
@@ -188,7 +188,7 @@ The build lands in `dist\GaimeLightgun\`. Useful read-only tools are in `tools/`
 
 ## License
 
-GAIME Lightgun is free software, licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE).
+GAIME Lightgun Configurator is free software, licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE).
 You may use, study, share and modify it; if you distribute a modified version, it must stay under GPL-3.0 with its source code available.
 
 ## Disclaimer
