@@ -32,8 +32,9 @@ def test_all_installed():
     deps = by_key(check(FakeEngine({0: "WinUSB"}), vigem_state=lambda: OK, vjoy_devices=lambda: [1, 2]))
     assert [d.key for d in check(FakeEngine({}), vigem_state=lambda: OK, vjoy_devices=lambda: [])] == \
         ["hidhide", "winusb", "vjoy", "vigem"]
-    assert deps["hidhide"].state == OK and deps["hidhide"].required
-    assert deps["vigem"].state == OK and not deps["vigem"].required
+    assert deps["hidhide"].state == OK and deps["hidhide"].need == "required"
+    assert deps["winusb"].need == "recommended"
+    assert deps["vigem"].state == OK and deps["vigem"].need == "optional"
     assert deps["vjoy"].state == OK and deps["vjoy"].info == (1, 2)
     assert deps["winusb"].state == OK and deps["winusb"].info == ((0, "WinUSB"),)
 
@@ -61,6 +62,8 @@ def test_dependencies_dialog_lists_every_program(app):
     dlg = DependenciesDialog(eng, checker=lambda e: check(e, vigem_state=lambda: MISSING, vjoy_devices=lambda: [1]))
     assert set(dlg.names) == {"hidhide", "vigem", "vjoy", "winusb"}
     assert "wymagany" in dlg.names["hidhide"].text() and "opcjonalny" in dlg.names["vjoy"].text()
+    assert "zalecany" in dlg.names["winusb"].text()
+    assert dlg.names["winusb"].text().startswith("Sterownik <b>WinUSB</b> (instalowany programem <b>Zadig</b>)")
     assert "nie zainstalowany" in dlg.states["vigem"].text()
     assert "urządzenia: 1" in dlg.states["vjoy"].text()
     assert "Pistolet 1: HidUsb" in dlg.states["winusb"].text()

@@ -67,7 +67,7 @@ class DependenciesDialog(QDialog):
                 self.list.addWidget(what)
                 self.names[dep.key], self.whats[dep.key] = head, what
                 self.states[dep.key] = head
-            need = t("dep.required" if dep.required else "dep.optional")
+            need = t(f"dep.{dep.need}")
             color = STATE_COLOR.get(dep.state, "#888")
-            self.names[dep.key].setText(f"<b>{t(f'dep.{dep.key}.name')}</b> <span style='color:#888'>({need})</span>: "
+            self.names[dep.key].setText(f"{t(f'dep.{dep.key}.name')} <span style='color:#888'>({need})</span>: "
                                         f"<span style='color:{color}'>{state_text(dep)}</span>")

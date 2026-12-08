@@ -10,7 +10,7 @@ OK, MISSING, RESTART, UNKNOWN, PARTIAL = "ok", "missing", "restart", "unknown", 
 @dataclass(frozen=True)
 class Dependency:
     key: str  # i18n: dep.<key>.name / dep.<key>.what
-    required: bool
+    need: str  # "required" / "recommended" / "optional"
     state: str  # OK / MISSING / RESTART (removed while running) / UNKNOWN (no gun to check) / PARTIAL
     info: tuple = ()  # vJoy: the enabled device numbers; WinUSB: (slot, button driver) of each connected gun
 
@@ -57,8 +57,8 @@ def check(engine=None, hidhide_installed: Callable[[], bool] | None = None, vige
         n = sum(1 for _s, d in drivers if is_winusb(d))
         winusb = OK if n == len(drivers) else (MISSING if n == 0 else PARTIAL)
     return [
-        Dependency("hidhide", True, OK if hidhide else MISSING),
-        Dependency("winusb", False, winusb, tuple(drivers)),
-        Dependency("vjoy", False, MISSING if vjoy is None else OK, tuple(vjoy or ())),
-        Dependency("vigem", False, vigem),
+        Dependency("hidhide", "required", OK if hidhide else MISSING),
+        Dependency("winusb", "recommended", winusb, tuple(drivers)),
+        Dependency("vjoy", "optional", MISSING if vjoy is None else OK, tuple(vjoy or ())),
+        Dependency("vigem", "optional", vigem),
     ]

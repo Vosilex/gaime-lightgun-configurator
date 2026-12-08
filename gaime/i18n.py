@@ -347,6 +347,7 @@ STRINGS: dict[str, dict[str, str]] = {
                         "the program only checks whether they are installed."},
     "dep.required": {"pl": "wymagany", "en": "required"},
     "dep.optional": {"pl": "opcjonalny", "en": "optional"},
+    "dep.recommended": {"pl": "zalecany", "en": "recommended"},
     "dep.recheck": {"pl": "Sprawdź ponownie", "en": "Check again"},
     "dep.state.ok": {"pl": "zainstalowany", "en": "installed"},
     "dep.state.missing": {"pl": "nie zainstalowany", "en": "not installed"},
@@ -357,21 +358,23 @@ STRINGS: dict[str, dict[str, str]] = {
     "dep.vjoy.devices": {"pl": "urządzenia: {devices}", "en": "devices: {devices}"},
     "dep.vjoy.no_devices": {"pl": "brak włączonych urządzeń (włącz je w „Configure vJoy”)",
                             "en": "no device enabled (enable one in “Configure vJoy”)"},
-    "dep.hidhide.name": {"pl": "HidHide", "en": "HidHide"},
+    "dep.hidhide.name": {"pl": "<b>HidHide</b>", "en": "<b>HidHide</b>"},
     "dep.hidhide.what": {"pl": "Ukrywa mysz pistoletu przed Windows i grami, żeby kursorem sterował tylko ten program "
                                "(po kalibracji). Bez niego program się nie uruchomi.",
                          "en": "Hides the light gun's mouse from Windows and games, so only this program (calibrated) "
                                "moves the cursor. The program does not start without it."},
-    "dep.vigem.name": {"pl": "ViGEmBus", "en": "ViGEmBus"},
-    "dep.vigem.what": {"pl": "Wirtualny pad Xbox — potrzebny tylko dla wyjścia „Pad Xbox”.",
-                       "en": "Virtual Xbox pad — needed only for the “Xbox pad” output."},
-    "dep.vjoy.name": {"pl": "vJoy", "en": "vJoy"},
+    "dep.vigem.name": {"pl": "<b>ViGEmBus</b>", "en": "<b>ViGEmBus</b>"},
+    "dep.vigem.what": {"pl": "Wirtualny pad Xbox — potrzebny, jeśli chcesz zmapować pistolet jako pad (wyjście „Pad Xbox”).",
+                       "en": "Virtual Xbox pad — needed if you want to map the light gun as a pad (the “Xbox pad” output)."},
+    "dep.vjoy.name": {"pl": "<b>vJoy</b>", "en": "<b>vJoy</b>"},
     "dep.vjoy.what": {"pl": "Wirtualny joystick — potrzebny tylko dla wyjścia vJoy.",
                       "en": "Virtual joystick — needed only for the vJoy output."},
-    "dep.winusb.name": {"pl": "Sterownik WinUSB (instalowany programem Zadig)", "en": "WinUSB driver (installed with Zadig)"},
-    "dep.winusb.what": {"pl": "Sprawia, że do Windows trafiają tylko zmapowane przyciski, bez oryginalnych klawiszy "
-                              "pistoletu (Spacja, B, C, Q). Jak go zainstalować, opisuje mapowanie przycisków.",
-                        "en": "Makes only the mapped buttons reach Windows, without the light gun's original keys "
+    "dep.winusb.name": {"pl": "Sterownik <b>WinUSB</b> (instalowany programem <b>Zadig</b>)",
+                        "en": "<b>WinUSB</b> driver (installed with <b>Zadig</b>)"},
+    "dep.winusb.what": {"pl": "Wymagany, żeby mogło grać dwóch graczy. Sprawia, że do Windows trafiają tylko zmapowane "
+                              "przyciski, bez oryginalnych klawiszy pistoletu (Spacja, B, C, Q). "
+                              "Jak go zainstalować, opisuje mapowanie przycisków.",
+                        "en": "Required for two players. Makes only the mapped buttons reach Windows, without the light gun's original keys "
                               "(Space, B, C, Q). The button mapping explains how to install it."},
     "tray.quit": {"pl": "Wyjście", "en": "Quit"},
     "tray.active": {"pl": "GAIME: aktywny", "en": "GAIME: active"},
