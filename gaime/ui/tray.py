@@ -62,7 +62,7 @@ class Tray(QSystemTrayIcon):
 
     def show_about(self) -> None:
         from gaime.ui.about import AboutDialog
-        self._about = AboutDialog(engine=self.engine)
+        self._about = AboutDialog()
         self._about.show()
         self._about.raise_()
         self._about.activateWindow()

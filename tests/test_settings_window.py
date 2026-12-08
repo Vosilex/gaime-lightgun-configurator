@@ -1441,8 +1441,22 @@ def test_mapping_timings_sit_under_grey_section_headings(setup):
     labels = [form.itemAt(i, form.ItemRole.LabelRole).widget().text() for i in range(form.rowCount())
               if form.itemAt(i, form.ItemRole.LabelRole) is not None and form.itemAt(i, form.ItemRole.LabelRole).widget()]
     assert labels.index("przytrzymanie:") < labels.index("odczekanie:") < labels.index("Prędkość turbo:")
-    grey = [form.itemAt(i, form.ItemRole.LabelRole).widget() for i in range(form.rowCount())
-            if form.itemAt(i, form.ItemRole.LabelRole) is not None and form.itemAt(i, form.ItemRole.LabelRole).widget()
-            and "#888" in form.itemAt(i, form.ItemRole.LabelRole).widget().styleSheet()]
-    assert [w.text() for w in grey] == ["przytrzymanie:", "odczekanie:"]
-    assert "#888" not in tab1.timing_headers["offscreen.section"].styleSheet()
+    assert "#888" in tab1.timing_headers["offscreen.section"].styleSheet()  # grey heading, normal labels
+
+
+def test_dependencies_open_from_program_settings(setup):
+    w = setup[0]
+    from gaime.ui.about import AboutDialog
+    assert w.program_dialog.isAncestorOf(w.dependencies_button)
+    assert w.dependencies_button.text() == "Programy i sterowniki…"
+    assert not hasattr(AboutDialog(), "dependencies_button")
+
+
+def test_program_name_in_window_and_about_titles(setup):
+    w = setup[0]
+    from gaime.ui.about import AboutDialog
+    from PySide6.QtWidgets import QLabel
+    assert w.windowTitle() == "GAIME Lightgun Configurator"
+    dlg = AboutDialog()
+    assert dlg.windowTitle() == "O programie GAIME Lightgun Configurator"
+    assert any("GAIME Lightgun Configurator" in lb.text() for lb in dlg.findChildren(QLabel))

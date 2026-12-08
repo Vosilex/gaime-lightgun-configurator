@@ -311,8 +311,9 @@ class GunTab(QWidget):
         for key, spin, default in (("offscreen_hold", self.hold, OFFSCREEN_HOLD_DEFAULT),
                                    ("offscreen_settle", self.settle, OFFSCREEN_SETTLE_DEFAULT),
                                    ("turbo_hz", self.turbo_hz, TURBO_HZ_DEFAULT)):
-            if key == "offscreen_hold":  # a heading like the button names, short grey labels under it
+            if key == "offscreen_hold":  # grey heading, short labels under it: keeps the mapping column narrow
                 header = QLabel(t("offscreen.section"))
+                header.setStyleSheet("color:#888;")
                 self.timing_headers["offscreen.section"] = header
                 f.addRow(header)
             reset = self._reset_button(spin, default)  # a draft edit, like typing
@@ -320,10 +321,7 @@ class GunTab(QWidget):
             row = QHBoxLayout()
             row.addWidget(spin, 1)
             row.addWidget(reset)
-            label = QLabel(t(key))
-            if key != "turbo_hz":
-                label.setStyleSheet("color:#888;")
-            f.addRow(label, row)
+            f.addRow(t(key), row)
         buttons = QHBoxLayout()
         self.mapping_save_file_button = QPushButton(t("mapping.file_save"))
         self.mapping_save_file_button.setToolTip(t("mapping.file_save.tip"))

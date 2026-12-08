@@ -62,7 +62,7 @@ def main() -> int:
     if mutex is None:
         return 0
 
-    from gaime import autostart, config as cfgmod, i18n
+    from gaime import APP_NAME, autostart, config as cfgmod, i18n
 
     path = cfgmod.default_path()
     cfg = cfgmod.load(path)
@@ -91,7 +91,7 @@ def main() -> int:
     i18n.set_language(cfg.language or i18n.system_language())
     hidhide = HidHide()
     if not hidhide.is_installed():
-        QMessageBox.critical(None, "GAIME Lightgun", i18n.t("hidhide.missing"))
+        QMessageBox.critical(None, APP_NAME, i18n.t("hidhide.missing"))
         return 1
 
     save_lock = threading.Lock()  # the pause hotkey saves from its own thread
