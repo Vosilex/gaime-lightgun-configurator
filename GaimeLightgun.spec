@@ -47,9 +47,3 @@ coll = COLLECT(
     upx_exclude=[],
     name='GaimeLightgun',
 )
-
-# The release folder also carries the stable-ID script and its undo (README step 2), at the same relative path as in the repo
-import os, shutil
-os.makedirs(os.path.join(DISTPATH, 'GaimeLightgun', 'tools'), exist_ok=True)
-for script in ('ignore-serial.ps1', 'undo-ignore-serial.ps1'):
-    shutil.copy2(os.path.join('tools', script), os.path.join(DISTPATH, 'GaimeLightgun', 'tools', script))

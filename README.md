@@ -54,17 +54,19 @@ GAIME Lightgun Configurator runs in the system tray, takes over the gun's aiming
 
 Download and install HidHide from its [releases page](https://github.com/nefarius/HidHide/releases), then restart Windows.
 
-### 2. Give the gun a stable device ID (once, as administrator)
+### 2. Give the gun a stable device ID (once)
 
-The GAIME v1 reports a different USB serial number every time it is plugged in. Windows then treats it as a new device each time, and the HidHide setting stops matching. This script tells Windows to ignore the serial for this one device model, so its ID depends only on the USB port:
+The GAIME v1 reports a different USB serial number every time it is plugged in. Windows then treats it as a new device each time, and the HidHide setting stops matching. Windows has to be told to ignore the serial for this one device model, so its ID depends only on the USB port.
+
+The program does this for you: when you run it (step 3) and plug the gun in, the gun tab says the setting is missing and offers a **Fix** button. Click it, accept the Windows administrator (UAC) prompt, then unplug the gun and plug it back in.
+
+**From source**, you can also do it by hand in an **administrator** PowerShell, from the repository folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ignore-serial.ps1
 ```
 
-The script is in the `tools` folder of both the source code and the prebuilt release folder; run the command from the folder that contains `tools`. Run it in an **administrator** PowerShell, then unplug the gun and plug it back in. The script changes one registry value; `tools\undo-ignore-serial.ps1` (also as administrator) removes it again.
-
-You can also skip the script: if this setting is missing, the gun tab says so and offers a **Fix** button. The button adds the same registry value after a Windows administrator (UAC) prompt.
+The script changes one registry value; `tools\undo-ignore-serial.ps1` (also as administrator) removes it again.
 
 ### 3. Run GAIME Lightgun Configurator
 
