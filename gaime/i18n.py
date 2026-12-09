@@ -236,8 +236,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "language": {"pl": "Język:", "en": "Language:"},
     "release": {"pl": "Oddaj pistolet Windows", "en": "Give the light gun back to Windows"},
     "take": {"pl": "Przejmij pistolet", "en": "Take over the light gun"},
-    "release.short": {"pl": "Oddaj pistolet", "en": "Release gun"},  # main-window button; the full text is its tooltip
-    "take.short": {"pl": "Przejmij pistolet", "en": "Take over gun"},
+    "release.short": {"pl": "Oddaj pistolet", "en": "Release light gun"},  # main-window button; the full text is its tooltip
+    "take.short": {"pl": "Przejmij pistolet", "en": "Take over light gun"},
     "note.taken": {"pl": "Pistolet przejęty. Jeśli stan to „odłącz i podłącz”, podłącz go ponownie.",
                    "en": "Light gun taken over. If the state says “unplug and replug”, plug it in again."},
     "note.released": {"pl": "Pistolet oddany Windows. Odłącz i podłącz go, aby znów działał jak zwykły dotyk.",
