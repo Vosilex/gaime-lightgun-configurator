@@ -138,17 +138,11 @@ class SettingsWindow(QWidget):
         hk.addWidget(reset)
         hk.addStretch(1)
         prog.addLayout(hk)
-        prog_buttons = QHBoxLayout()
-        self.dependencies_button = QPushButton(t("dep.open"))  # other people's programs the program uses
-        self.dependencies_button.clicked.connect(self.show_dependencies)
-        prog_buttons.addWidget(self.dependencies_button)
-        prog_buttons.addStretch(1)
         prog_close = QPushButton(t("close"))
         prog_close.clicked.connect(self.program_dialog.accept)
-        prog_buttons.addWidget(prog_close)
-        prog.addLayout(prog_buttons)
+        prog.addWidget(prog_close, 0, Qt.AlignRight)
 
-        actions = QHBoxLayout()  # main window: pause, give the gun back, program options, about
+        actions = QHBoxLayout()  # main window: pause, give the gun back, settings, dependencies
         self.pause_button = QPushButton()
         self.pause_button.clicked.connect(self.toggle_pause)
         actions.addWidget(self.pause_button)
@@ -159,13 +153,19 @@ class SettingsWindow(QWidget):
         self.program_button = QPushButton(t("program.open"))
         self.program_button.clicked.connect(self.program_dialog.open)
         actions.addWidget(self.program_button)
-        about = QPushButton(t("tray.about"))
-        about.clicked.connect(self.show_about)
-        actions.addWidget(about)
+        self.dependencies_button = QPushButton(t("dep.open"))  # other people's programs the program uses
+        self.dependencies_button.clicked.connect(self.show_dependencies)
+        actions.addWidget(self.dependencies_button)
         root.addLayout(actions)
+        hint_row = QHBoxLayout()  # pause shortcut hint, About at the right edge
         self.hint = QLabel()
         self.hint.setStyleSheet("color:#888;")
-        root.addWidget(self.hint)
+        hint_row.addWidget(self.hint)
+        hint_row.addStretch(1)
+        self.about_button = QPushButton(t("tray.about"))
+        self.about_button.clicked.connect(self.show_about)
+        hint_row.addWidget(self.about_button)
+        root.addLayout(hint_row)
         self._update_hotkey_texts()
 
         self._timer = QTimer(self, interval=33, timeout=self.refresh)
@@ -337,7 +337,7 @@ class SettingsWindow(QWidget):
 
     def show_dependencies(self) -> None:
         from gaime.ui.dependencies_dialog import DependenciesDialog
-        DependenciesDialog(self.engine, self.program_dialog).exec()
+        DependenciesDialog(self.engine, self).exec()
 
     def start_minimized_toggled(self, on: bool) -> None:
         self.engine.config.start_minimized = on
@@ -398,7 +398,9 @@ class SettingsWindow(QWidget):
         self.camera_tab.stop()
 
     def refresh(self) -> None:
-        self.release_button.setText(t("take") if self.engine.released else t("release"))
+        released = self.engine.released
+        self.release_button.setText(t("take.short") if released else t("release.short"))
+        self.release_button.setToolTip(t("take") if released else t("release"))
         self.pause_button.setText(t("pause.resume") if self.engine.is_paused_by("user") else t("pause.pause"))
         if not self.isVisible():
             return  # the window lives all the time in the tray app: no work while hidden

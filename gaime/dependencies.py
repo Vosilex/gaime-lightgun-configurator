@@ -6,6 +6,14 @@ from gaime.winusb_keys import is_winusb
 
 OK, MISSING, RESTART, UNKNOWN, PARTIAL = "ok", "missing", "restart", "unknown", "partial"
 
+# Download pages, the same as in the README (WinUSB is installed with Zadig)
+LINKS = {
+    "hidhide": "https://github.com/nefarius/HidHide/releases",
+    "winusb": "https://zadig.akeo.ie/",
+    "vjoy": "https://github.com/jshafer817/vJoy/releases",
+    "vigem": "https://github.com/nefarius/ViGEmBus/releases",
+}
+
 
 @dataclass(frozen=True)
 class Dependency:

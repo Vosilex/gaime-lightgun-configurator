@@ -182,7 +182,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "summary.velocity": {"pl": "celowanie prędkością", "en": "velocity aiming"},
     "summary.gestures": {"pl": "gesty", "en": "gestures"},
     "summary.smoothing": {"pl": "wygładzanie {n}", "en": "smoothing {n}"},
-    "program.open": {"pl": "Ustawienia programu…", "en": "Program settings…"},
+    "program.open": {"pl": "Ustawienia…", "en": "Settings…"},
     "program.title": {"pl": "Ustawienia programu", "en": "Program settings"},
     "close": {"pl": "Zamknij", "en": "Close"},
     "offscreen.section": {"pl": "Strzał poza ekran", "en": "Offscreen shot"},
@@ -236,6 +236,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "language": {"pl": "Język:", "en": "Language:"},
     "release": {"pl": "Oddaj pistolet Windows", "en": "Give the light gun back to Windows"},
     "take": {"pl": "Przejmij pistolet", "en": "Take over the light gun"},
+    "release.short": {"pl": "Oddaj pistolet", "en": "Release light gun"},  # main-window button; the full text is its tooltip
+    "take.short": {"pl": "Przejmij pistolet", "en": "Take over light gun"},
     "note.taken": {"pl": "Pistolet przejęty. Jeśli stan to „odłącz i podłącz”, podłącz go ponownie.",
                    "en": "Light gun taken over. If the state says “unplug and replug”, plug it in again."},
     "note.released": {"pl": "Pistolet oddany Windows. Odłącz i podłącz go, aby znów działał jak zwykły dotyk.",
@@ -344,6 +346,7 @@ STRINGS: dict[str, dict[str, str]] = {
                         "program tylko sprawdza, czy są zainstalowane.",
                   "en": "Programs by other authors that GAIME Lightgun Configurator uses. They are installed separately; "
                         "the program only checks whether they are installed."},
+    "dep.download": {"pl": "Pobierz:", "en": "Download:"},
     "dep.required": {"pl": "wymagany", "en": "required"},
     "dep.optional": {"pl": "opcjonalny", "en": "optional"},
     "dep.recommended": {"pl": "zalecany", "en": "recommended"},

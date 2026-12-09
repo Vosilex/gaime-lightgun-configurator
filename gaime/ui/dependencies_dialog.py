@@ -1,6 +1,7 @@
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from gaime.dependencies import MISSING, OK, PARTIAL, RESTART, check
+from gaime.dependencies import LINKS, MISSING, OK, PARTIAL, RESTART, check
 from gaime.i18n import t
 from gaime.ui.assets import app_icon
 
@@ -19,8 +20,8 @@ def state_text(dep) -> str:
 
 
 class DependenciesDialog(QDialog):
-    """Programs and drivers by other authors the program uses: what each is for, and whether it is installed.
-    No links nor installers on purpose: some are no longer developed and their pages may disappear."""
+    """Programs and drivers by other authors the program uses: what each is for, whether it is installed,
+    and its download page (no installers bundled)."""
 
     def __init__(self, engine=None, parent=None, checker=check):
         super().__init__(parent)
@@ -60,9 +61,12 @@ class DependenciesDialog(QDialog):
                     self.list.addSpacing(self.fontMetrics().height() // 2)
                 head = QLabel()
                 head.setWordWrap(True)
-                what = QLabel(t(f"dep.{dep.key}.what"))
+                url = LINKS[dep.key]
+                what = QLabel(f"{t(f'dep.{dep.key}.what')}<br>{t('dep.download')} <a href='{url}'>{url}</a>")
                 what.setWordWrap(True)
                 what.setStyleSheet("color:#888;")
+                what.setOpenExternalLinks(True)
+                what.setTextInteractionFlags(Qt.TextBrowserInteraction)
                 self.list.addWidget(head)
                 self.list.addWidget(what)
                 self.names[dep.key], self.whats[dep.key] = head, what
