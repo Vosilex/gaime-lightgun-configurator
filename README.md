@@ -62,7 +62,7 @@ The GAIME v1 reports a different USB serial number every time it is plugged in. 
 powershell -ExecutionPolicy Bypass -File tools\ignore-serial.ps1
 ```
 
-The script is in the `tools` folder of both the source code and the prebuilt release folder; run the command from the folder that contains `tools`. Run it in an **administrator** PowerShell, then unplug the gun and plug it back in. The script changes one registry value; the command to undo it is inside the script.
+The script is in the `tools` folder of both the source code and the prebuilt release folder; run the command from the folder that contains `tools`. Run it in an **administrator** PowerShell, then unplug the gun and plug it back in. The script changes one registry value; `tools\undo-ignore-serial.ps1` (also as administrator) removes it again.
 
 You can also skip the script: if this setting is missing, the gun tab says so and offers a **Fix** button. The button adds the same registry value after a Windows administrator (UAC) prompt.
 
