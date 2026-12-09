@@ -47,3 +47,8 @@ coll = COLLECT(
     upx_exclude=[],
     name='GaimeLightgun',
 )
+
+# The release folder also carries the stable-ID script (README step 2), at the same relative path as in the repo
+import os, shutil
+os.makedirs(os.path.join(DISTPATH, 'GaimeLightgun', 'tools'), exist_ok=True)
+shutil.copy2('tools/ignore-serial.ps1', os.path.join(DISTPATH, 'GaimeLightgun', 'tools', 'ignore-serial.ps1'))
