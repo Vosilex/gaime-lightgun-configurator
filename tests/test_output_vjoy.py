@@ -117,8 +117,12 @@ def test_status_not_installed_and_busy_send_nothing():
     o2.move(10, 10)
     o2.joy_button(1, True)
     assert o2.status() == "busy" and busy.calls == []
-    disabled = FakeVJoyDll(enabled=False)
-    assert ready(disabled)[0].status() == "not_installed"
+
+
+
+def test_installed_with_every_device_disabled_is_missing_not_uninstalled():
+    o = ready(FakeVJoyDll(enabled=False))[0]
+    assert o.status() == "missing" and o.buttons is None
 
 
 def test_missing_device():
