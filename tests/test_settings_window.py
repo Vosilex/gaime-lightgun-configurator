@@ -181,7 +181,7 @@ def test_tab2_lists_joystick_buttons_tab1_does_not(setup):
 def test_vjoy_status_text_shown_in_tab2(setup):
     w = setup[0]
     w.gun_tabs[1].refresh()
-    assert "vJoy" in w.gun_tabs[1].output_status.text() and "jshafer817" in w.gun_tabs[1].output_status.text()
+    assert "vJoy" in w.gun_tabs[1].output_status.text() and "zainstaluj vJoy" in w.gun_tabs[1].output_status.text() and "github" not in w.gun_tabs[1].output_status.text()
     assert "vJoy" not in w.gun_tabs[0].output_status.text()
 
 

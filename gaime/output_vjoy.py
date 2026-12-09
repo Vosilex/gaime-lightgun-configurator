@@ -83,8 +83,11 @@ class VJoyOutput:
             self._dll = self._loader()
         d, dev = self._dll, self.device_id
         try:
-            if d is None or not d.vJoyEnabled():
+            if d is None:
                 self._status, self._acquired, self.buttons = "not_installed", False, None
+                return
+            if not d.vJoyEnabled():  # installed, but every vJoy device is disabled in Configure vJoy
+                self._status, self._acquired, self.buttons = "missing", False, None
                 return
             st = d.GetVJDStatus(dev)
             self.buttons = None if st == VJD_MISSING else d.GetVJDButtonNumber(dev)
