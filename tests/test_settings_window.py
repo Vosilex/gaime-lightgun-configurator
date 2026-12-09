@@ -1321,7 +1321,7 @@ def test_program_options_live_in_their_own_window(setup):
     for box in (w.autostart_box, w.minimized_box, w.admin_box, w.notify_box, w.lang_combo, w.hotkey_label):
         assert w.program_dialog.isAncestorOf(box)
     assert not w.program_dialog.isAncestorOf(w.pause_button) and not w.program_dialog.isAncestorOf(w.monitor_combo)
-    assert w.program_button.text() == "Ustawienia programu…"
+    assert w.program_button.text() == "Ustawienia…"
 
 
 def test_folding_the_mapping_shrinks_the_window_back(setup):
@@ -1445,12 +1445,24 @@ def test_mapping_timings_sit_under_grey_section_headings(setup):
     assert "#888" in tab1.timing_headers["offscreen.section"].styleSheet()  # grey heading, normal labels
 
 
-def test_dependencies_open_from_program_settings(setup):
+def test_bottom_rows_dependencies_beside_settings_about_beside_hint(setup):
     w = setup[0]
     from gaime.ui.about import AboutDialog
-    assert w.program_dialog.isAncestorOf(w.dependencies_button)
+    from PySide6.QtWidgets import QHBoxLayout
+    assert not w.program_dialog.isAncestorOf(w.dependencies_button)
     assert w.dependencies_button.text() == "Programy i sterowniki…"
     assert not hasattr(AboutDialog(), "dependencies_button")
+    row = next(lay for lay in w.findChildren(QHBoxLayout) if lay.indexOf(w.program_button) >= 0)
+    assert row.indexOf(w.dependencies_button) == row.indexOf(w.program_button) + 1  # where About was
+    hint_row = next(lay for lay in w.findChildren(QHBoxLayout) if lay.indexOf(w.hint) >= 0)
+    assert hint_row.indexOf(w.about_button) == hint_row.count() - 1  # right edge of the hint line
+    assert w.about_button.text() == "O programie"
+
+
+def test_release_button_short_text_full_tooltip(setup):
+    w, eng = setup[0], setup[1]
+    w.refresh()
+    assert w.release_button.text() == "Oddaj pistolet" and w.release_button.toolTip() == "Oddaj pistolet Windows"
 
 
 def test_program_name_in_window_and_about_titles(setup):

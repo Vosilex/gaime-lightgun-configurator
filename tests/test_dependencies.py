@@ -65,4 +65,8 @@ def test_dependencies_dialog_lists_every_program(app):
     assert "nie zainstalowany" in dlg.states["vigem"].text()
     assert "urządzenia: 1" in dlg.states["vjoy"].text()
     assert "Pistolet 1: HidUsb" in dlg.states["winusb"].text()
-    assert "http" not in "".join(w.text() for w in dlg.whats.values())  # no links on purpose
+    assert "href='https://github.com/nefarius/HidHide/releases'" in dlg.whats["hidhide"].text()
+    assert "href='https://zadig.akeo.ie/'" in dlg.whats["winusb"].text()
+    assert "href='https://github.com/jshafer817/vJoy/releases'" in dlg.whats["vjoy"].text()
+    assert "href='https://github.com/nefarius/ViGEmBus/releases'" in dlg.whats["vigem"].text()
+    assert all(w.openExternalLinks() for w in dlg.whats.values())
