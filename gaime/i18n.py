@@ -249,10 +249,8 @@ STRINGS: dict[str, dict[str, str]] = {
                              "so the program cannot take it over. Click “Fix”, then unplug and replug the light gun."},
     "serial.fix": {"pl": "Napraw (wymaga uprawnień administratora)", "en": "Fix (needs administrator rights)"},
     "serial.fixed": {"pl": "Ustawienie dodane — odłącz i podłącz pistolet.", "en": "Setting added — unplug and replug the light gun."},
-    "serial.fix_failed": {"pl": "Nie udało się dodać ustawienia (anulowano okno administratora?). Możesz też uruchomić "
-                                "tools\\ignore-serial.ps1 jako administrator.",
-                          "en": "Could not add the setting (administrator prompt cancelled?). You can also run "
-                                "tools\\ignore-serial.ps1 as administrator."},
+    "serial.fix_failed": {"pl": "Nie udało się dodać ustawienia (anulowano okno administratora?). Kliknij „Napraw” ponownie.",
+                          "en": "Could not add the setting (administrator prompt cancelled?). Click “Fix” again."},
     "no_gun": {"pl": "Nie wykryto pistoletu GAIME. Podłącz go do USB.",
                "en": "No GAIME light gun detected. Plug it into USB."},
     "state": {"pl": "Stan:", "en": "State:"},

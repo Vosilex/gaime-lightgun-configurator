@@ -68,3 +68,10 @@ def test_language_names_do_not_depend_on_the_ui_language():
     en = dict(i18n.LANGUAGE_NAMES)
     i18n.set_language("pl")
     assert i18n.LANGUAGE_NAMES == en == {"pl": "Polski", "en": "English"}
+
+
+def test_serial_fix_failure_points_to_the_button_not_a_script():
+    # the release folder has no tools\ scripts, so the message must not send users there
+    for lang, button in (("pl", "Napraw"), ("en", "Fix")):
+        text = i18n.STRINGS["serial.fix_failed"][lang]
+        assert "tools" not in text and ".ps1" not in text and button in text
