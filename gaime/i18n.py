@@ -338,6 +338,8 @@ STRINGS: dict[str, dict[str, str]] = {
                          "drives the cursor in emulators and games, lets you remap the buttons and pause the light gun with a shortcut.<br><br>"
                          "The program only reads from the light gun and never changes anything on it.<br>"
                          "Independent project, not affiliated with the light gun's manufacturer."},
+    "about.donate": {"pl": "Jeśli program Ci się przydaje, możesz wesprzeć jego rozwój:",
+                     "en": "If you enjoy the program, consider supporting its development:"},
     "about.close": {"pl": "Zamknij", "en": "Close"},
     "dep.open": {"pl": "Programy i sterowniki…", "en": "Dependencies…"},
     "dep.title": {"pl": "Programy i sterowniki", "en": "Dependencies"},

@@ -1,7 +1,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from gaime import APP_NAME, GITHUB_URL, __version__
+from gaime import APP_NAME, DONATE_URL, GITHUB_URL, __version__
 from gaime.i18n import t
 from gaime.ui.assets import app_icon, logo_pixmap
 
@@ -28,6 +28,10 @@ class AboutDialog(QDialog):
         link.setOpenExternalLinks(True)
         link.setTextInteractionFlags(Qt.TextBrowserInteraction)
         col.addWidget(link)
+        donate = QLabel(f"{t('about.donate')}<br><a href='{DONATE_URL}'>{DONATE_URL}</a>")
+        donate.setOpenExternalLinks(True)
+        donate.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        col.addWidget(donate)
         close = QPushButton(t("about.close"))
         close.clicked.connect(self.accept)
         col.addWidget(close, alignment=Qt.AlignRight)

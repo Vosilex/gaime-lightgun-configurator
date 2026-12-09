@@ -147,6 +147,7 @@ def test_about_dialog_shows_version_and_link(app):
     dlg = AboutDialog()
     texts = " ".join(lb.text() for lb in dlg.findChildren(QLabel))
     assert __version__ in texts and GITHUB_URL in texts
+    assert "https://ko-fi.com/vosilex" in texts and "wesprzeć" in texts
 
 
 # --- two guns: tabs, gun selector, vJoy status -----------------------------------------------

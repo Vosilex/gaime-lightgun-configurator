@@ -31,7 +31,7 @@ GAIME Lightgun Configurator runs in the system tray, takes over the gun's aiming
 - **Turbo** for any button mapped to a mouse button, key or joystick button: tick *Turbo* next to it and the press repeats while you hold the button. The rate is adjustable per gun tab (2–30 Hz, default 15 Hz).
 - **Profiles** (one file per game, for example): *Save profile* / *Load profile* under *Calibration* store a gun tab's whole configuration: mapping, turbo, offscreen timings, output kind (cursor, vJoy or Xbox pad) and aiming options (stick, velocity aiming, gestures, smoothing, relative mouse). Loading applies the profile at once. The tab keeps its own vJoy device or pad number where it can. Buttons the new output cannot do become *none*, and the tab says how many. Calibration, monitor and the chosen gun are not in the file.
 - **Mapping files:** *Save to file…* / *Load from file…* in the button mapping store only the mapping (with turbo and offscreen timings). Loading shows the mapping as unsaved edits: *Save* applies it, *Cancel* undoes it. The mapping can also be taken from a profile file, and a mapping file loaded as a profile changes only the mapping. Files go to `%APPDATA%\GaimeLightgun\profiles` by default.
-- **Only mapped keys reach Windows**, once the gun's keyboard interface uses the WinUSB driver (optional, see below). The program detects the driver automatically.
+- **Only mapped keys reach Windows**, once the gun's keyboard interface uses the WinUSB driver (recommended, see below). The program detects the driver automatically.
 - **Pause shortcut** (default `Ctrl+Shift+Q`, remappable) so the gun stops moving your cursor when you're not playing. Pause stops only the aiming (the cursor, the X/Y axes on vJoy, or the stick on an Xbox pad): the trigger and buttons keep working, so you can still bind the gun's buttons in an emulator. On vJoy and the Xbox pad the gestures keep working too, so you can bind a gesture (arrow, joystick button 6–9, d-pad or the other stick) without the aim being bound by mistake; on the cursor output the pause stops gestures as well.
 - **One game monitor for both guns,** with a calibration **remembered per monitor**: switching back to a monitor restores the calibration made on it.
 - **Two guns, output per gun:** each gun drives either the mouse cursor or its own **vJoy** virtual joystick, so a game can see separate players.
@@ -43,7 +43,7 @@ GAIME Lightgun Configurator runs in the system tray, takes over the gun's aiming
 
 - Windows 10 or 11 (64-bit)
 - [HidHide](https://github.com/nefarius/HidHide/releases): hides the gun's touch input from Windows so the program can own it
-- Optional: [Zadig](https://zadig.akeo.ie/), only if you want the gun's buttons to send *only* your mapped keys
+- Recommended: [Zadig](https://zadig.akeo.ie/), if you want the gun's buttons to send *only* your mapped keys
 - Optional: [vJoy](https://github.com/jshafer817/vJoy/releases) or [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases), only for joystick / Xbox pad output (e.g. a second gun)
 
 **Program settings… → Dependencies…** in the program lists these programs and drivers, what each one is for, and whether it is installed (the WinUSB driver is checked for each connected gun). It has no download links or installers on purpose: some of these programs are no longer developed, and their pages may disappear.
@@ -104,7 +104,7 @@ The keyboard also works: Backspace (redo), Enter (save), R (calibrate again), Es
 
 To check an existing calibration later, press **Calibration test** next to Calibrate. It shows only the 4 check targets, using the saved calibration, and never changes it: A or Enter turns aim smoothing on and off (it starts as set in the tab, with the tab's strength, so you can see how the smoothed crosshair follows the gun; the error % is always measured on the raw shot), B or R clears the shots, holding Pause or Esc closes. The button is active only for a calibration made on the current game monitor.
 
-### 5. Optional: send only the mapped keys (WinUSB)
+### 5. Recommended: send only the mapped keys (WinUSB)
 
 By default the gun's buttons also arrive in Windows as their original keys (Space, B, C, Q), so a remapped button sends both. To fix that, give the gun's **keyboard interface only** the WinUSB driver:
 
@@ -185,6 +185,10 @@ The build lands in `dist\GaimeLightgun\`. Useful read-only tools are in `tools/`
 - `measure.py`: accuracy measurement
 - `run_engine.py`: engine without the UI
 - `usb_descriptors.py`: dump of the gun's USB descriptors
+
+## Support
+
+If you enjoy the program, consider supporting its development on [Ko-fi](https://ko-fi.com/vosilex).
 
 ## License
 
