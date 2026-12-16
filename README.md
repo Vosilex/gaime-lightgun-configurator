@@ -42,6 +42,7 @@ GAIME Lightgun Configurator runs in the system tray, takes over the gun's aiming
 ## Requirements
 
 - Windows 10 or 11 (64-bit)
+- A free USB port for each gun. The guns and the program also work when plugged in through a USB-C to USB-A adapter.
 - [HidHide](https://github.com/nefarius/HidHide/releases): hides the gun's touch input from Windows so the program can own it
 - Recommended: [Zadig](https://zadig.akeo.ie/), if you want the gun's buttons to send *only* your mapped keys
 - Optional: [vJoy](https://github.com/jshafer817/vJoy/releases) or [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases), only for joystick / Xbox pad output (e.g. a second gun)
