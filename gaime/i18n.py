@@ -214,12 +214,12 @@ STRINGS: dict[str, dict[str, str]] = {
     "start_minimized.tip": {"pl": "Po uruchomieniu program od razu chowa się do zasobnika (tray); okno otworzysz ikoną w zasobniku.",
                             "en": "The program starts hidden in the tray; open the window from the tray icon."},
     "run_as_admin": {"pl": "Uruchamiaj jako administrator", "en": "Run as administrator"},
-    "run_as_admin.tip": {"pl": "Potrzebne dla gier uruchomionych jako administrator (np. House of the Dead Remake):\n"
+    "run_as_admin.tip": {"pl": "Potrzebne dla gier uruchomionych jako administrator:\n"
                                "Windows blokuje im ruch myszy i klawisze wysyłane przez programy bez tych uprawnień.\n"
                                "Przy każdym "
                                "uruchomieniu Windows zapyta o zgodę (UAC); przy starcie z Windows program uruchamia się "
                                "przez Harmonogram zadań, bez pytania.",
-                         "en": "Needed for games run as administrator (e.g. House of the Dead Remake):\n"
+                         "en": "Needed for games run as administrator:\n"
                                "Windows blocks mouse "
                                "moves and keys sent to them by programs without these rights.\nWindows asks for consent (UAC) "
                                "at every start; when starting with Windows the program starts through Task Scheduler, "

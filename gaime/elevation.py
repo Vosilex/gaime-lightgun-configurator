@@ -1,5 +1,5 @@
 """Running as administrator. Windows silently drops SendInput aimed at a window of a process with higher rights
-(UIPI), so games started as administrator (e.g. House of the Dead Remake) ignore the cursor output and mapped keys
+(UIPI), so games started as administrator ignore the cursor output and mapped keys
 of a non-elevated GaimeLightgun. With the option on, the program restarts itself elevated (UAC prompt); starting
 with Windows then goes through a Task Scheduler task with the highest rights, which needs no prompt at logon."""
 import ctypes
